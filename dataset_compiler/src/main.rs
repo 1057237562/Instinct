@@ -7,6 +7,7 @@ mod read;
 mod reader;
 mod report;
 mod schema;
+mod parquet_pack;
 mod split;
 mod verify;
 mod write;
@@ -38,6 +39,8 @@ fn run() -> Result<()> {
         Command::Verify(args) => verify_command(args),
         Command::Split(args) => split::run(&args),
         Command::VerifyShards(args) => split::verify_command(&args),
+        Command::PlanPretrain(args) => parquet_pack::plan_command(args),
+        Command::PackPretrain(args) => parquet_pack::pack_command(args),
     }
 }
 

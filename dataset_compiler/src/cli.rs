@@ -37,6 +37,10 @@ pub enum Command {
     Split(SplitArgs),
     /// Verify every shard hash and its original row-group mapping.
     VerifyShards(VerifyShardsArgs),
+    /// Plan bounded pretraining row groups from native Parquet token counts.
+    PlanPretrain(crate::parquet_pack::PlanArgs),
+    /// Tokenize and document-pack one Parquet row group using Rayon workers.
+    PackPretrain(crate::parquet_pack::PackArgs),
 }
 
 #[derive(Debug, Args)]
