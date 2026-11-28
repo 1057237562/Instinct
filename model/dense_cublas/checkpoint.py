@@ -13,6 +13,32 @@ def _json(value):
     raise TypeError(type(value).__name__)
 
 
+def _snapshot_tensor(engine, value):
+    """Export device tensor preserving exact bit patterns; BF16 uses 2-byte uint16."""
+    tensor = value.data if hasattr(value, 'data') else value
+    if tensor.dtype == 'bf16':
+        backend = engine.backend
+        if getattr(backend, '_dtoh', None) is not None and hasattr(backend, '_check_tensor'):
+            backend._check_tensor(tensor)
+            raw = np.empty(tensor.shape, dtype=np.uint16)
+            backend.synchronize()
+            backend._dtoh(raw.ctypes.data, tensor.storage, raw.nbytes)
+            return raw, True
+        arr = np.ascontiguousarray(engine.numpy(value), dtype=np.float32)
+        return (arr.view(np.uint32) >> np.uint32(16)).astype(np.uint16), True
+    if tensor.dtype == 'u16':
+        return engine.numpy(value).astype(np.uint16, copy=False), False
+    return engine.numpy(value).astype(np.float32, copy=False), False
+
+
+def decode_array(archive, key, bf16_keys=()):
+    """Decode a checkpoint array, reconstructing float32 from uint16 when listed in bf16_keys."""
+    arr = archive[key]
+    if key in bf16_keys:
+        return (np.asarray(arr, dtype=np.uint16).astype(np.uint32) << np.uint32(16)).view(np.float32)
+    return arr
+
+
 def snapshot(model,optimizer=None,progress=None,rng=None,extra_models=None,extra_optimizers=None,adapters_only=False):
     arrays={};models={'model':model,**(extra_models or {})};optimizers={'model':optimizer,**(extra_optimizers or {})}
     metadata=dict(format='instinct-cublas-v1',config=model.config,progress=progress or {},
@@ -21,9 +47,14 @@ def snapshot(model,optimizer=None,progress=None,rng=None,extra_models=None,extra
         fp8=model.e.ops.fp8,fp8_filter=model.e.fp8_filter,optimizers={})
     if hasattr(model,'cache_precision_reference'):
         metadata['cache_precision_reference']=model.cache_precision_reference
+    bf16_keys=[]
     for group,m in models.items():
         for name,p in m.params.items():
-            if not adapters_only or '.lora.' in name:arrays[f'{group}/{name}']=m.e.numpy(p).astype(np.float32, copy=False)
+            if not adapters_only or '.lora.' in name:
+                key=f'{group}/{name}'
+                arr,is_bf16=_snapshot_tensor(m.e,p)
+                arrays[key]=arr
+                if is_bf16:bf16_keys.append(key)
     for group,opt in optimizers.items():
         if opt is None:continue
         info=opt.metadata();info['steps']={};info['present']=[p.name for p in opt.present]
@@ -31,12 +62,21 @@ def snapshot(model,optimizer=None,progress=None,rng=None,extra_models=None,extra
             info['steps'][p.name]=state['step']
             for name,value in state.items():
                 if name!='step':
+                    key=f'optimizer/{group}/{p.name}/{name}'
                     if isinstance(value,np.ndarray):
-                        arrays[f'optimizer/{group}/{p.name}/{name}']=np.array(value,dtype=np.float32,copy=True)
+                        arrays[key]=np.array(value,dtype=np.float32,copy=True)
                     else:
-                        arrays[f'optimizer/{group}/{p.name}/{name}']=opt.e.numpy(value).astype(np.uint16 if value.dtype=='u16' else np.float32, copy=False)
-            arrays[f'gradient/{group}/{p.name}']=opt.e.numpy(opt.gradients[p]).astype(np.float32, copy=False)
+                        arr,is_bf16=_snapshot_tensor(opt.e,value)
+                        arrays[key]=arr
+                        if is_bf16:bf16_keys.append(key)
+            if p in opt.present:
+                gkey=f'gradient/{group}/{p.name}'
+                garr,is_bf16=_snapshot_tensor(opt.e,opt.gradients[p])
+                arrays[gkey]=garr
+                if is_bf16:bf16_keys.append(gkey)
         metadata['optimizers'][group]=info
+    if bf16_keys:
+        metadata['bf16_keys']=sorted(bf16_keys)
     arrays['__metadata__']=np.asarray(json.dumps(metadata,default=_json,ensure_ascii=False))
     return arrays
 
@@ -62,10 +102,22 @@ def _write_training(resume, weights, adapter, arrays, report):
         info = json.loads(str(arrays['__metadata__']))
         info.update(optimizers={}, rng=None)
         model = {key: array for key, array in arrays.items() if key.startswith('model/')}
+        if 'bf16_keys' in info:
+            model_bf16 = [key for key in info['bf16_keys'] if key in model]
+            if model_bf16:
+                info['bf16_keys'] = model_bf16
+            else:
+                info.pop('bf16_keys', None)
         write(weights, {**model, '__metadata__': np.asarray(json.dumps(info, ensure_ascii=False))})
         if adapter is not None:
             info['progress'] = {}
             adapters = {key: array for key, array in model.items() if '.lora.' in key}
+            if 'bf16_keys' in info:
+                adapter_bf16 = [key for key in info['bf16_keys'] if key in adapters]
+                if adapter_bf16:
+                    info['bf16_keys'] = adapter_bf16
+                else:
+                    info.pop('bf16_keys', None)
             write(adapter, {**adapters, '__metadata__': np.asarray(json.dumps(info, ensure_ascii=False))})
     # Publish resume last. Each archive is written and replaced individually,
     # so the temporary files never require room for two checkpoint archives.
@@ -164,7 +216,9 @@ def load(path,model,optimizer=None,rng=None,extra_models=None,extra_optimizers=N
             if meta.get('fp8_filter','eligible')!=model.e.fp8_filter:
                 raise ValueError('FP8 filter differs from the native resume checkpoint')
         # Validate all names/shapes before mutating any device buffers.
+        bf16_keys=set(meta.get('bf16_keys',()))
         assignments=[]
+        zero_targets=[]
         for group,m in models.items():
             opt=optimizers.get(group)
             offloaded=getattr(opt,'cpu_offload',()) if opt is not None else ()
@@ -189,6 +243,7 @@ def load(path,model,optimizer=None,rng=None,extra_models=None,extra_optimizers=N
             if (info.get('muon_mantissa',False)!=opt.muon_mantissa or
                     info.get('muon_momentum_dtype','fp32')!=opt.muon_momentum_dtype):
                 raise ValueError('Muon mantissa/momentum precision differs from resume checkpoint')
+            present_names=set(info.get('present',()))
             for p,state in opt.state.items():
                 for name,value in state.items():
                     if name=='step':continue
@@ -196,22 +251,40 @@ def load(path,model,optimizer=None,rng=None,extra_models=None,extra_optimizers=N
                     if name=='master' and key not in z:
                         key=f'{group}/{p.name}'
                     if key not in z or tuple(z[key].shape)!=value.shape:raise ValueError('missing or incompatible optimizer state: '+key)
-                    if not isinstance(value,np.ndarray) and value.dtype=='u16' and z[key].dtype!=np.uint16:
+                    if not isinstance(value,np.ndarray) and value.dtype=='u16' and (z[key].dtype!=np.uint16 or key in bf16_keys):
                         raise ValueError('mantissa must contain raw uint16 state: '+key)
                     assignments.append((value,key))
-                assignments.append((opt.gradients[p],f'gradient/{group}/{p.name}'))
+                gkey=f'gradient/{group}/{p.name}'
+                if p.name in present_names or gkey in z:
+                    assignments.append((opt.gradients[p],gkey))
+                else:
+                    zero_targets.append(opt.gradients[p])
         for target,key in assignments:
             if key not in z or tuple(z[key].shape)!=target.shape:
                 raise ValueError('missing or incompatible checkpoint tensor: '+key)
+            if key in bf16_keys and z[key].dtype!=np.uint16:
+                raise ValueError('BF16 checkpoint tensor must have uint16 storage: '+key)
         for target,key in assignments:
             if isinstance(target,np.ndarray):
-                np.copyto(target,np.asarray(z[key],dtype=target.dtype))
+                np.copyto(target,np.asarray(decode_array(z,key,bf16_keys),dtype=target.dtype))
+                continue
+            if (key in bf16_keys and target.dtype=='bf16'
+                    and getattr(e.backend,'_htod',None) is not None
+                    and hasattr(e.backend,'copy_from_numpy')):
+                e.backend.copy_from_numpy(target.data,np.ascontiguousarray(z[key],dtype=np.uint16))
                 continue
             mark=e.backend.mark()
             with e.no_grad():
-                source=e.wrap(e.backend.from_numpy(z[key])) if target.dtype=='u16' else e.array(z[key])
+                source=(e.wrap(e.backend.from_numpy(z[key])) if target.dtype=='u16'
+                        else e.array(decode_array(z,key,bf16_keys)))
                 e.copy(target,source)
             e.backend.release_since(mark)
+        if zero_targets:
+            import triton
+            from model.dense_triton.runtime import Scalar
+            from . import tensor_kernels as tk
+            for target in zero_targets:
+                e.backend.launch(tk.fill,(triton.cdiv(target.size,256),),(target.data,Scalar(0.)),N=target.size)
         from .optim import upload_parameter
         for group,opt in optimizers.items():
             if opt is None:continue

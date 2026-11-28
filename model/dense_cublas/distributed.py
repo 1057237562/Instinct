@@ -188,10 +188,13 @@ def restore_pending(base_path,optimizers,old_world,step):
                 for key in ('accumulated','updates','scale','kind'):
                     if info[key]!=reference[key]:raise ValueError('inconsistent saved rank optimizer '+key)
             present=set().union(*(set(meta['optimizers'][name]['present']) for meta in metadata))
+            from .checkpoint import decode_array
+            bf16_sets=[set(meta.get('bf16_keys',())) for meta in metadata]
             for p in opt.parameters:
                 if p.name not in present:continue
                 key=f'gradient/{name}/{p.name}'
-                values=[np.asarray(a[key],np.float32) for a in archives]
+                values=[np.asarray(decode_array(a,key,bf16),np.float32) if key in a else np.zeros(p.shape,np.float32)
+                        for a,bf16 in zip(archives,bf16_sets)]
                 if any(v.shape!=p.shape for v in values):raise ValueError('elastic resume gradient shape mismatch')
                 mark=opt.e.backend.mark()
                 with opt.e.no_grad():opt.e.copy(opt.gradients[p],opt.e.array(sum(values)/old_world))
