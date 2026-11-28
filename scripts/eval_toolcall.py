@@ -3,17 +3,18 @@ import sys
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 import re
 import json
+import math
 import time
 import random
 import argparse
 import warnings
-from datasets import load_dataset  # Windows pyarrow/torch DLL import order
+import datasets  # noqa: F401  # Windows pyarrow/torch DLL import order
 import torch
 from datetime import datetime
-from transformers import AutoTokenizer, AutoModelForCausalLM, TextStreamer
+from transformers import TextStreamer
 from openai import OpenAI
-from model.model_instinct import InstinctConfig, InstinctForCausalLM
-from trainer.trainer_utils import setup_seed, get_model_params
+from trainer.rl_utils import parse_tool_calls
+from trainer.trainer_utils import setup_seed
 warnings.filterwarnings('ignore')
 
 TOOLS = [
@@ -28,7 +29,13 @@ TOOLS = [
 ]
 
 MOCK_RESULTS = {
-    "calculate_math": lambda args: {"result": str(eval(str(args.get("expression", "0")).replace("^", "**").replace("×", "*").replace("÷", "/").replace("−", "-").replace("²", "**2").replace("³", "**3").replace("（", "(").replace("）", ")")))},
+    "calculate_math": lambda args: {"result": str(eval(
+        str(args.get("expression", "0"))
+        .replace("^", "**").replace("×", "*").replace("÷", "/")
+        .replace("−", "-").replace("²", "**2").replace("³", "**3")
+        .replace("（", "(").replace("）", ")"),
+        {"__builtins__": {}, "math": math},
+    ))},
     "get_current_time": lambda args: {"datetime": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "timezone": args.get("timezone", "Asia/Shanghai")},
     "random_number": lambda args: {"result": random.randint(int(args.get("min", 0)), int(args.get("max", 100)))},
     "text_length": lambda args: {"characters": len(args.get("text", "")), "words": len(args.get("text", "").split())},
@@ -60,17 +67,6 @@ def init_model(args):
     shared_args = build_parser().parse_args([])
     vars(shared_args).update(vars(args))
     return load_model(shared_args)
-
-
-def parse_tool_calls(text):
-    matches = re.findall(r'<tool_call>(.*?)</tool_call>', text, re.DOTALL)
-    calls = []
-    for m in matches:
-        try:
-            calls.append(json.loads(m.strip()))
-        except Exception:
-            pass
-    return calls
 
 
 def parse_tool_call_from_text(content):
@@ -121,7 +117,10 @@ def generate(model, tokenizer, messages, tools, args):
     )
     response = tokenizer.decode(generated_ids[0][len(inputs["input_ids"][0]):], skip_special_tokens=True)
     gen_tokens = len(generated_ids[0]) - len(inputs["input_ids"][0])
-    print(f'\n[Speed]: {gen_tokens / (time.time() - st):.2f} tokens/s') if args.show_speed else print()
+    if args.show_speed:
+        print(f'\n[Speed]: {gen_tokens / (time.time() - st):.2f} tokens/s')
+    else:
+        print()
     return response
 
 

@@ -113,20 +113,48 @@ def cross_entropy_recompute(Logits, Labels, Losses, Valid, DY, G, Denom,
     source=row
     if SHIFT:source=(row//(SEQ-1))*SEQ+row%(SEQ-1)
     label=tl.load(Labels+source+(1 if SHIFT else 0));valid=(label>=0)&(label<VOCAB)
-    x=tl.load(Logits+source*VOCAB+col,col<VOCAB,-float('inf')).to(tl.float32)
-    maximum=tl.max(x,0);exponent=tl.exp(x-maximum);total=tl.sum(exponent,0)
-    if BACKWARD:
-        denominator=tl.load(Denom+row//(SEQ-1)) if SEQUENCE_MEANS else tl.load(Denom)
-        scale=tl.load(G)/tl.maximum(denominator,1.)
-        grad=tl.where(valid,(exponent/total-(col==label).to(tl.float32))*scale,0.)
-        tl.store(DY+source*VOCAB+col,grad,col<VOCAB)
-        if SHIFT:
-            if row%(SEQ-1)==SEQ-2:
-                tl.store(DY+(source+1)*VOCAB+col,0.,col<VOCAB)
+    if VOCAB<=BLOCK:
+        x=tl.load(Logits+source*VOCAB+col,col<VOCAB,-float('inf')).to(tl.float32)
+        maximum=tl.max(x,0);exponent=tl.exp(x-maximum);total=tl.sum(exponent,0)
+        if BACKWARD:
+            denominator=tl.load(Denom+row//(SEQ-1)) if SEQUENCE_MEANS else tl.load(Denom)
+            scale=tl.load(G)/tl.maximum(denominator,1.)
+            grad=tl.where(valid,(exponent/total-(col==label).to(tl.float32))*scale,0.)
+            tl.store(DY+source*VOCAB+col,grad,col<VOCAB)
+            if SHIFT:
+                if row%(SEQ-1)==SEQ-2:
+                    tl.store(DY+(source+1)*VOCAB+col,0.,col<VOCAB)
+        else:
+            target=tl.sum(tl.where(col==label,x,0.),0)
+            tl.store(Losses+row,tl.where(valid,maximum+tl.log(total)-target,0.))
+            tl.store(Valid+row,valid.to(tl.float32))
     else:
-        target=tl.sum(tl.where(col==label,x,0.),0)
-        tl.store(Losses+row,tl.where(valid,maximum+tl.log(total)-target,0.))
-        tl.store(Valid+row,valid.to(tl.float32))
+        maximum=tl.full((), -float('inf'), tl.float32)
+        total=tl.full((), 0., tl.float32)
+        target=tl.full((), 0., tl.float32)
+        for start in range(0, VOCAB, BLOCK):
+            offs=start+col;mask=offs<VOCAB
+            x=tl.load(Logits+source*VOCAB+offs,mask,-float('inf')).to(tl.float32)
+            tile_m=tl.max(x,0)
+            new_m=tl.maximum(maximum,tile_m)
+            total=tl.where(total>0.,total*tl.exp(maximum-new_m),0.)+tl.sum(tl.exp(x-new_m),0)
+            maximum=new_m
+            if not BACKWARD:
+                target+=tl.sum(tl.where(mask&(offs==label),x,0.),0)
+        if BACKWARD:
+            denominator=tl.load(Denom+row//(SEQ-1)) if SEQUENCE_MEANS else tl.load(Denom)
+            scale=tl.load(G)/tl.maximum(denominator,1.)
+            for start in range(0, VOCAB, BLOCK):
+                offs=start+col;mask=offs<VOCAB
+                x=tl.load(Logits+source*VOCAB+offs,mask,-float('inf')).to(tl.float32)
+                grad=tl.where(valid,(tl.exp(x-maximum)/total-(offs==label).to(tl.float32))*scale,0.)
+                tl.store(DY+source*VOCAB+offs,grad,mask)
+                if SHIFT:
+                    if row%(SEQ-1)==SEQ-2:
+                        tl.store(DY+(source+1)*VOCAB+offs,0.,mask)
+        else:
+            tl.store(Losses+row,tl.where(valid,maximum+tl.log(total)-target,0.))
+            tl.store(Valid+row,valid.to(tl.float32))
 
 
 @triton.jit

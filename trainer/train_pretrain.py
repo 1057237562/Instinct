@@ -18,23 +18,22 @@ import datasets  # noqa: F401  # Windows pyarrow/torch DLL conflict workaround (
 import time
 import warnings
 import torch
-from model.compile_policy import training_compile_kwargs
 import torch.distributed as dist
-from torch.nn.parallel import DistributedDataParallel
 from torch.utils.data import DataLoader
 from scripts.data_loader.lm_dataset import PretrainDataset
 from trainer.trainer_utils import (
     Logger, is_main_process, lm_checkpoint,
     init_model, config_from_args, build_optimizer,
-    checkpoint_after_update, checkpoint_due, wait_for_checkpoint, save_training_checkpoint,
+    checkpoint_after_update, checkpoint_due, save_training_checkpoint,
     restore_config_from_checkpoint, apply_torchao_fp8_training,
     prepare_lm_batch, release_compiled_cuda_memory,
-    configure_bucket_memory_budget,
+    configure_bucket_memory_budget, configure_training_cpu_threads,
 )
 from trainer.trainer_cli import (
     build_trainer_parser, setup_dist_and_seed, build_autocast_ctx, init_wandb_logger,
     set_cosine_lr, set_cosine_lr_progress, step_with_scaler, flush_remaining_grad,
     add_moe_router_migration_arg, validate_moe_router_migration,
+    wrap_model_for_training, build_packed_epoch_loader, finalize_training,
 )
 from trainer.packing_transition import packing_data_config, SequencePackingPlan
 from trainer.training_profiler import TrainingProfiler
@@ -288,7 +287,6 @@ if __name__ == "__main__":
     os.makedirs(args.save_dir, exist_ok=True)
     lm_config = config_from_args(args)
     ckp_data = lm_checkpoint(lm_config, weight=args.save_weight, save_dir='./checkpoints') if args.from_resume==1 else None
-    data_config = packing_data_config(args)
     lm_config = restore_config_from_checkpoint(lm_config, ckp_data)
 
     # 3. 设置混合精度
@@ -428,16 +426,8 @@ if __name__ == "__main__":
     model = apply_torchao_fp8_training(model, args)
 
     # 7. 编译和分布式包装
-    if args.use_compile == 1:
-        model = torch.compile(
-            model, **training_compile_kwargs(model, mode=args.compile_mode),
-            dynamic=getattr(lm_config, 'residual_type', 'standard') == 'attnres',
-        )
-        Logger(f"torch.compile enabled; cache={os.environ['TORCHINDUCTOR_CACHE_DIR']}")
-    if dist.is_initialized():
-        model = DistributedDataParallel(model, device_ids=[local_rank])
+    model = wrap_model_for_training(model, lm_config, args, local_rank)
 
-    from trainer.trainer_utils import configure_training_cpu_threads
     configure_training_cpu_threads(args)
     profiler = TrainingProfiler(args, name="pretrain")
 
@@ -495,26 +485,12 @@ if __name__ == "__main__":
                     'Streaming epoch complete (all chunks consumed).'
                 )
         else:
-            train_ds, transition_batches, active_packing = packing_plan.epoch_data(
-                epoch, skip, args.batch_size,
-            )
-            packing_plan.update_checkpoint_config(data_config, epoch=epoch, active=active_packing)
-            if transition_batches is None:
-                batch_sampler = packing_plan.batch_sampler(
-                    train_ds, active_packing=active_packing, epoch=epoch,
-                    batch_size=args.batch_size, skip_batches=skip,
-                )
-            else:
-                batch_sampler = transition_batches
-            loader = DataLoader(
-                train_ds, batch_sampler=batch_sampler,
-                num_workers=packing_plan.loader_num_workers(), pin_memory=True,
+            loader, total_iters = build_packed_epoch_loader(
+                packing_plan, data_config, args, epoch, skip,
             )
             if skip > 0:
                 Logger(f'Epoch [{epoch + 1}/{args.epochs}]: 跳过前{start_step}个step，从step {start_step + 1}开始')
-                train_epoch(epoch, loader, len(loader) + skip, start_step, wandb, packing_plan)
-            else:
-                train_epoch(epoch, loader, len(loader), 0, wandb, packing_plan)
+            train_epoch(epoch, loader, total_iters, skip, wandb, packing_plan)
         if (
             args.use_compile == 1
             and epoch + 1 < args.epochs
@@ -524,12 +500,4 @@ if __name__ == "__main__":
                 f'epoch={epoch + 1} complete, preparing next long-bucket phase'
             )
 
-    wait_for_checkpoint()
-    final_profile_metrics = profiler.finish()
-    if final_profile_metrics and wandb:
-        wandb.log(final_profile_metrics)
-
-    # 9. 清理分布进程
-    if dist.is_initialized():
-        dist.barrier()
-        dist.destroy_process_group()
+    finalize_training(profiler, wandb)

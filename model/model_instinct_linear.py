@@ -25,7 +25,7 @@ from model.checkpointing import recompute_attention, validate_mfu_checkpoint_con
 from model.attention_mask import apply_attention_mask
 from model.model_instinct import AttentionResidual, ManifoldHyperConnection, ManifoldHyperHead
 from model.rope import (
-    build_rope_caches, precompute_freqs_cis, select_rope_cache,
+    build_rope_caches, select_rope_cache,
     validate_rope_scaling,
 )
 from model.moe_dispatch import routed_moe_forward

@@ -20,7 +20,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from trainer.autotune_config import (
-    ROOT, SCHEMA, ARG_CHOICES, ARG_POSITIVE, PERF_ENV, ENV_CHOICES, ENV_POSITIVE, ENV_TILES,
+    ROOT, SCHEMA, ARG_CHOICES, ARG_POSITIVE, PERF_ENV,
     audit_source, changed, digest, quality_gate, read_json, validate_settings, write_json,
     checkpoint_choices, tuning_model, validate_checkpoint_choice,
 )

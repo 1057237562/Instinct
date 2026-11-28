@@ -58,16 +58,23 @@ class MultiTensorPlan:
 
     @classmethod
     def create(cls,optimizer):
-        params=optimizer.parameters
-        if optimizer.kind!='adamw' or not params or len({p.dtype for p in params})!=1:return None
-        tensors=[t.data for p in params for t in (p,optimizer.gradients[p],optimizer.state[p]['m'],optimizer.state[p]['v'])]
+        offload=getattr(optimizer,'cpu_offload',())
+        gpu_params=[p for p in optimizer.parameters if p not in offload]
+        offload_params=[p for p in optimizer.parameters if p in offload]
+        if optimizer.kind!='adamw' or not gpu_params or len({p.dtype for p in gpu_params})!=1:return None
+        tensors=[t.data for p in gpu_params for t in (p,optimizer.gradients[p],optimizer.state[p]['m'],optimizer.state[p]['v'])]
+        tensors.extend(optimizer.gradients[p].data for p in offload_params)
         if not all(isinstance(t.storage,int) for t in tensors):return None
-        return cls(optimizer)
+        return cls(optimizer,gpu_params,offload_params)
 
-    def __init__(self,optimizer):
-        self.e=optimizer.e;self.dtype=optimizer.parameters[0].dtype
+    def __init__(self,optimizer,gpu_params=None,offload_params=()):
+        self.optimizer=optimizer
+        self.e=optimizer.e
+        self.gpu_params=list(optimizer.parameters if gpu_params is None else gpu_params)
+        self.offload_params=list(offload_params)
+        self.dtype=self.gpu_params[0].dtype
         rows=[];mapping=[];start=0
-        for index,p in enumerate(optimizer.parameters):
+        for index,p in enumerate(self.gpu_params):
             state=optimizer.state[p];count=triton.cdiv(p.size,self.block)
             rows.append([p.data.storage,optimizer.gradients[p].data.storage,state['m'].data.storage,
                          state['v'].data.storage,p.size,start,index])
@@ -79,7 +86,10 @@ class MultiTensorPlan:
     def squared_norm(self,scale):
         out=self.e.backend.empty((self.count,),'fp32')
         self.e.backend.launch(norm_multi,(self.count,),(self.table,self.blocks,out,Scalar(scale)),B=self.block)
-        return self.e.sum_partials(out)
+        total=self.e.sum_partials(out)
+        if self.offload_params:
+            total=total+self.e.squared_norm((self.optimizer.gradients[p] for p in self.offload_params),scale)
+        return total
 
     def update(self,optimizer,lr,scale,step=None,steps=None,control=None,stats=None):
         graph=steps is not None;b1,b2=optimizer.betas

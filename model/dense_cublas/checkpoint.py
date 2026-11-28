@@ -31,7 +31,10 @@ def snapshot(model,optimizer=None,progress=None,rng=None,extra_models=None,extra
             info['steps'][p.name]=state['step']
             for name,value in state.items():
                 if name!='step':
-                    arrays[f'optimizer/{group}/{p.name}/{name}']=opt.e.numpy(value).astype(np.uint16 if value.dtype=='u16' else np.float32, copy=False)
+                    if isinstance(value,np.ndarray):
+                        arrays[f'optimizer/{group}/{p.name}/{name}']=np.array(value,dtype=np.float32,copy=True)
+                    else:
+                        arrays[f'optimizer/{group}/{p.name}/{name}']=opt.e.numpy(value).astype(np.uint16 if value.dtype=='u16' else np.float32, copy=False)
             arrays[f'gradient/{group}/{p.name}']=opt.e.numpy(opt.gradients[p]).astype(np.float32, copy=False)
         metadata['optimizers'][group]=info
     arrays['__metadata__']=np.asarray(json.dumps(metadata,default=_json,ensure_ascii=False))
@@ -163,6 +166,8 @@ def load(path,model,optimizer=None,rng=None,extra_models=None,extra_optimizers=N
         # Validate all names/shapes before mutating any device buffers.
         assignments=[]
         for group,m in models.items():
+            opt=optimizers.get(group)
+            offloaded=getattr(opt,'cpu_offload',()) if opt is not None else ()
             for name,p in m.params.items():
                 if adapters_only and '.lora.' not in name:continue
                 key=f'{group}/{name}'
@@ -170,7 +175,12 @@ def load(path,model,optimizer=None,rng=None,extra_models=None,extra_optimizers=N
                     if '.lora.' in name and not adapters_only:continue
                     if optimizer is None and name.startswith(('model.exit_head.','model.loop_gate.')):continue
                     raise ValueError('missing checkpoint parameter: '+key)
+                master_key=f'optimizer/{group}/{p.name}/master'
+                if opt is not None and p.dtype=='fp32' and master_key in z:
+                    key=master_key
                 if tuple(z[key].shape)!=p.shape:raise ValueError('checkpoint shape mismatch: '+key)
+                if opt is not None and p in offloaded and 'master' in opt.state.get(p,{}):
+                    continue
                 assignments.append((p,key))
         for group,opt in optimizers.items():
             if opt is None:continue
@@ -183,8 +193,10 @@ def load(path,model,optimizer=None,rng=None,extra_models=None,extra_optimizers=N
                 for name,value in state.items():
                     if name=='step':continue
                     key=f'optimizer/{group}/{p.name}/{name}'
+                    if name=='master' and key not in z:
+                        key=f'{group}/{p.name}'
                     if key not in z or tuple(z[key].shape)!=value.shape:raise ValueError('missing or incompatible optimizer state: '+key)
-                    if value.dtype=='u16' and z[key].dtype!=np.uint16:
+                    if not isinstance(value,np.ndarray) and value.dtype=='u16' and z[key].dtype!=np.uint16:
                         raise ValueError('mantissa must contain raw uint16 state: '+key)
                     assignments.append((value,key))
                 assignments.append((opt.gradients[p],f'gradient/{group}/{p.name}'))
@@ -192,16 +204,24 @@ def load(path,model,optimizer=None,rng=None,extra_models=None,extra_optimizers=N
             if key not in z or tuple(z[key].shape)!=target.shape:
                 raise ValueError('missing or incompatible checkpoint tensor: '+key)
         for target,key in assignments:
+            if isinstance(target,np.ndarray):
+                np.copyto(target,np.asarray(z[key],dtype=target.dtype))
+                continue
             mark=e.backend.mark()
             with e.no_grad():
                 source=e.wrap(e.backend.from_numpy(z[key])) if target.dtype=='u16' else e.array(z[key])
                 e.copy(target,source)
             e.backend.release_since(mark)
+        from .optim import upload_parameter
         for group,opt in optimizers.items():
             if opt is None:continue
+            for p in getattr(opt,'cpu_offload',()):
+                master=opt.state[p].get('master')
+                if master is not None:
+                    upload_parameter(e,p,master)
             info=meta['optimizers'][group]
             for name in opt.metadata():
-                if name in info:setattr(opt,name,info[name])
+                if name in info and name!='embed_cpu_offload':setattr(opt,name,info[name])
             opt.present={p for p in opt.parameters if p.name in info['present']}
             for p,state in opt.state.items():state['step']=info['steps'][p.name]
         if optimizer is not None:

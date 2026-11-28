@@ -32,7 +32,7 @@ from model.packed_attention import maybe_prepare_flex_mask
 from model.sequence_packing import merge_packed_attention_mask, positions_from_sequence_ids
 from model.model_instinct import AttentionResidual, ManifoldHyperConnection, ManifoldHyperHead
 from model.rope import (
-    build_rope_caches, precompute_freqs_cis, select_rope_cache,
+    build_rope_caches, select_rope_cache,
     validate_rope_scaling,
 )
 from model.moe_dispatch import routed_moe_forward

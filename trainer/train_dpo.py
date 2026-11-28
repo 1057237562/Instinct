@@ -17,20 +17,20 @@ import datasets  # noqa: F401  # Windows pyarrow/torch DLL conflict workaround (
 import time
 import warnings
 import torch
-from model.compile_policy import training_compile_kwargs
 import torch.nn.functional as F
 import torch.distributed as dist
-from torch.nn.parallel import DistributedDataParallel
 from torch.utils.data import DataLoader, DistributedSampler
 from scripts.data_loader.lm_dataset import DPODataset
 from trainer.trainer_utils import (
-    Logger, lm_checkpoint, checkpoint_after_update, checkpoint_due, wait_for_checkpoint,
-    setup_seed, init_model, SkipBatchSampler, config_from_args, build_optimizer,
+    Logger, lm_checkpoint, checkpoint_after_update, checkpoint_due,
+    init_model, config_from_args, build_optimizer,
     restore_config_from_checkpoint, apply_torchao_fp8_training,
 )
 from trainer.trainer_cli import (
     build_trainer_parser, setup_dist_and_seed, build_autocast_ctx,
     init_wandb_logger, set_cosine_lr, step_with_scaler,
+    resolve_base_weight, wrap_model_for_training, build_epoch_loader,
+    finalize_training,
 )
 from trainer.training_profiler import TrainingProfiler
 
@@ -206,12 +206,7 @@ if __name__ == "__main__":
     wandb = init_wandb_logger(args, ckp_data, run_name=f"Instinct-DPO-Epoch-{args.epochs}-BatchSize-{args.batch_size}-LR-{args.learning_rate}")
 
     # 5. 定义模型和参考模型
-    if ckp_data and 'ref_model' in ckp_data:
-        base_weight = 'none'
-        ref_from_ckp = True
-    else:
-        base_weight = args.from_weight
-        ref_from_ckp = False
+    base_weight, ref_from_ckp = resolve_base_weight(args, ckp_data)
     model, tokenizer = init_model(lm_config, base_weight, device=args.device)
     Logger(f'策略模型总参数量：{sum(p.numel() for p in model.parameters()) / 1e6:.3f} M')
     # 初始化参考模型（ref_model冻结）
@@ -239,36 +234,16 @@ if __name__ == "__main__":
     model = apply_torchao_fp8_training(model, args, label="policy")
 
     # 7. 编译和分布式包装
-    if args.use_compile == 1:
-        model = torch.compile(
-            model, **training_compile_kwargs(model, mode=args.compile_mode),
-            dynamic=getattr(lm_config, 'residual_type', 'standard') == 'attnres',
-        )
-        Logger(f"torch.compile enabled; cache={os.environ['TORCHINDUCTOR_CACHE_DIR']}")
-    if dist.is_initialized():
-        model = DistributedDataParallel(model, device_ids=[local_rank])
+    model = wrap_model_for_training(model, lm_config, args, local_rank)
 
     profiler = TrainingProfiler(args, name="dpo")
 
     # 8. 开始训练
     for epoch in range(start_epoch, args.epochs):
-        train_sampler and train_sampler.set_epoch(epoch)
-        setup_seed(42 + epoch); indices = torch.randperm(len(train_ds)).tolist()
         skip = start_step if (epoch == start_epoch and start_step > 0) else 0
-        batch_sampler = SkipBatchSampler(train_sampler or indices, args.batch_size, skip)
-        loader = DataLoader(train_ds, batch_sampler=batch_sampler, num_workers=args.num_workers, pin_memory=True)
+        loader, total_iters = build_epoch_loader(train_ds, train_sampler, args, epoch, skip)
         if skip > 0:
             Logger(f'Epoch [{epoch + 1}/{args.epochs}]: 跳过前{start_step}个step，从step {start_step + 1}开始')
-            train_epoch(epoch, loader, len(loader) + skip, ref_model, lm_config, start_step, wandb, args.beta)
-        else:
-            train_epoch(epoch, loader, len(loader), ref_model, lm_config, 0, wandb, args.beta)
+        train_epoch(epoch, loader, total_iters, ref_model, lm_config, skip, wandb, args.beta)
 
-    wait_for_checkpoint()
-    final_profile_metrics = profiler.finish()
-    if final_profile_metrics and wandb:
-        wandb.log(final_profile_metrics)
-
-    # 9. 清理分布进程
-    if dist.is_initialized():
-        dist.barrier()
-        dist.destroy_process_group()
+    finalize_training(profiler, wandb)

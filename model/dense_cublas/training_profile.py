@@ -28,10 +28,12 @@ def validate(name,args,config):
         muon_mantissa=1,muon_momentum_dtype='bf16',muon_gemm_backend='cublas',
         fp8_filter='auto',fused_ops=True,packing=True,packed_attention=True,
         attention_backend='cudnn',allocator_backend='async',batch_size=3,max_seq_len=4096,
-        fuse_projections=False,cuda_graph=False,overlap_dw=False,loss_chunk_size=0)
+        fuse_projections=False,cuda_graph=False,overlap_dw=False)
     if name=='v2_mxfp8_sft':
-        required.update(train_type='full_sft',batch_size=1,max_seq_len=16384,loss_chunk_size=1024)
+        required.update(train_type='full_sft',batch_size=1,max_seq_len=16384)
     bad=[key for key,value in required.items() if getattr(args,key,None)!=value]
+    allowed_chunks=(1024,) if name=='v2_mxfp8_sft' else (0,1024)
+    if getattr(args,'loss_chunk_size',None) not in allowed_chunks:bad.append('loss_chunk_size')
     if args.fp8=='0':bad.append('fp8')
     expected_buckets=[16384] if name=='v2_mxfp8_sft' else [3072,4096]
     if sorted({int(v) for v in args.sequence_buckets.split(',') if v})!=expected_buckets:bad.append('sequence_buckets')

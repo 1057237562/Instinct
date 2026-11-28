@@ -15,11 +15,9 @@ import trainer.compile_cache  # noqa: F401  # configure Inductor before torch im
 os.environ.setdefault("HF_HOME", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".cache", "huggingface"))
 import datasets  # noqa: F401  # Windows pyarrow/torch DLL conflict workaround (issue #771)
 import math
-import re
 import warnings
 from typing import List
 import torch
-from model.compile_policy import training_compile_kwargs
 import torch.distributed as dist
 import torch.nn.functional as F
 from torch import nn
@@ -29,28 +27,20 @@ from torch.nn.utils import clip_grad_norm_
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from model.model_instinct import InstinctForCausalLM
 from scripts.data_loader.lm_dataset import RLAIFDataset
-from trainer.trainer_utils import (Logger, is_main_process, lm_checkpoint,
-                                   checkpoint_after_update, wait_for_checkpoint, setup_seed, SkipBatchSampler, init_model,
-                                   LMForRewardModel, config_from_args, build_optimizer,
-                                   restore_config_from_checkpoint, apply_torchao_fp8_training)
+from trainer.trainer_utils import (
+    Logger, is_main_process, lm_checkpoint, checkpoint_after_update,
+    init_model, LMForRewardModel, config_from_args, build_optimizer,
+    restore_config_from_checkpoint, apply_torchao_fp8_training,
+)
 from trainer.trainer_cli import (
     build_trainer_parser, setup_dist_and_seed, build_autocast_ctx, init_wandb_logger,
+    resolve_base_weight, compile_model_for_training, build_epoch_loader, finalize_training,
 )
+from trainer.rl_utils import rep_penalty, parse_chat_messages, score_heuristic_response
 from trainer.rollout_engine import create_rollout_engine
 from trainer.training_profiler import TrainingProfiler
 
 warnings.filterwarnings('ignore')
-
-
-def rep_penalty(text: str, n: int = 3, cap: float = 0.5) -> float:
-    """计算文本的重复惩罚分数。
-
-    将文本切分为 n-gram，重复 n-gram 占比越高惩罚越大，结果被 cap 截断；
-    无有效 n-gram 时返回 0.0。用于抑制模型回复中的机械重复。
-    """
-    toks = re.findall(r"\w+|[^\w\s]", text.lower())
-    grams = [tuple(toks[i:i + n]) for i in range(len(toks) - n + 1)]
-    return min(cap, (len(grams) - len(set(grams))) * cap * 2 / len(grams)) if grams else 0.0
 
 
 class CriticModel(InstinctForCausalLM):
@@ -91,28 +81,29 @@ def calculate_rewards(prompts: List[str], responses: List[str], reward_model: LM
     with torch.no_grad():
         reward_model_scores = []
         for i, (prompt, response) in enumerate(zip(prompts, responses)):
-            pattern = r"<\|im_start\|>(system|user|assistant)\s+(.*?)<\|im_end\|>"
-            matches = re.findall(pattern, prompt, re.DOTALL)
-            messages = [{"role": role, "content": content.strip()} for role, content in matches]
-            answer = response
-            rewards[i] += 0.5 if 20 <= len(response.strip()) <= 800 else -0.5
-            if '</think>' in response:
-                thinking_content, answer_content = response.split('</think>', 1)
-                rewards[i] += 1.0 if 20 <= len(thinking_content.strip()) <= 300 else -0.5
-                rewards[i] += 0.25 if response.count('</think>') == 1 else -0.25
-                answer = answer_content.strip()
-            rewards[i] -= rep_penalty(answer)
+            messages = parse_chat_messages(prompt)
+            heuristic, answer = score_heuristic_response(response)
+            rewards[i] += heuristic - rep_penalty(answer)
+            reward_model_scores.append(reward_model.get_score(messages, answer))
 
-            score = reward_model.get_score(messages, answer)
-            reward_model_scores.append(score)
-
-        reward_model_scores = torch.tensor(reward_model_scores, device=args.device)
-        rewards += reward_model_scores
+        rewards += torch.tensor(reward_model_scores, device=args.device)
 
     return rewards
 
 
-def ppo_train_epoch(epoch: int, loader, iters: int, rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, start_step: int = 0, wandb=None, use_sglang: bool = False):
+def _step_actor_critic(actor_model, critic_model, actor_optimizer, critic_optimizer,
+                       actor_scheduler, critic_scheduler, grad_clip: float) -> None:
+    clip_grad_norm_(actor_model.parameters(), grad_clip)
+    clip_grad_norm_(critic_model.parameters(), grad_clip)
+    actor_optimizer.step()
+    critic_optimizer.step()
+    actor_scheduler.step()
+    critic_scheduler.step()
+    actor_optimizer.zero_grad()
+    critic_optimizer.zero_grad()
+
+
+def ppo_train_epoch(epoch: int, loader, iters: int, rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, start_step: int = 0, wandb=None):
     """PPO 单 epoch 训练循环（Actor-Critic + GAE）。
 
     流程：
@@ -274,24 +265,16 @@ def ppo_train_epoch(epoch: int, loader, iters: int, rollout_engine, ref_model, a
                 grad_accum_step += 1
 
                 if grad_accum_step % args.accumulation_steps == 0:
-                    clip_grad_norm_(actor_model.parameters(), args.grad_clip)
-                    clip_grad_norm_(critic_model.parameters(), args.grad_clip)
-                    actor_optimizer.step()
-                    critic_optimizer.step()
-                    actor_scheduler.step()
-                    critic_scheduler.step()
-                    actor_optimizer.zero_grad()
-                    critic_optimizer.zero_grad()
+                    _step_actor_critic(
+                        actor_model, critic_model, actor_optimizer, critic_optimizer,
+                        actor_scheduler, critic_scheduler, args.grad_clip,
+                    )
 
         if grad_accum_step % args.accumulation_steps != 0:
-            clip_grad_norm_(actor_model.parameters(), args.grad_clip)
-            clip_grad_norm_(critic_model.parameters(), args.grad_clip)
-            actor_optimizer.step()
-            critic_optimizer.step()
-            actor_scheduler.step()
-            critic_scheduler.step()
-            actor_optimizer.zero_grad()
-            critic_optimizer.zero_grad()
+            _step_actor_critic(
+                actor_model, critic_model, actor_optimizer, critic_optimizer,
+                actor_scheduler, critic_scheduler, args.grad_clip,
+            )
 
         if step % args.save_interval == 0 or step == iters: rollout_engine.update_policy(actor_model)
 
@@ -392,12 +375,7 @@ if __name__ == "__main__":
     wandb = init_wandb_logger(args, ckp_data, run_name=f"Instinct-PPO-Epoch-{args.epochs}-BS-{args.batch_size}-LR-{args.learning_rate}")
 
     # 5. 初始化模型和数据
-    if ckp_data and 'ref_model' in ckp_data:
-        base_weight = 'none'
-        ref_from_ckp = True
-    else:
-        base_weight = args.from_weight
-        ref_from_ckp = False
+    base_weight, ref_from_ckp = resolve_base_weight(args, ckp_data)
     # Actor模型
     actor_model, tokenizer = init_model(lm_config, base_weight, device=args.device)
     ref_model, _ = init_model(lm_config, base_weight, device=args.device)
@@ -450,16 +428,9 @@ if __name__ == "__main__":
 
     # 7. 编译和分布式包装
     if args.use_compile == 1:
-        actor_model = torch.compile(
-            actor_model, **training_compile_kwargs(actor_model, mode=args.compile_mode),
-            dynamic=getattr(lm_config, 'residual_type', 'standard') == 'attnres',
-        )
+        actor_model = compile_model_for_training(actor_model, lm_config, args)
         if getattr(args, 'fp8_training', 'off') != 'off':
-            critic_model = torch.compile(
-                critic_model, **training_compile_kwargs(critic_model, mode=args.compile_mode),
-                dynamic=getattr(lm_config, 'residual_type', 'standard') == 'attnres',
-            )
-        Logger(f"torch.compile enabled; cache={os.environ['TORCHINDUCTOR_CACHE_DIR']}")
+            critic_model = compile_model_for_training(critic_model, lm_config, args)
         rollout_engine.update_policy(actor_model)
     if dist.is_initialized():
         actor_model = DistributedDataParallel(actor_model, device_ids=[local_rank])
@@ -470,23 +441,10 @@ if __name__ == "__main__":
 
     # 8. 开始训练
     for epoch in range(start_epoch, args.epochs):
-        train_sampler and train_sampler.set_epoch(epoch)
-        setup_seed(42 + epoch); indices = torch.randperm(len(train_ds)).tolist()
         skip = start_step if (epoch == start_epoch and start_step > 0) else 0
-        batch_sampler = SkipBatchSampler(train_sampler or indices, args.batch_size, skip)
-        loader = DataLoader(train_ds, batch_sampler=batch_sampler, num_workers=args.num_workers, pin_memory=True)
+        loader, total_iters = build_epoch_loader(train_ds, train_sampler, args, epoch, skip)
         if skip > 0:
             Logger(f'Epoch [{epoch + 1}/{args.epochs}]: 跳过前{start_step}个step，从step {start_step + 1}开始')
-            ppo_train_epoch(epoch, loader, len(loader) + skip, rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, start_step, wandb, use_sglang = (args.rollout_engine == "sglang"))
-        else:
-            ppo_train_epoch(epoch, loader, len(loader), rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, 0, wandb, use_sglang = (args.rollout_engine == "sglang"))
+        ppo_train_epoch(epoch, loader, total_iters, rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, skip, wandb)
 
-    wait_for_checkpoint()
-    final_profile_metrics = profiler.finish()
-    if final_profile_metrics and wandb:
-        wandb.log(final_profile_metrics)
-
-    # 9. 清理分布进程
-    if dist.is_initialized():
-        dist.barrier()
-        dist.destroy_process_group()
+    finalize_training(profiler, wandb)

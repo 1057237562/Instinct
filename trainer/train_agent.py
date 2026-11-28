@@ -24,19 +24,24 @@ import signal
 import warnings
 from typing import List, Optional
 import torch
-from model.compile_policy import training_compile_kwargs
 import torch.nn.functional as F
 import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel
 from torch.utils.data import DataLoader, DistributedSampler
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from scripts.data_loader.lm_dataset import AgentRLDataset
-from trainer.trainer_utils import (Logger, is_main_process, lm_checkpoint, checkpoint_after_update, checkpoint_due, wait_for_checkpoint,
-                                   setup_seed, SkipBatchSampler, init_model, LMForRewardModel,
-                                   config_from_args, build_optimizer, restore_config_from_checkpoint,
-                                   apply_torchao_fp8_training)
+from trainer.trainer_utils import (
+    Logger, is_main_process, lm_checkpoint, checkpoint_after_update, checkpoint_due,
+    init_model, LMForRewardModel, config_from_args, build_optimizer,
+    restore_config_from_checkpoint, apply_torchao_fp8_training,
+)
 from trainer.trainer_cli import (
     build_trainer_parser, setup_dist_and_seed, build_autocast_ctx, init_wandb_logger,
+    resolve_base_weight, wrap_model_for_training, build_epoch_loader, finalize_training,
+)
+from trainer.rl_utils import (
+    rep_penalty, parse_chat_messages, score_heuristic_response,
+    parse_tool_calls, compute_group_advantages, compute_grpo_cispo_per_token_loss,
 )
 from trainer.rollout_engine import create_rollout_engine, compute_per_token_logps
 from trainer.training_profiler import TrainingProfiler
@@ -44,16 +49,6 @@ from trainer.training_profiler import TrainingProfiler
 warnings.filterwarnings('ignore')
 
 # ================================ 工具与 Reward = Start ================================
-
-def rep_penalty(text: str, n: int = 3, cap: float = 0.5) -> float:
-    """计算文本的重复惩罚分数。
-
-    将文本切分为 n-gram，重复 n-gram 占比越高惩罚越大，结果被 cap 截断；
-    无有效 n-gram 时返回 0.0。用于抑制模型回复中的机械重复。
-    """
-    toks = re.findall(r"\w+|[^\w\s]", text.lower())
-    grams = [tuple(toks[i:i + n]) for i in range(len(toks) - n + 1)]
-    return min(cap, (len(grams) - len(set(grams))) * cap * 2 / len(grams)) if grams else 0.0
 
 # ======== 工具定义 ========
 # 暴露给模型的工具 schema 列表（OpenAI function calling 格式），注入到 system 提示中
@@ -161,36 +156,32 @@ CHECK_ARGS = {
     "translate_text": lambda a: bool(a.get("text")) and bool(a.get("target_language")),
 }
 
-# ======== 工具调用解析与执行 ========
-def parse_tool_calls(text: str) -> List[dict]:
-    """从回复文本中解析 <tool_call>...</tool_call> 包裹的 JSON 工具调用。
-
-    每个匹配片段按 JSON 解析为 {"name": ..., "arguments": ...} 格式，
-    解析失败的片段直接跳过。
-    """
-    calls = []
-    for m in re.findall(r'<tool_call>(.*?)</tool_call>', text, re.DOTALL):
-        try: calls.append(json.loads(m.strip()))
-        except: pass
-    return calls
-
+# ======== 工具调用执行 ========
 def execute_tool(name: str, args: dict) -> Optional[dict]:
     """在模拟环境中执行工具调用并返回结果。
 
-    从 MOCK_RESULTS 查找对应执行函数，设置 SIGALRM 1 秒超时防止工具卡死；
+    从 MOCK_RESULTS 查找对应执行函数，在支持 SIGALRM 的平台上设置 1 秒超时防止卡死；
     工具不存在或执行异常时返回 None。
     """
     fn = MOCK_RESULTS.get(name)
-    if not fn: return None
+    if not fn:
+        return None
+    has_alarm = hasattr(signal, "SIGALRM") and hasattr(signal, "alarm")
     try:
-        signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError()))
-        signal.alarm(1)
+        if has_alarm:
+            def _raise_timeout(*_):
+                raise TimeoutError()
+            signal.signal(signal.SIGALRM, _raise_timeout)
+            signal.alarm(1)
         return fn(args)
-    except:
+    except Exception:
         return None
     finally:
-        try: signal.alarm(0)
-        except: pass
+        if has_alarm:
+            try:
+                signal.alarm(0)
+            except Exception:
+                pass
 
 # ======== 多轮 Rollout ========
 def rollout_single(rollout_engine, tokenizer, messages, tools, max_turns: int = 3,
@@ -243,8 +234,10 @@ def rollout_single(rollout_engine, tokenizer, messages, tools, max_turns: int = 
         for call in calls:
             name, raw = call.get("name", ""), call.get("arguments", {})
             if isinstance(raw, str):
-                try: raw = json.loads(raw)
-                except: raw = {}
+                try:
+                    raw = json.loads(raw)
+                except (json.JSONDecodeError, TypeError, ValueError):
+                    raw = {}
             result = execute_tool(name, raw)
             result_str = (json.dumps(result, ensure_ascii=False) if result else '{"error": "tool not found"}')[:2048]  # 防止天文数字撑爆tokenizer
             messages.append({"role": "tool", "content": result_str})
@@ -337,19 +330,11 @@ def calculate_rewards(prompts, completions, gt_batch, tools_batch, num_gen: int,
         reward -= 0.5 * sum(abs(turn.count('<tool_call>') - turn.count('</tool_call>')) for turn in turn_answers)  # 标签扣分
         # 无工具调用：格式+reward奖励
         if not tool_calls:
-            reward += 0.5 if 5 <= len(response.strip()) <= 800 else -0.5  # 长度分
-            if '</think>' in response:
-                think, answer = response.split('</think>', 1)
-                reward += 1.0 if 20 <= len(think.strip()) <= 300 else -0.5  # 思考长度分
-                reward += 0.25 if response.count('</think>') == 1 else -0.25  # 思考闭合分
-                answer = answer.strip()
+            heuristic, answer = score_heuristic_response(response, min_len=5, max_len=800)
+            reward += heuristic
             if reward_model is not None:
-                prompt = prompts[sample_idx]
-                pattern = r"<\|im_start\|>(system|user|assistant)\s+(.*?)<\|im_end\|>"
-                matches = re.findall(pattern, prompt, re.DOTALL)
-                messages = [{"role": role, "content": content.strip()} for role, content in matches]
-                score = reward_model.get_score(messages, answer)
-                reward += score  # RM分
+                messages = parse_chat_messages(prompts[sample_idx])
+                reward += reward_model.get_score(messages, answer)  # RM分
             reward -= rep_penalty(answer)
             rewards[idx] = max(min(reward, 3.0), -3.0)  # 总分Clip
         # 有工具调用：执行结果奖励
@@ -359,8 +344,10 @@ def calculate_rewards(prompts, completions, gt_batch, tools_batch, num_gen: int,
             for tool_call in tool_calls:
                 name, raw = tool_call.get("name", ""), tool_call.get("arguments", {})
                 if isinstance(raw, str):
-                    try: raw = json.loads(raw)
-                    except: raw = {}
+                    try:
+                        raw = json.loads(raw)
+                    except (json.JSONDecodeError, TypeError, ValueError):
+                        raw = {}
                 check = CHECK_ARGS.get(name)
                 valid_call_count += int(bool(name in valid_names and check and check(raw)))
             tool_gap = abs(valid_call_count - len(gt)) + max(0, len(tool_calls) - valid_call_count)  # tool数差值
@@ -376,7 +363,7 @@ def calculate_rewards(prompts, completions, gt_batch, tools_batch, num_gen: int,
 
 # ================================ 工具与 Reward = End ================================
 def rl_train_epoch(epoch: int, loader, iters: int, rollout_engine, ref_model,
-                   reward_model=None, start_step: int = 0, wandb=None, use_sglang: bool = False):
+                   reward_model=None, start_step: int = 0, wandb=None):
     """Agentic RL 单 epoch 训练循环（GRPO / CISPO 风格的组内相对 advantage）。
 
     流程：
@@ -473,22 +460,11 @@ def rl_train_epoch(epoch: int, loader, iters: int, rollout_engine, ref_model,
                     Logger(f"[DEBUG] gen[{i}][{j}] reward={rewards[idx].item():.4f}")
                     Logger('='*100)
 
-        grouped_rewards = rewards.view(-1, args.num_generations)
-        mean_r = grouped_rewards.mean(dim=1).repeat_interleave(args.num_generations)
-        std_r = grouped_rewards.std(dim=1, unbiased=False).repeat_interleave(args.num_generations)
-        advantages = (rewards - mean_r) / (std_r + 1e-4)
-
-        kl_div = ref_per_token_logps - per_token_logps
-        per_token_kl = torch.exp(kl_div) - kl_div - 1
-        ratio = torch.exp(per_token_logps - old_per_token_logps)
-        if args.loss_type == "cispo":
-            clamped_ratio = torch.clamp(ratio, max=args.epsilon_high).detach()
-            per_token_loss = -(clamped_ratio * advantages.unsqueeze(1) * per_token_logps - args.beta * per_token_kl)
-        else:
-            clipped_ratio = torch.clamp(ratio, 1 - args.epsilon, 1 + args.epsilon)
-            per_token_loss1 = ratio * advantages.unsqueeze(1)
-            per_token_loss2 = clipped_ratio * advantages.unsqueeze(1)
-            per_token_loss = -(torch.min(per_token_loss1, per_token_loss2) - args.beta * per_token_kl)
+        advantages, grouped_rewards = compute_group_advantages(rewards, args.num_generations)
+        per_token_loss = compute_grpo_cispo_per_token_loss(
+            per_token_logps, old_per_token_logps, ref_per_token_logps, advantages,
+            loss_type=args.loss_type, beta=args.beta, epsilon=args.epsilon, epsilon_high=args.epsilon_high,
+        )
         policy_loss = (((per_token_loss * completion_mask).sum(dim=1)[valid_rows] / token_counts[valid_rows].clamp(min=1)).mean()
                        if valid_rows.any() else per_token_loss.sum() * 0.0)
         loss = (policy_loss + aux_loss) / args.accumulation_steps
@@ -498,8 +474,11 @@ def rl_train_epoch(epoch: int, loader, iters: int, rollout_engine, ref_model,
         optimizer_boundary = step % args.accumulation_steps == 0 or step == iters
         if optimizer_boundary:
             with profiler.phase("optimizer"):
-                if args.grad_clip > 0: torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
-                optimizer.step(); scheduler.step(); optimizer.zero_grad()
+                if args.grad_clip > 0:
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
+                optimizer.step()
+                scheduler.step()
+                optimizer.zero_grad()
 
         profile_metrics = profiler.end_step()
         if profile_metrics and wandb:
@@ -523,10 +502,11 @@ def rl_train_epoch(epoch: int, loader, iters: int, rollout_engine, ref_model,
                     "learning_rate": lr,
                 })
 
-        if step % args.save_interval == 0 or step == iters: rollout_engine.update_policy(model)
+        if step % args.save_interval == 0 or step == iters:
+            rollout_engine.update_policy(model)
 
         del per_token_logps, ref_per_token_logps
-        del completions, rewards, grouped_rewards, mean_r, std_r, advantages, completion_mask
+        del completions, rewards, grouped_rewards, advantages, completion_mask
 
         if optimizer_boundary:
             checkpoint_after_update(
@@ -585,12 +565,7 @@ if __name__ == "__main__":
     # 3. 配wandb
     wandb = init_wandb_logger(args, ckp_data, run_name=f"Agent-RL-E{args.epochs}-B{args.batch_size}-LR{args.learning_rate}")
 
-    if ckp_data and 'ref_model' in ckp_data:
-        base_weight = 'none'
-        ref_from_ckp = True
-    else:
-        base_weight = args.from_weight
-        ref_from_ckp = False
+    base_weight, ref_from_ckp = resolve_base_weight(args, ckp_data)
 
     model, tokenizer = init_model(lm_config, base_weight, device=args.device)
 
@@ -613,7 +588,14 @@ if __name__ == "__main__":
     train_ds = AgentRLDataset(args.data_path, tokenizer, max_length=lm_config.max_seq_len)
     train_sampler = DistributedSampler(train_ds) if dist.is_initialized() else None
     optimizer = build_optimizer(model.named_parameters(), lr=args.learning_rate, optimizer=args.optimizer)
-    def collate_fn(batch): return {'messages': [b['messages'] for b in batch], 'tools': [b['tools'] for b in batch], 'gt': [b['gt'] for b in batch]}
+
+    def collate_fn(batch):
+        return {
+            'messages': [b['messages'] for b in batch],
+            'tools': [b['tools'] for b in batch],
+            'gt': [b['gt'] for b in batch],
+        }
+
     loader_for_count = DataLoader(train_ds, batch_size=args.batch_size, sampler=train_sampler, collate_fn=collate_fn)
     iters = len(loader_for_count)
     total_optimizer_steps = math.ceil(iters / args.accumulation_steps) * args.epochs
@@ -630,41 +612,18 @@ if __name__ == "__main__":
         start_step = ckp_data.get('step', 0)
 
     model = apply_torchao_fp8_training(model, args, label="policy")
-
-    if args.use_compile == 1:
-        model = torch.compile(
-            model, **training_compile_kwargs(model, mode=args.compile_mode),
-            dynamic=getattr(lm_config, 'residual_type', 'standard') == 'attnres',
-        )
-        Logger(f"torch.compile enabled; cache={os.environ['TORCHINDUCTOR_CACHE_DIR']}")
-        rollout_engine.update_policy(model)
-    if dist.is_initialized():
-        model = DistributedDataParallel(model, device_ids=[local_rank])
+    model = wrap_model_for_training(model, lm_config, args, local_rank)
     rollout_engine.update_policy(model)
 
     profiler = TrainingProfiler(args, name="agent")
 
     for epoch in range(start_epoch, args.epochs):
-        train_sampler and train_sampler.set_epoch(epoch)
-        setup_seed(42 + epoch); indices = torch.randperm(len(train_ds)).tolist()
         skip = start_step if (epoch == start_epoch and start_step > 0) else 0
-        batch_sampler = SkipBatchSampler(train_sampler or indices, args.batch_size, skip)
-        loader = DataLoader(train_ds, batch_sampler=batch_sampler, num_workers=args.num_workers, pin_memory=True, collate_fn=collate_fn)
+        loader, total_iters = build_epoch_loader(
+            train_ds, train_sampler, args, epoch, skip, collate_fn=collate_fn,
+        )
         if skip > 0:
-            Logger(f'Epoch [{epoch+1}/{args.epochs}]: skip {start_step} steps')
-            rl_train_epoch(epoch, loader, len(loader) + skip, rollout_engine, ref_model,
-                           reward_model, start_step, wandb,
-                           use_sglang=(args.rollout_engine == "sglang"))
-        else:
-            rl_train_epoch(epoch, loader, len(loader), rollout_engine, ref_model,
-                           reward_model, 0, wandb,
-                           use_sglang=(args.rollout_engine == "sglang"))
+            Logger(f'Epoch [{epoch + 1}/{args.epochs}]: skip {start_step} steps')
+        rl_train_epoch(epoch, loader, total_iters, rollout_engine, ref_model, reward_model, skip, wandb)
 
-    wait_for_checkpoint()
-    final_profile_metrics = profiler.finish()
-    if final_profile_metrics and wandb:
-        wandb.log(final_profile_metrics)
-
-    if dist.is_initialized():
-        dist.barrier()
-        dist.destroy_process_group()
+    finalize_training(profiler, wandb)

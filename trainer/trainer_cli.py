@@ -488,3 +488,123 @@ def flush_remaining_grad(scaler, optimizer, params, grad_clip, last_step, start_
     """
     if last_step > start_step and last_step % accumulation_steps != 0:
         step_with_scaler(scaler, optimizer, params, grad_clip)
+
+
+def resolve_base_weight(args, ckp_data, *, ref_key: str = 'ref_model') -> tuple[str, bool]:
+    """Return ``(base_weight, ref_from_ckp)`` for policy/reference trainers."""
+    if ckp_data and ref_key in ckp_data:
+        return 'none', True
+    return args.from_weight, False
+
+
+def compile_model_for_training(model, lm_config, args):
+    """Apply ``torch.compile`` with the repository's compile policy."""
+    from model.compile_policy import training_compile_kwargs
+
+    compiled = torch.compile(
+        model,
+        **training_compile_kwargs(model, mode=args.compile_mode),
+        dynamic=getattr(lm_config, 'residual_type', 'standard') == 'attnres',
+    )
+    Logger(f"torch.compile enabled; cache={os.environ['TORCHINDUCTOR_CACHE_DIR']}")
+    return compiled
+
+
+def wrap_model_for_training(model, lm_config, args, local_rank: int, *, allow_compile: bool = True):
+    """Compile (when requested) and wrap a model in DDP if distributed."""
+    from torch.nn.parallel import DistributedDataParallel
+
+    if allow_compile and args.use_compile == 1:
+        model = compile_model_for_training(model, lm_config, args)
+    if dist.is_initialized():
+        model = DistributedDataParallel(model, device_ids=[local_rank])
+    return model
+
+
+def build_sft_packing_plan(args, lm_config, tokenizer, ckp_data):
+    """Create the shared ``SequencePackingPlan`` for SFT / LoRA / distillation."""
+    from scripts.data_loader.lm_dataset import SFTDataset
+    from trainer.packing_transition import SequencePackingPlan
+
+    def _make_dataset(packing, sample_indices=None):
+        max_len = (
+            min(lm_config.max_position_embeddings, args.bucket_max_seq_len)
+            if packing and args.sequence_packing_mode == 'bucket'
+            else args.max_seq_len
+        )
+        return SFTDataset(
+            args.data_path,
+            tokenizer,
+            max_length=max_len,
+            packing=packing,
+            packing_batch_size=args.packing_batch_size,
+            packing_mode=args.sequence_packing_mode,
+            seq_bucket=args.seq_bucket,
+            packing_num_proc=args.packing_num_proc,
+            bucket_gpu_memory_gb=args.bucket_gpu_memory_gb,
+            bucket_token_budget_override=getattr(args, 'bucket_token_budget', None),
+            sample_indices=sample_indices,
+        )
+
+    return SequencePackingPlan(args, ckp_data, _make_dataset)
+
+
+def build_packed_epoch_loader(packing_plan, data_config, args, epoch: int, skip: int):
+    """Build a packed/bucketed epoch DataLoader and its total step count."""
+    from torch.utils.data import DataLoader
+
+    train_ds, transition_batches, active_packing = packing_plan.epoch_data(
+        epoch, skip, args.batch_size,
+    )
+    packing_plan.update_checkpoint_config(data_config, epoch=epoch, active=active_packing)
+    if transition_batches is None:
+        batch_sampler = packing_plan.batch_sampler(
+            train_ds,
+            active_packing=active_packing,
+            epoch=epoch,
+            batch_size=args.batch_size,
+            skip_batches=skip,
+        )
+    else:
+        batch_sampler = transition_batches
+    loader = DataLoader(
+        train_ds,
+        batch_sampler=batch_sampler,
+        num_workers=packing_plan.loader_num_workers(),
+        pin_memory=True,
+    )
+    return loader, len(loader) + skip
+
+
+def build_epoch_loader(train_ds, train_sampler, args, epoch: int, skip: int, *, collate_fn=None):
+    """Build a shuffled/distributed epoch DataLoader supporting step skipping."""
+    from torch.utils.data import DataLoader
+    from trainer.trainer_utils import SkipBatchSampler
+
+    if train_sampler is not None:
+        train_sampler.set_epoch(epoch)
+    setup_seed(42 + epoch)
+    indices = torch.randperm(len(train_ds)).tolist()
+    batch_sampler = SkipBatchSampler(train_sampler or indices, args.batch_size, skip)
+    loader_kwargs = dict(
+        batch_sampler=batch_sampler,
+        num_workers=args.num_workers,
+        pin_memory=True,
+    )
+    if collate_fn is not None:
+        loader_kwargs['collate_fn'] = collate_fn
+    loader = DataLoader(train_ds, **loader_kwargs)
+    return loader, len(loader) + skip
+
+
+def finalize_training(profiler, wandb=None) -> None:
+    """Flush async checkpoints, emit final profiler stats, and tear down DDP."""
+    from trainer.trainer_utils import wait_for_checkpoint
+
+    wait_for_checkpoint()
+    final_profile_metrics = profiler.finish()
+    if final_profile_metrics and wandb:
+        wandb.log(final_profile_metrics)
+    if dist.is_initialized():
+        dist.barrier()
+        dist.destroy_process_group()

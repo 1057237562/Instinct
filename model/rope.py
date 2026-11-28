@@ -77,7 +77,8 @@ def validate_rope_scaling(
         raise ValueError(
             "max_position_embeddings must be >= original_max_position_embeddings"
         )
-    factor = float(config.get("factor", max_position_embeddings / original_max))
+    raw_factor = config.get("factor")
+    factor = float(max_position_embeddings / original_max if raw_factor is None else raw_factor)
     if not math.isfinite(factor) or factor < 1.0:
         raise ValueError("rope_scaling factor must be finite and >= 1.0")
     config["factor"] = factor
@@ -113,9 +114,12 @@ def validate_rope_scaling(
             if not math.isfinite(value) or value <= 0:
                 raise ValueError(f"LongRoPE {key} must be finite and > 0")
             config[key] = value
-    retained = int(config.get("retained_start_tokens", 0))
-    short_retained = int(config.get("short_retained_start_tokens", retained))
-    long_retained = int(config.get("long_retained_start_tokens", retained))
+    raw_retained = config.get("retained_start_tokens")
+    retained = 0 if raw_retained is None else int(raw_retained)
+    raw_short_retained = config.get("short_retained_start_tokens")
+    short_retained = retained if raw_short_retained is None else int(raw_short_retained)
+    raw_long_retained = config.get("long_retained_start_tokens")
+    long_retained = retained if raw_long_retained is None else int(raw_long_retained)
     if short_retained < 0 or long_retained < 0:
         raise ValueError("LongRoPE retained start-token counts must be >= 0")
     if short_retained > original_max or long_retained > original_max:
@@ -124,17 +128,34 @@ def validate_rope_scaling(
         )
     config["short_retained_start_tokens"] = short_retained
     config["long_retained_start_tokens"] = long_retained
-    smooth_start = int(config.get("smooth_start", original_max))
-    smooth_end = int(config.get("smooth_end", min(2 * original_max, max_position_embeddings)))
+    config["switch_mode"] = rope_switch_mode(config)
+    if config["switch_mode"] != "smooth":
+        # The ramp window only exists in smooth mode; validating it elsewhere
+        # would reject position/batch configs whose context equals the
+        # original window or that carry stale smooth_* fields.
+        return config
+    config["smooth_start"], config["smooth_end"] = _smooth_window(
+        config, max_position_embeddings
+    )
+    return config
+
+
+def _smooth_window(config: dict, max_position_embeddings: int) -> tuple[int, int]:
+    original_max = int(config["original_max_position_embeddings"])
+    raw_start = config.get("smooth_start")
+    raw_end = config.get("smooth_end")
+    smooth_start = original_max if raw_start is None else int(raw_start)
+    smooth_end = (
+        min(2 * original_max, max_position_embeddings)
+        if raw_end is None
+        else int(raw_end)
+    )
     if not (original_max <= smooth_start < smooth_end <= max_position_embeddings):
         raise ValueError(
             "LongRoPE smooth_start/smooth_end must satisfy "
             "original_max <= smooth_start < smooth_end <= max_position_embeddings"
         )
-    config["smooth_start"] = smooth_start
-    config["smooth_end"] = smooth_end
-    config["switch_mode"] = rope_switch_mode(config)
-    return config
+    return smooth_start, smooth_end
 
 
 def rope_switch_mode(rope_scaling: Optional[dict]) -> str:
@@ -241,7 +262,9 @@ def precompute_freqs_cis(
 def precompute_smooth_freqs_cis(dim: int, end: int, rope_base: float, rope_scaling: dict):
     """Single LongRoPE table that ramps short -> long factors after smooth_start.
 
-    Positions up to ``smooth_start`` are exactly the short/original table. Over
+    Positions up to ``smooth_start`` are exactly the short table used by the
+    ``position`` mode (including its ``short_retained_start_tokens`` prefix of
+    original RoPE). Over
     ``[smooth_start, smooth_end]`` every rotary pair's *frequency* ``w / F(p)`` is
     interpolated geometrically between the short and long factor and the
     attention scale is ramped linearly; beyond ``smooth_end`` the table has the
@@ -254,8 +277,7 @@ def precompute_smooth_freqs_cis(dim: int, end: int, rope_base: float, rope_scali
     config = validate_rope_scaling(rope_scaling, dim, end)
     if config is None or rope_scaling_type(config) != "longrope":
         raise ValueError("smooth mode requires a longrope rope_scaling config")
-    start = int(config["smooth_start"])
-    stop = int(config["smooth_end"])
+    start, stop = _smooth_window(config, end)
     factors_short = torch.tensor(config["short_factor"], dtype=torch.float64)
     factors_long = torch.tensor(config["long_factor"], dtype=torch.float64)
     base_inv = 1.0 / (rope_base ** (torch.arange(0, dim, 2, dtype=torch.float64) / dim))
@@ -268,8 +290,15 @@ def precompute_smooth_freqs_cis(dim: int, end: int, rope_base: float, rope_scali
     step = base_inv[None, :] / torch.exp(log_factors)
     phase = torch.cumsum(step, dim=0) - step[:1]
     amplitude = (short_amp + (long_amp - short_amp) * t)[:, None]
-    return (torch.cat((phase.cos(), phase.cos()), dim=-1) * amplitude).float(), \
-        (torch.cat((phase.sin(), phase.sin()), dim=-1) * amplitude).float()
+    cos = torch.cat((phase.cos(), phase.cos()), dim=-1) * amplitude
+    sin = torch.cat((phase.sin(), phase.sin()), dim=-1) * amplitude
+    retained = int(config["short_retained_start_tokens"])
+    if retained:
+        # Same n-hat prefix as the short table: original RoPE, unit amplitude.
+        original = positions[:retained, None] * base_inv[None, :]
+        cos[:retained] = torch.cat((original.cos(), original.cos()), dim=-1)
+        sin[:retained] = torch.cat((original.sin(), original.sin()), dim=-1)
+    return cos.float(), sin.float()
 
 
 def build_rope_caches(dim: int, end: int, rope_base: float, rope_scaling: Optional[dict]):
@@ -323,7 +352,6 @@ def select_rope_cache(
     if switch_mode not in {"position", "batch"}:
         raise ValueError('LongRoPE switch_mode must be "position" or "batch"')
     if position_ids is None:
-        positions = torch.arange(start_pos, start_pos + seq_length)
         if switch_mode == "batch":
             cos, sin = (
                 (short_cos, short_sin)
@@ -334,6 +362,19 @@ def select_rope_cache(
                 cos[start_pos : start_pos + seq_length],
                 sin[start_pos : start_pos + seq_length],
             )
+        if start_pos + seq_length <= original_max:
+            return (
+                short_cos[start_pos : start_pos + seq_length],
+                short_sin[start_pos : start_pos + seq_length],
+            )
+        if start_pos >= original_max:
+            return (
+                long_cos[start_pos : start_pos + seq_length],
+                long_sin[start_pos : start_pos + seq_length],
+            )
+        positions = torch.arange(
+            start_pos, start_pos + seq_length, device=long_cos.device
+        )
         long_mask = (positions >= original_max)[:, None]
         return (
             torch.where(long_mask, long_cos[start_pos : start_pos + seq_length],
@@ -348,12 +389,12 @@ def select_rope_cache(
         # Legacy dynamic rule: one table per forward, chosen from the largest
         # logical position. This handles position resets from packing but makes
         # short documents in a long batch inherit the long table.
-        use_long = position_ids.amax() + 1 > original_max
+        use_long = (position_ids.amax() + 1 > original_max).to(long_cos.device)
         return (
             torch.where(use_long, long_selected[0], short_selected[0]),
             torch.where(use_long, long_selected[1], short_selected[1]),
         )
-    long_mask = (position_ids >= original_max).unsqueeze(-1)
+    long_mask = (position_ids >= original_max).unsqueeze(-1).to(long_cos.device)
     return (
         torch.where(long_mask, long_selected[0], short_selected[0]),
         torch.where(long_mask, long_selected[1], short_selected[1]),

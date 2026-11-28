@@ -9,7 +9,13 @@ from model.rope import (
     select_rope_cache,
     validate_rope_scaling,
 )
-from scripts.search_longrope import Candidate, make_rope_scaling, project_factors
+from scripts.search_longrope import (
+    Candidate,
+    install_candidate,
+    make_rope_scaling,
+    mutate_candidate,
+    project_factors,
+)
 
 
 def _longrope_config(**overrides):
@@ -212,3 +218,92 @@ def test_longrope_search_emits_runtime_compatible_config():
     assert scaling["long_retained_start_tokens"] == 16
     assert scaling["short_factor"] == [1.0] * 4
     assert scaling["short_attention_factor"] == 1.0
+
+
+def test_longrope_smooth_window_is_only_validated_in_smooth_mode():
+    # Position/batch configs at the original context (or with stale smooth
+    # fields) have no ramp, so the smooth window must not reject them.
+    at_original = _longrope_config(factor=1.0, long_retained_start_tokens=0)
+    for mode in ("position", "batch"):
+        validate_rope_scaling(dict(at_original, switch_mode=mode), dim=8, max_position_embeddings=4)
+        validate_rope_scaling(
+            _longrope_config(switch_mode=mode, smooth_start=9, smooth_end=3),
+            dim=8, max_position_embeddings=16,
+        )
+    build_rope_caches(8, 4, 10_000.0, at_original)
+    with pytest.raises(ValueError, match="smooth_start"):
+        validate_rope_scaling(dict(at_original, switch_mode="smooth"), dim=8, max_position_embeddings=4)
+
+
+def test_longrope_smooth_prefix_matches_position_short_table():
+    # Retained start tokens and an unset short amplitude must give the smooth
+    # table exactly the prefix the position mode's short table uses.
+    base = _longrope_config(attention_factor=None, short_retained_start_tokens=2,
+                            long_retained_start_tokens=0)
+    _, _, short_cos, short_sin = build_rope_caches(8, 16, 10_000.0, base)
+    smooth_cos, smooth_sin, _, _ = build_rope_caches(
+        8, 16, 10_000.0, dict(base, switch_mode="smooth", smooth_start=4, smooth_end=8)
+    )
+    torch.testing.assert_close(smooth_cos[:5], short_cos[:5])
+    torch.testing.assert_close(smooth_sin[:5], short_sin[:5])
+    native, _ = precompute_freqs_cis(8, 16, 10_000.0, None)
+    torch.testing.assert_close(smooth_cos[:2], native[:2])
+
+
+def test_longrope_position_mode_handles_boundary_slices_on_non_cpu_device():
+    scaling = _longrope_config(long_retained_start_tokens=0)
+    long_cos, long_sin, short_cos, short_sin = build_rope_caches(
+        8, 16, 10_000.0, scaling
+    )
+    # Boundary-straddling, short-only, and long-only slices without position_ids.
+    span_cos, span_sin = select_rope_cache(
+        long_cos, long_sin, short_cos, short_sin, scaling,
+        start_pos=2, seq_length=5,
+    )
+    torch.testing.assert_close(span_cos[:2], short_cos[2:4])
+    torch.testing.assert_close(span_cos[2:], long_cos[4:7])
+    torch.testing.assert_close(span_sin[:2], short_sin[2:4])
+    torch.testing.assert_close(span_sin[2:], long_sin[4:7])
+
+    # Meta tensors reproduce CUDA's device-mismatch error if a CPU mask is mixed
+    # into torch.where, without requiring a GPU during unit tests.
+    meta = [t.to("meta") for t in (long_cos, long_sin, short_cos, short_sin)]
+    for start_pos, seq_length in ((0, 4), (2, 5), (4, 3)):
+        out_cos, out_sin = select_rope_cache(
+            *meta, scaling, start_pos=start_pos, seq_length=seq_length
+        )
+        assert out_cos.device.type == "meta" and out_cos.shape == (seq_length, 8)
+        assert out_sin.device.type == "meta" and out_sin.shape == (seq_length, 8)
+    for mode in ("position", "batch"):
+        out_cos, out_sin = select_rope_cache(
+            *meta, dict(scaling, switch_mode=mode),
+            start_pos=0, seq_length=3,
+            position_ids=torch.tensor([[1, 4, 6]], device="meta"),
+        )
+        assert out_cos.device.type == "meta" and out_sin.device.type == "meta"
+
+
+def test_longrope_search_supports_smooth_mode_and_gates_retained_mutation():
+    import numpy as np
+    from model.model_instinct import InstinctConfig, InstinctForCausalLM
+
+    config = InstinctConfig(
+        hidden_size=32, num_hidden_layers=1, num_attention_heads=4,
+        num_key_value_heads=2, head_dim=8, max_position_embeddings=16,
+    )
+    model = InstinctForCausalLM(config)
+    candidate = Candidate((1.0, 2.0, 3.0, 4.0), retained_start_tokens=0)
+    smooth = make_rope_scaling(
+        candidate, dim=8, original_max=4, target_length=16, switch_mode="smooth"
+    )
+    assert smooth["switch_mode"] == "smooth"
+    install_candidate(model, smooth, target_length=16)
+    assert model.model.freqs_cos_short is None
+    assert model.model.freqs_sin_short is None
+
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        mutated = mutate_candidate(
+            candidate, rng, scale=4.0, step=0.01, probability=1.0, search_retained=False
+        )
+        assert mutated.retained_start_tokens == 0

@@ -87,6 +87,8 @@ class StepGraph:
         self.b=self.e.backend;self.shape=tuple(x.shape for x in batch)
         if optimizer.kind!='adamw' or optimizer.scheduler or optimizer.param_options:
             raise ValueError('CUDA Graph currently requires native AdamW without imported per-group schedules')
+        if getattr(optimizer,'cpu_offload',None):
+            raise ValueError('CUDA Graph does not support CPU-offloaded embeddings')
         if model.config['dropout'] or model.config['model_architecture']=='looped':
             raise ValueError('CUDA Graph requires dropout=0 and fixed-depth model execution')
         if optimizer.distributed and optimizer.distributed.world>1:raise ValueError('CUDA Graph requires a single GPU')

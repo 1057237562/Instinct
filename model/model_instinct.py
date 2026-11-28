@@ -275,7 +275,11 @@ class Attention(nn.Module):
     def forward(self, x, position_embeddings, past_key_value=None, use_cache=False, attention_mask=None,
                 cache_positions=None):
         bsz, seq_len, _ = x.shape
-        xq, xk, xv = self.q_proj(x), self.k_proj(x), self.v_proj(x)
+        fused_qkv = None if self.training else getattr(self, '_fused_qkv_w', None)
+        if fused_qkv is not None:
+            xq, xk, xv = F.linear(x.to(fused_qkv.dtype), fused_qkv).split(self._fused_qkv_splits, dim=-1)
+        else:
+            xq, xk, xv = self.q_proj(x), self.k_proj(x), self.v_proj(x)
         xq = xq.view(bsz, seq_len, self.n_local_heads, self.head_dim)
         xk = xk.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
         xv = xv.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
@@ -355,7 +359,11 @@ class FeedForward(nn.Module):
         self.act_fn = ACT2FN[config.hidden_act]
 
     def forward(self, x):
-        gate, up = self.gate_proj(x), self.up_proj(x)
+        fused_gu = None if self.training else getattr(self, '_fused_gate_up_w', None)
+        if fused_gu is not None:
+            gate, up = F.linear(x.to(fused_gu.dtype), fused_gu).split(self._fused_gate_up_split, dim=-1)
+        else:
+            gate, up = self.gate_proj(x), self.up_proj(x)
         if not self.training and getattr(self, '_inference_gate', None) is not None:
             return self.down_proj(self._inference_gate(gate, up))
         return self.down_proj(self.act_fn(gate) * up)
@@ -1174,20 +1182,34 @@ def _sample_next_token(logits, input_ids, finished, *, temperature, top_p, top_k
                        repetition_penalty, eos_token_id):
     """Sample or take the argmax of ``logits``; shared by both decode loops."""
     logits = logits[:, -1, :] if logits.dim() == 3 else logits
-    if do_sample:
-        logits = logits / temperature
-    if repetition_penalty != 1.0:
-        seen = torch.zeros_like(logits, dtype=torch.bool).scatter_(1, input_ids, True)
-        penalized = torch.where(logits > 0, logits / repetition_penalty, logits * repetition_penalty)
-        logits = torch.where(seen, penalized, logits)
-    if do_sample and top_k > 0:
-        logits.masked_fill_(logits < torch.topk(logits, top_k)[0][..., -1, None], -float('inf'))
-    if do_sample and top_p < 1.0:
-        sorted_logits, sorted_indices = torch.sort(logits, descending=True)
-        mask = torch.cumsum(torch.softmax(sorted_logits, dim=-1), dim=-1) > top_p
-        mask[..., 1:], mask[..., 0] = mask[..., :-1].clone(), 0
-        logits.masked_fill_(mask.scatter(1, sorted_indices, mask), -float('inf'))
-    next_token = torch.multinomial(torch.softmax(logits, dim=-1), num_samples=1) if do_sample else torch.argmax(logits, dim=-1, keepdim=True)
+    if not do_sample and repetition_penalty == 1.0:
+        next_token = torch.argmax(logits, dim=-1, keepdim=True)
+    else:
+        if do_sample:
+            logits = logits / temperature
+        if repetition_penalty != 1.0:
+            seen = torch.zeros_like(logits, dtype=torch.bool).scatter_(1, input_ids, True)
+            penalized = torch.where(logits > 0, logits / repetition_penalty, logits * repetition_penalty)
+            logits = torch.where(seen, penalized, logits)
+        if not do_sample:
+            next_token = torch.argmax(logits, dim=-1, keepdim=True)
+        elif 0 < top_k < logits.shape[-1]:
+            # Fast path: narrow to top_k candidates BEFORE top_p sort (sorts K instead of V).
+            top_vals, top_idx = torch.topk(logits, top_k, dim=-1, sorted=(top_p < 1.0))
+            if top_p < 1.0:
+                probs = torch.softmax(top_vals, dim=-1)
+                mask = torch.cumsum(probs, dim=-1) > top_p
+                mask[..., 1:], mask[..., 0] = mask[..., :-1].clone(), False
+                top_vals = top_vals.masked_fill(mask, -float('inf'))
+            sampled = torch.multinomial(torch.softmax(top_vals, dim=-1), num_samples=1)
+            next_token = top_idx.gather(-1, sampled)
+        else:
+            if top_p < 1.0:
+                sorted_logits, sorted_indices = torch.sort(logits, descending=True)
+                mask = torch.cumsum(torch.softmax(sorted_logits, dim=-1), dim=-1) > top_p
+                mask[..., 1:], mask[..., 0] = mask[..., :-1].clone(), False
+                logits.masked_fill_(mask.scatter(1, sorted_indices, mask), -float('inf'))
+            next_token = torch.multinomial(torch.softmax(logits, dim=-1), num_samples=1)
     if eos_token_id is not None:
         next_token = torch.where(finished.unsqueeze(-1), next_token.new_full((next_token.shape[0], 1), eos_token_id), next_token)
     return next_token

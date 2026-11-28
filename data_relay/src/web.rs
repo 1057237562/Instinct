@@ -268,15 +268,15 @@ async fn create_task(
         name
     };
     match relay
-        .create_task(
-            &task_name,
-            &script_file,
-            &bytes,
-            &output_dir,
+        .create_task(crate::runner::CreateTaskRequest {
+            name: &task_name,
+            script_name: &script_file,
+            script_bytes: &bytes,
+            output_dir: &output_dir,
             auto_upload,
             upload_mode,
             autostart,
-        )
+        })
         .await
     {
         Ok(task) => Json(task).into_response(),
@@ -798,6 +798,18 @@ async fn training_boot_gpu(State(relay): State<Arc<Relay>>) -> Response {
     match crate::training::boot_gpu(&relay).await { Ok(result) => Json(result).into_response(), Err(error) => err_response(error) }
 }
 
+async fn put_config(
+    State(relay): State<Arc<Relay>>,
+    Json(patch): Json<Value>,
+) -> Response {
+    let mut cfg = relay.config();
+    cfg.apply_patch(&patch);
+    match relay.persist_config(&cfg) {
+        Ok(()) => get_config(State(relay)).await.into_response(),
+        Err(e) => err_response(e),
+    }
+}
+
 #[cfg(test)]
 mod training_route_tests {
     use super::*;
@@ -837,17 +849,5 @@ mod training_route_tests {
             .header("Authorization", "training-test-token").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         std::fs::remove_dir_all(root).unwrap();
-    }
-}
-
-async fn put_config(
-    State(relay): State<Arc<Relay>>,
-    Json(patch): Json<Value>,
-) -> Response {
-    let mut cfg = relay.config();
-    cfg.apply_patch(&patch);
-    match relay.persist_config(&cfg) {
-        Ok(()) => get_config(State(relay)).await.into_response(),
-        Err(e) => err_response(e),
     }
 }

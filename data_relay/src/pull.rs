@@ -191,7 +191,8 @@ pub fn manifest_total(files: &[PullFile]) -> u64 {
     files.iter().map(|f| f.size).sum()
 }
 
-/// Parse a manifest TSV back into entries (used by tests and the size check).
+/// Parse a manifest TSV back into entries (used by unit tests).
+#[cfg(test)]
 pub fn parse_manifest_tsv(text: &str) -> Vec<PullFile> {
     text.lines()
         .filter(|l| !l.starts_with('#'))
@@ -210,7 +211,6 @@ pub const MANIFEST_TSV: &str = "_relay_manifest.tsv";
 pub const MANIFEST_ARIA2: &str = "_relay_manifest.aria2";
 pub const PULL_SCRIPT: &str = "_relay_pull.sh";
 pub const PULL_LOG: &str = "_relay_pull.log";
-pub const PULL_DONE_MARKER: &str = "RELAY-PULL-EXIT=";
 
 #[cfg(test)]
 mod tests {

@@ -165,7 +165,7 @@ pub fn parse_size(value: &str) -> Result<u64, String> {
             ))
         }
     };
-    if !(number > 0.0) || !number.is_finite() {
+    if !number.is_finite() || number <= 0.0 {
         return Err(format!("size {value:?} must be positive"));
     }
     Ok((number * multiplier) as u64)

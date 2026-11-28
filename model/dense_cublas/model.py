@@ -68,7 +68,7 @@ class Output:
 
 
 class Model:
-    def __init__(self, engine, config, param_dtype='fp32', activation_dtype='bf16', kv_cache_dtype='fp32', seed=42, muon_mantissa=False):
+    def __init__(self, engine, config, param_dtype='fp32', activation_dtype='bf16', kv_cache_dtype='fp32', seed=42, muon_mantissa=False, embed_cpu_offload=False):
         self.e, self.config = engine, configuration(config)
         if getattr(engine.backend,'muon_gram_recurrence',False):
             if self.config.get('native_muon_gram_recurrence','fp16_restart3')!='fp16_restart3':
@@ -99,6 +99,7 @@ class Model:
             raise ValueError('native ckpt3/4 require standard Dense')
         self.param_dtype, self.activation_dtype, self.kv_cache_dtype = param_dtype, activation_dtype, kv_cache_dtype
         self.muon_mantissa=bool(muon_mantissa)
+        self.embed_cpu_offload=bool(embed_cpu_offload)
         if self.muon_mantissa and param_dtype != 'bf16':
             raise ValueError('Muon mantissa requires BF16 hidden parameters')
         self.params, self.adapters, self.training = {}, {}, True
@@ -175,7 +176,12 @@ class Model:
         if array is None: array = np.ones(shape) if ones else np.zeros(shape) if zeros else self.rng.normal(0., .02, shape)
         mark = self.e.backend.mark()
         from .muon import hidden_matrix
-        dtype = 'fp32' if self.muon_mantissa and not hidden_matrix(name,shape) else self.param_dtype
+        if self.embed_cpu_offload and (self.activation_dtype=='bf16' or self.param_dtype=='bf16'):
+            if len(shape)==2 and not hidden_matrix(name,shape): dtype='bf16'
+            elif len(shape)<2: dtype='fp32'
+            else: dtype='fp32' if self.muon_mantissa and not hidden_matrix(name,shape) else self.param_dtype
+        else:
+            dtype = 'fp32' if self.muon_mantissa and not hidden_matrix(name,shape) else self.param_dtype
         self.params[name] = self.e.array(np.asarray(array, np.float32), dtype, True, name)
         retained=(self.params[name].data,)
         if getattr(self.e.backend,'cache_weight_scales',False) and len(shape)==2 and dtype=='bf16':
@@ -468,7 +474,7 @@ class Model:
             if native is not None:attention_mask.data.native_attention_context=native_context
             packed = tuple(e.embedding(t, positions).reshape(-1, c['head_dim']) for t in rotary)
         embedded=e.embedding(self.params['model.embed_tokens.weight'],ids)
-        x=e.dropout(embedded if self.muon_mantissa else embedded.cast(self.activation_dtype),c['dropout'],self.training)
+        x=e.dropout(embedded.cast('fp32') if self.muon_mantissa else embedded.cast(self.activation_dtype),c['dropout'],self.training)
         aux,early,depth=self._zero_aux,[],1
         def run(layers, value, suffix=''):
             nonlocal aux

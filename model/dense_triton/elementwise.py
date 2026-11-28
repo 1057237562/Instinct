@@ -133,7 +133,8 @@ def embedding_backward(IDS, DY, DW, TOKENS: tl.constexpr, DIM: tl.constexpr,
 
 @triton.jit
 def cross_entropy(LOGITS, LABELS, LOSSES, VALID, DLOGITS,
-                   VOCAB: tl.constexpr, BLOCK: tl.constexpr):
+                   VOCAB: tl.constexpr, BLOCK: tl.constexpr,
+                   STORE_GRAD: tl.constexpr = True):
     """Per-row CE and *unreduced* dlogits; labels must already be shifted.
 
     Caller divides the gradient and sum(losses) by sum(VALID), excluding -100.
@@ -143,13 +144,38 @@ def cross_entropy(LOGITS, LABELS, LOSSES, VALID, DLOGITS,
     col = tl.arange(0, BLOCK)
     label = tl.load(LABELS + row)
     valid = (label >= 0) & (label < VOCAB)
-    x = tl.load(LOGITS + row * VOCAB + col, col < VOCAB, other=-float("inf")).to(tl.float32)
-    m = tl.max(x, 0)
-    exp = tl.exp(x - m)
-    total = tl.sum(exp, 0)
-    target = tl.sum(tl.where(col == label, x, 0), 0)
-    loss = tl.where(valid, m + tl.log(total) - target, 0)
-    grad = tl.where(valid, exp / total - (col == label).to(tl.float32), 0)
-    tl.store(LOSSES + row, loss)
-    tl.store(VALID + row, valid.to(tl.int32))
-    tl.store(DLOGITS + row * VOCAB + col, grad, col < VOCAB)
+    if VOCAB <= BLOCK:
+        x = tl.load(LOGITS + row * VOCAB + col, col < VOCAB, other=-float("inf")).to(tl.float32)
+        m = tl.max(x, 0)
+        exp = tl.exp(x - m)
+        total = tl.sum(exp, 0)
+        target = tl.sum(tl.where(col == label, x, 0), 0)
+        loss = tl.where(valid, m + tl.log(total) - target, 0)
+        tl.store(LOSSES + row, loss)
+        tl.store(VALID + row, valid.to(tl.int32))
+        if STORE_GRAD:
+            grad = tl.where(valid, exp / total - (col == label).to(tl.float32), 0)
+            tl.store(DLOGITS + row * VOCAB + col, grad, col < VOCAB)
+    else:
+        m = tl.full((), -float("inf"), tl.float32)
+        total = tl.full((), 0.0, tl.float32)
+        target = tl.full((), 0.0, tl.float32)
+        for start in range(0, VOCAB, BLOCK):
+            offs = start + col
+            mask = offs < VOCAB
+            x = tl.load(LOGITS + row * VOCAB + offs, mask, other=-float("inf")).to(tl.float32)
+            tile_m = tl.max(x, 0)
+            new_m = tl.maximum(m, tile_m)
+            total = tl.where(total > 0.0, total * tl.exp(m - new_m), 0.0) + tl.sum(tl.exp(x - new_m), 0)
+            m = new_m
+            target += tl.sum(tl.where(mask & (offs == label), x, 0.0), 0)
+        loss = tl.where(valid, m + tl.log(total) - target, 0.0)
+        tl.store(LOSSES + row, loss)
+        tl.store(VALID + row, valid.to(tl.int32))
+        if STORE_GRAD:
+            for start in range(0, VOCAB, BLOCK):
+                offs = start + col
+                mask = offs < VOCAB
+                x = tl.load(LOGITS + row * VOCAB + offs, mask, other=-float("inf")).to(tl.float32)
+                grad = tl.where(valid, tl.exp(x - m) / total - (offs == label).to(tl.float32), 0.0)
+                tl.store(DLOGITS + row * VOCAB + offs, grad, mask)

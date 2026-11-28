@@ -1,9 +1,36 @@
 """Native optimizer state, accumulation, loss scaling and updates."""
 import math
+import numpy as np
 import triton
 import triton.language as tl
 from model.dense_triton.runtime import Scalar
 from . import tensor_kernels as tk
+
+
+def _fp32_to_bf16_u16(array):
+    arr=np.ascontiguousarray(array,dtype=np.float32)
+    bits=arr.view(np.uint32)
+    nan=(bits&np.uint32(0x7fffffff))>np.uint32(0x7f800000)
+    rounding=np.uint32(0x7fff)+((bits>>np.uint32(16))&np.uint32(1))
+    rounded=(bits+rounding)>>np.uint32(16)
+    return np.where(nan,(bits>>np.uint32(16))|np.uint32(0x0040),rounded).astype(np.uint16)
+
+
+def upload_parameter(engine,parameter,values):
+    arr=np.ascontiguousarray(values,dtype=np.float32)
+    if getattr(engine.backend,'_htod',None) is not None and hasattr(engine.backend,'copy_from_numpy'):
+        if parameter.dtype=='bf16':payload=_fp32_to_bf16_u16(arr)
+        elif parameter.dtype=='fp16':payload=arr.astype(np.float16)
+        else:payload=arr
+        engine.backend.copy_from_numpy(parameter.data,payload)
+        if hasattr(parameter.data,'quant_scale_valid'):parameter.data.quant_scale_valid=False
+        return
+    if parameter.dtype=='bf16':
+        arr=(_fp32_to_bf16_u16(arr).astype(np.uint32)<<np.uint32(16)).view(np.float32)
+    mark=engine.backend.mark()
+    with engine.no_grad():
+        engine.copy(parameter,engine.array(arr))
+    engine.backend.release_since(mark)
 
 
 @triton.jit
@@ -20,11 +47,13 @@ def adamw_update(P,G,M,V,lr,decay,b1,b2,bc1,bc2,epsilon,scale,N:tl.constexpr,BLO
 class Optimizer:
     def __init__(self,engine,parameters,kind='adamw',lr=5e-4,weight_decay=.01,grad_clip=1.,
                  betas=(.9,.999),eps=1e-8,loss_scaling=False,momentum=.95,ns_steps=5,
-                 muon_mantissa=False,muon_momentum_dtype='fp32',muon_batch_size=16,muon_workspace_mb=512):
+                 muon_mantissa=False,muon_momentum_dtype='fp32',muon_batch_size=16,muon_workspace_mb=512,
+                 embed_cpu_offload=False):
         if kind not in ('adamw','adafactor','muon'): raise ValueError('unknown optimizer')
         self.e,self.parameters,self.kind=engine,list(parameters),kind
         self.muon_mantissa=bool(muon_mantissa);self.muon_momentum_dtype=muon_momentum_dtype
         self.muon_batch_size=muon_batch_size;self.muon_workspace_mb=muon_workspace_mb
+        self.embed_cpu_offload=bool(embed_cpu_offload)
         if self.muon_mantissa and kind != 'muon':raise ValueError('mantissa requires Muon')
         if muon_momentum_dtype not in ('fp32','bf16') or (muon_momentum_dtype=='bf16' and not self.muon_mantissa):
             raise ValueError('BF16 momentum requires Muon mantissa')
@@ -37,12 +66,19 @@ class Optimizer:
         self.growth_factor,self.backoff_factor,self.growth_interval=2.,.5,2000
         self.param_options,self.scheduler={},None
         self.distributed=None
-        self.present=set();self.state={};self.gradients={}
+        self.present=set();self.state={};self.gradients={};self.cpu_offload=set()
         for p in self.parameters:
             split=self.muon_mantissa and hidden_matrix(p.name,p.shape)
-            if self.muon_mantissa and p.dtype != ('bf16' if split else 'fp32'):
-                raise ValueError('mantissa requires BF16 hidden matrices and FP32 companion parameters')
-            self.gradients[p]=engine.full(p.shape,0.,'bf16' if split else 'fp32')
+            offload=self.embed_cpu_offload and kind in ('adamw','muon') and len(p.shape)==2 and not hidden_matrix(p.name,p.shape)
+            if self.muon_mantissa:
+                if split and p.dtype!='bf16':
+                    raise ValueError('mantissa requires BF16 hidden matrices and FP32 companion parameters')
+                if not split and not offload and p.dtype!='fp32':
+                    raise ValueError('mantissa requires BF16 hidden matrices and FP32 companion parameters')
+                if offload and p.dtype not in ('bf16','fp32'):
+                    raise ValueError('offloaded embedding requires BF16 or FP32 parameter')
+            grad_dtype='bf16' if split else (p.dtype if offload else 'fp32')
+            self.gradients[p]=engine.full(p.shape,0.,grad_dtype)
             state={'step':0}
             if kind=='adafactor':
                 if len(p.shape)>1:
@@ -52,6 +88,12 @@ class Optimizer:
             elif split:
                 state['momentum']=engine.full(p.shape,0.,muon_momentum_dtype)
                 state['mantissa']=engine.full(p.shape,0.,'u16')
+            elif offload:
+                self.cpu_offload.add(p)
+                if p.dtype=='bf16':
+                    state['master']=engine.numpy(p).astype(np.float32,copy=True)
+                state['m']=np.zeros(p.shape,dtype=np.float32)
+                state['v']=np.zeros(p.shape,dtype=np.float32)
             elif kind=='muon' and len(p.shape)==2 and not self.muon_mantissa: state['momentum']=engine.full(p.shape,0.)
             else: state.update(m=engine.full(p.shape,0.),v=engine.full(p.shape,0.))
             self.state[p]=state
@@ -115,12 +157,12 @@ class Optimizer:
             if bulk:
                 t=self.state[self.parameters[0]]['step']+1
                 self.multi_tensor.update(self,lr,scale,step=t)
-                for p in self.parameters:self.state[p]['step']=t
-                cleared.update(self.parameters)
+                for p in self.multi_tensor.gpu_params:self.state[p]['step']=t
+                cleared.update(self.multi_tensor.gpu_params)
             for p in self.parameters:
                 if bulk:break
                 if p not in self.present:continue
-                if 'mantissa' in self.state[p]:continue
+                if 'mantissa' in self.state[p] or p in self.cpu_offload:continue
                 local=e.backend.mark();state=self.state[p];state['step']+=1;t=state['step']
                 grad=self.gradients[p]
                 options=self.param_options.get(p.name,{})
@@ -189,6 +231,31 @@ class Optimizer:
                         factor=1. if options.get('orthogonalize_scale','weight_decay')=='lr' else decay
                         e.copy(p,(w-z*(rate_lr*factor))*(1.-rate_lr*decay))
                 e.backend.release_since(local)
+            for p in self.parameters:
+                if p not in self.cpu_offload or p not in self.present:continue
+                state=self.state[p];state['step']+=1;t=state['step']
+                options=self.param_options.get(p.name,{})
+                decay=options.get('weight_decay',self.weight_decay)
+                rate_lr=options.get('lr',lr) if requested_lr is None else lr
+                if self.scheduler:
+                    rate_lr=self.scheduler['_last_lr'][options.get('group',0)]
+                local_scale=-scale if options.get('maximize',False) else scale
+                b1,b2=options.get('betas',self.betas)
+                eps=options.get('eps',self.eps)
+                bc1,bc2=np.float32(1.-b1**t),np.float32(1.-b2**t)
+                g=e.numpy(self.gradients[p]).astype(np.float32,copy=False)*np.float32(local_scale)
+                m,v=state['m'],state['v']
+                m*=np.float32(b1);m+=np.float32(1.-b1)*g
+                v*=np.float32(b2);v+=np.float32(1.-b2)*(g*g)
+                master=state.get('master')
+                if master is None:master=e.numpy(p).astype(np.float32,copy=True)
+                master*=np.float32(1.-rate_lr*decay)
+                master-=np.float32(rate_lr)*(m/bc1)/(np.sqrt(v/bc2)+np.float32(eps))
+                upload_parameter(e,p,master)
+                if hasattr(p.data,'quant_scale_valid'):p.data.quant_scale_valid=False
+                grad=self.gradients[p]
+                e.backend.launch(tk.fill,(triton.cdiv(grad.size,256),),(grad.data,Scalar(0.)),N=grad.size)
+                cleared.add(p)
             self.updates+=1;self.good_steps+=1
             if self.loss_scaling and self.good_steps%self.growth_interval==0:self.scale*=self.growth_factor
             if self.scheduler:

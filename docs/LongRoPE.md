@@ -133,6 +133,13 @@ LongRoPE 不是一个固定缩放倍率。论文使用困惑度驱动的进化�
   设得更大，但这是经验判断，需要用 loss 和 passkey 验证。`smooth` 与 `position`、`batch`
   的编码互不相同，不能互换使用已训练的 checkpoint。
 
+  `smooth_start` 之前的前缀与 `position` 模式的 short 表逐位置一致：未设置
+  `short_attention_factor` 时两种后端都使用同一默认幅度（`attention_factor`，否则为论文的
+  `sqrt(1 + ln(factor) / ln(original))`），`short_retained_start_tokens` 的前 n 个位置同样保持
+  原始 RoPE、幅度为 1。`smooth_start`/`smooth_end` 只在 `smooth` 模式下校验，`position`/`batch`
+  配置中残留的这两个字段会被忽略。WebUI 生成的配置总是显式写出 `short_attention_factor=1.0`
+  与 retained=0，因此已有 checkpoint 的编码不受影响。
+
 历史 checkpoint（包括 InstinctR1 与更早的 SFT 阶段）是在 `batch` 语义下训练的，评测时
 需要设置 `INSTINCT_ROPE_SWITCH_MODE=batch` 才能复现已记录的数字；新训练与评测应统一
 使用默认的 `position` 语义。实现位置：`model/rope.py::select_rope_cache`、

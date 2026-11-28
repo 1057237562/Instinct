@@ -110,6 +110,81 @@ def test_native_smooth_phase_is_monotone_and_parallel_to_the_long_table():
     assert phase[stop, 40] > phase[start, 40]
 
 
+@pytest.mark.parametrize('mode', ['position', 'batch', 'smooth'])
+@pytest.mark.parametrize('amplitudes', [{}, {'short_attention_factor': 1.3},
+                                        {'attention_factor': 1.1}])
+@pytest.mark.parametrize('retained', [{}, {'short_retained_start_tokens': 3,
+                                           'long_retained_start_tokens': 5}])
+def test_native_and_torch_longrope_tables_agree(mode, amplitudes, retained):
+    """Both backends must encode every position identically for every mode, including
+    unset amplitudes (the paper's default) and retained start tokens."""
+    import torch
+    from model.rope import build_rope_caches, select_rope_cache
+    from model.dense_cublas.rope import mixed_longrope_tables, smooth_longrope_tables
+    dim, original, maximum, theta = 16, 32, 256, 10000.
+    rope = dict(type='longrope', factor=8., original_max_position_embeddings=original,
+                short_factor=[1.] * 8, long_factor=np.geomspace(1, 8, 8).tolist(),
+                switch_mode=mode, smooth_start=original, smooth_end=3 * original,
+                **amplitudes, **retained)
+    cfg = dict(head_dim=dim, max_position_embeddings=maximum, rope_theta=theta, rope_scaling=rope)
+    long_cos, long_sin, short_cos, short_sin = build_rope_caches(dim, maximum, theta, dict(rope))
+    if mode == 'batch':
+        pairs = [((long_cos, long_sin), longrope_tables(cfg, True)),
+                 ((short_cos[:original], short_sin[:original]), longrope_tables(cfg, False))]
+    else:
+        torch_tables = select_rope_cache(long_cos, long_sin, short_cos, short_sin, dict(rope),
+                                         start_pos=0, seq_length=maximum,
+                                         position_ids=torch.arange(maximum)[None])
+        native = mixed_longrope_tables(cfg) if mode == 'position' else smooth_longrope_tables(cfg)
+        pairs = [(tuple(t[0] for t in torch_tables), native)]
+    for torch_pair, native_pair in pairs:
+        for expected, actual in zip(torch_pair, native_pair):
+            np.testing.assert_allclose(actual, expected.numpy(), atol=1e-4)
+
+
+def test_native_smooth_window_is_only_validated_in_smooth_mode():
+    at_original = scaling() | {'factor': 1.}
+    for mode in ('position', 'batch'):
+        validate_longrope(at_original | {'switch_mode': mode}, 8, 4)
+        validate_longrope(scaling() | {'switch_mode': mode, 'smooth_start': 9, 'smooth_end': 3}, 8, 128)
+    with pytest.raises(ValueError):
+        validate_longrope(at_original | {'switch_mode': 'smooth'}, 8, 4)
+
+
+def test_native_longrope_accepts_explicit_none_optional_fields():
+    from model.rope import build_rope_caches, select_rope_cache
+    from model.dense_cublas.rope import mixed_longrope_tables, smooth_longrope_tables
+    import torch
+
+    base = dict(
+        type='longrope',
+        factor=None,
+        original_max_position_embeddings=8,
+        short_factor=[1.] * 4,
+        long_factor=[1., 2., 4., 8.],
+        attention_factor=None,
+        short_attention_factor=None,
+        long_attention_factor=None,
+        retained_start_tokens=None,
+        short_retained_start_tokens=None,
+        long_retained_start_tokens=None,
+        smooth_start=None,
+        smooth_end=None,
+    )
+    for mode in ('position', 'smooth'):
+        rope = dict(base, switch_mode=mode)
+        cfg = dict(head_dim=8, max_position_embeddings=64, rope_theta=10000., rope_scaling=rope)
+        validate_longrope(rope, 8, 64)
+        native = mixed_longrope_tables(cfg) if mode == 'position' else smooth_longrope_tables(cfg)
+        lc, ls, sc, ss = build_rope_caches(8, 64, 10000., dict(rope))
+        tc, ts = select_rope_cache(lc, ls, sc, ss, dict(rope), start_pos=0, seq_length=64,
+                                   position_ids=torch.arange(64)[None])
+        np.testing.assert_allclose(native[0], tc[0].numpy(), atol=1e-4)
+        np.testing.assert_allclose(native[1], ts[0].numpy(), atol=1e-4)
+    with pytest.raises(ValueError):
+        validate_longrope(base | {'attention_factor': True}, 8, 64)
+
+
 def test_packed_sft_cache_preserves_labels_boundaries_and_padding(tmp_path):
     row=dict(input_ids=[1,7,2,1,8,2,0,0],loss_mask=[False,True,True,False,True,True,False,False],
              segment_lengths=[3,3],valid_tokens=6,block_length=8)

@@ -373,18 +373,24 @@ class Engine:
         if target.size!=rows or chunk_size<1:raise ValueError('invalid linear CE shape/chunk')
         valid=self.binary(target,0.,'ge')*self.binary(self.full((1,),vocab),target,'gt')
         denom=self.binary(valid.sum(),1.,'max').detach()
-        def chunk(begin,end):
+        ce_block=4096 if vocab>8192 else triton.next_power_of_2(vocab)
+        use_fp8=self.ops.fp8 and (self.fp8_filter!='auto' or self._auto_fp8(weight))
+        def chunk(begin,end,need_grad=True):
             xx=flat[begin:end];yy=target[begin:end]
-            logits,saved=self.ops.linear(xx.data,weight.data)
+            previous=self.ops.fp8
+            self.ops.fp8=use_fp8
+            try:logits,saved=self.ops.linear(xx.data,weight.data)
+            finally:self.ops.fp8=previous
             losses=self.backend.empty((end-begin,),'fp32');counts=self.backend.empty(losses.shape,'fp32')
-            dy=self.backend.empty((end-begin,vocab),'fp32')
-            self.backend.launch(ew.cross_entropy,(end-begin,),(logits,yy.data,losses,counts,dy),VOCAB=vocab,BLOCK=triton.next_power_of_2(vocab))
-            return losses,dy,saved
+            dy=self.backend.empty((end-begin,vocab),'fp32') if need_grad else losses
+            self.backend.launch(ew.cross_entropy,(end-begin,),(logits,yy.data,losses,counts,dy),
+                                VOCAB=vocab,BLOCK=ce_block,STORE_GRAD=need_grad)
+            return losses,dy if need_grad else None,saved
         loss=self.full((1,),0.)
         with self.no_grad():
             for begin in range(0,rows,chunk_size):
                 mark=self.backend.mark()
-                losses,_,_=chunk(begin,min(begin+chunk_size,rows))
+                losses,_,_=chunk(begin,min(begin+chunk_size,rows),need_grad=False)
                 self.copy(loss,self.wrap(losses).sum()/denom,add=True)
                 self.backend.release_since(mark)
         def backward(g):
@@ -392,7 +398,7 @@ class Engine:
             dw=self.full(weight.shape,0.) if weight.requires_grad else None
             for begin in range(0,rows,chunk_size):
                 end=min(begin+chunk_size,rows);mark=self.backend.mark()
-                _,dy,saved=chunk(begin,end)
+                _,dy,saved=chunk(begin,end,need_grad=True)
                 dy=(self.wrap(dy)*self.wrap(g)/denom).cast(x.dtype)
                 gx,gw=self.ops.linear_backward(saved,dy.data,need_dw=weight.requires_grad)
                 self.backend.finish_backward()
@@ -575,7 +581,8 @@ class Engine:
         losses=self.backend.empty((rows,),'fp32');counts=self.backend.empty((rows,),'fp32')
         if sum_sequence_means and not shift:
             raise ValueError('sequence means require shifted CE')
-        options=dict(VOCAB=vocab,BLOCK=triton.next_power_of_2(vocab),SHIFT=shift,SEQ=seq,
+        ce_block=4096 if vocab>8192 else triton.next_power_of_2(vocab)
+        options=dict(VOCAB=vocab,BLOCK=ce_block,SHIFT=shift,SEQ=seq,
                      SEQUENCE_MEANS=sum_sequence_means)
         self.backend.launch(tk.cross_entropy_recompute,(rows,),
             (logits.data,labels.data,losses,counts,logits.data,losses,counts),BACKWARD=False,**options)

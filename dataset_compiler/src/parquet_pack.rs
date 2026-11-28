@@ -70,7 +70,7 @@ fn token_count(array: &dyn Array, index: usize) -> Result<u64> {
     ensure!(!array.is_null(index), "null token_count at row {index}");
     macro_rules! signed {
         ($ty:ty) => { if let Some(values) = array.as_any().downcast_ref::<$ty>() {
-            return Ok(u64::try_from(values.value(index)).context("negative token_count")?);
+            return u64::try_from(values.value(index)).context("negative token_count");
         }};
     }
     signed!(Int32Array); signed!(Int64Array); signed!(UInt32Array); signed!(UInt64Array);

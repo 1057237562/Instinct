@@ -48,6 +48,7 @@ def parser():
     p.add_argument('--muon_batch_size',type=int,default=16)
     p.add_argument('--muon_workspace_mb',type=float,default=512)
     p.add_argument('--muon_gemm_backend',choices=['triton','cublas'],default='triton')
+    p.add_argument('--embed_cpu_offload',action='store_true')
     p.add_argument('--optimizer',choices=['adamw','adafactor','muon'],default='adamw')
     p.add_argument('--learning_rate',type=float,default=None);p.add_argument('--weight_decay',type=float,default=.01)
     p.add_argument('--epochs',type=int,default=1);p.add_argument('--batch_size',type=int,default=32)
@@ -332,7 +333,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                 backend.kernel_options['model.dense_triton.attention.forward']=dict(num_warps=8,num_stages=2)
         fp8=args.fp8=='1' or (args.fp8=='auto' and getattr(backend,'arch',0)>=89)
         e=Engine(backend,fp8=fp8,seed=args.seed+group.rank,fp8_filter=args.fp8_filter)
-        model=Model(e,config,args.param_dtype,dtype,args.kv_cache_dtype,args.seed,muon_mantissa=args.muon_mantissa)
+        model=Model(e,config,args.param_dtype,dtype,args.kv_cache_dtype,args.seed,muon_mantissa=args.muon_mantissa,embed_cpu_offload=args.embed_cpu_offload)
         model.fuse_projections=args.fuse_projections;model.loss_chunk_size=args.loss_chunk_size
         if args.loss_chunk_size<0:raise ValueError('loss_chunk_size must be nonnegative')
         if args.train_type=='lora':model.add_lora(args.lora_rank)
@@ -362,7 +363,8 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
             critic._parameter('value_head.weight',(1,config['hidden_size']));critic._parameter('value_head.bias',(1,),zeros=True)
         optimizer=Optimizer(e,model.parameters(),args.optimizer,lr,args.weight_decay,args.grad_clip,loss_scaling=dtype=='fp16',
                             muon_mantissa=args.muon_mantissa,muon_momentum_dtype=args.muon_momentum_dtype,
-                            muon_batch_size=args.muon_batch_size,muon_workspace_mb=args.muon_workspace_mb)
+                            muon_batch_size=args.muon_batch_size,muon_workspace_mb=args.muon_workspace_mb,
+                            embed_cpu_offload=args.embed_cpu_offload)
         if critic:critic_optimizer=Optimizer(e,critic.parameters(),args.optimizer,args.critic_learning_rate,args.weight_decay,args.grad_clip,loss_scaling=dtype=='fp16')
         optimizer.distributed=group
         if critic_optimizer:critic_optimizer.distributed=group
