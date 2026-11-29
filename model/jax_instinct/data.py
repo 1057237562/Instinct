@@ -80,7 +80,7 @@ def _extract_text(rec: dict[str, Any]) -> str:
 
 
 def iter_pretrain_batches(
-    data_path: str | Path,
+    data_path: Optional[str | Path],
     tokenizer,
     *,
     batch_size: int,
@@ -90,8 +90,52 @@ def iter_pretrain_batches(
     process_index: int = 0,
     process_count: int = 1,
     skip_batches: int = 0,
+    relay_base_url: Optional[str] = None,
+    bearer_token: Optional[str] = None,
+    cache_dir: Optional[str | Path] = None,
+    prefetch_shards: int = 2,
+    start_cursor: Optional[tuple[int, int]] = None,
+    cursor_history: Optional[deque[tuple[int, int]]] = None,
 ) -> Iterator[dict[str, np.ndarray]]:
-    """Yield ``{input_ids, labels, sequence_ids}`` numpy batches for pretraining."""
+    """Yield ``{input_ids, labels, sequence_ids}`` numpy batches for pretraining.
+
+    Automatically uses ``ShardedXZReader`` when ``relay_base_url`` is given or
+    ``data_path`` points to an ``instinct-u16-bshuf-xz-v1`` shard directory /
+    ``manifest.json``, leaving Parquet and JSONL paths unchanged.
+    """
+    from trainer.sharded_xz_reader import ShardedXZReader, is_sharded_xz_source
+
+    if relay_base_url is not None or is_sharded_xz_source(data_path):
+        yielded = 0
+        with ShardedXZReader(
+            None if relay_base_url is not None else data_path,
+            relay_base_url=relay_base_url,
+            bearer_token=bearer_token,
+            seq_len=seq_len,
+            batch_size=batch_size,
+            prefetch_shards=prefetch_shards,
+            cache_dir=cache_dir,
+            start_cursor=start_cursor if start_cursor is not None else (0, 0),
+            shift_labels=True,
+            rank=process_index,
+            world_size=process_count,
+        ) as reader:
+            for xz_batch in reader:
+                if start_cursor is None and yielded < skip_batches:
+                    yielded += 1
+                    continue
+                yielded += 1
+                if cursor_history is not None:
+                    cursor_history.append(reader.cursor)
+                out: dict[str, np.ndarray] = {
+                    "input_ids": xz_batch["input_ids"],
+                    "labels": xz_batch["labels"],
+                }
+                if packed_attention:
+                    out["sequence_ids"] = xz_batch["segment_ids"]
+                yield out
+        return
+
     eos_id = int(tokenizer.eos_token_id if tokenizer.eos_token_id is not None else 2)
     pad_id = int(tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0)
     buf_tokens: deque[int] = deque()

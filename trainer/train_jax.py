@@ -18,6 +18,7 @@ Run from repository root:
 from __future__ import annotations
 
 import argparse
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import json
 import math
@@ -96,7 +97,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config_path", type=str, default=None)
     p.add_argument("--teacher_config_path", type=str, default=None)
     p.add_argument("--tokenizer_path", type=str, default="./model")
-    p.add_argument("--data_path", type=str, required=True)
+    p.add_argument("--data_path", type=str, default=None)
+    p.add_argument("--relay_base_url", "--relay-base-url", dest="relay_base_url", type=str, default=None,
+                   help="Remote HTTP Range / data_relay base URL for .bin.xz shards")
+    p.add_argument("--relay_bearer_token", "--bearer-token", dest="relay_bearer_token", type=str, default=None,
+                   help="Optional Authorization Bearer token for --relay_base_url")
+    p.add_argument("--xz_cache_dir", "--cache-dir", dest="xz_cache_dir", type=str, default=None,
+                   help="Ring-buffer cache dir for .bin.xz shards (default: /dev/shm on Linux)")
+    p.add_argument("--xz_prefetch_shards", "--prefetch-shards", dest="xz_prefetch_shards", type=int, default=2,
+                   help="Number of upcoming .bin.xz shards to prefetch (ring holds 1 + N)")
 
     # Model overrides
     p.add_argument("--model_architecture", type=str, default=None)
@@ -286,7 +295,12 @@ def run_supervised_training(
     resume_path: Path,
     weights_path: Path,
 ) -> None:
-    tokenizer = load_tokenizer(args.tokenizer_path)
+    from trainer.sharded_xz_reader import is_sharded_xz_source
+
+    using_xz = args.train_type == "pretrain" and (
+        args.relay_base_url is not None or is_sharded_xz_source(args.data_path)
+    )
+    tokenizer = None if using_xz else load_tokenizer(args.tokenizer_path)
     rope_caches = build_rope_caches(cfg.head_dim, cfg.max_position_embeddings, cfg.rope_theta, cfg.rope_scaling)
     teacher_rope = (
         build_rope_caches(teacher_cfg.head_dim, teacher_cfg.max_position_embeddings, teacher_cfg.rope_theta, teacher_cfg.rope_scaling)
@@ -392,10 +406,17 @@ def run_supervised_training(
     step = int(progress.get("step", 0))
     start_epoch = int(progress.get("epoch", 0))
     skip_batches = int(progress.get("epoch_batches", 0))
+    raw_xz_cursor = progress.get("xz_cursor")
+    start_xz_cursor = (
+        (int(raw_xz_cursor[0]), int(raw_xz_cursor[1]))
+        if isinstance(raw_xz_cursor, (list, tuple)) and len(raw_xz_cursor) == 2
+        else None
+    )
     checkpoint_dir = Path(args.checkpoint_dir)
 
     with AsyncCheckpointer(enabled=args.async_checkpoint) as ckpt:
         for epoch in range(start_epoch, args.epochs):
+            xz_cursor_queue: Optional[deque[tuple[int, int]]] = deque() if using_xz else None
             if args.train_type == "pretrain":
                 raw_iter = iter_pretrain_batches(
                     args.data_path,
@@ -407,6 +428,12 @@ def run_supervised_training(
                     process_index=jax.process_index(),
                     process_count=jax.process_count(),
                     skip_batches=skip_batches if epoch == start_epoch else 0,
+                    relay_base_url=args.relay_base_url,
+                    bearer_token=args.relay_bearer_token,
+                    cache_dir=args.xz_cache_dir,
+                    prefetch_shards=args.xz_prefetch_shards,
+                    start_cursor=start_xz_cursor if epoch == start_epoch else None,
+                    cursor_history=xz_cursor_queue,
                 )
             elif args.train_type == "dpo":
                 raw_iter = iter_dpo_batches(
@@ -475,6 +502,13 @@ def run_supervised_training(
                 epoch_batches += accum
                 tokens_since_log += int(mb_stack["input_ids"].size)
                 progress = {"step": step, "epoch": epoch, "epoch_batches": epoch_batches}
+                if xz_cursor_queue is not None:
+                    last_cur = None
+                    for _ in range(accum):
+                        if xz_cursor_queue:
+                            last_cur = xz_cursor_queue.popleft()
+                    if last_cur is not None:
+                        progress["xz_cursor"] = [int(last_cur[0]), int(last_cur[1])]
 
                 if step % args.log_interval == 0 or step == 1:
                     m_host = {k: float(jax.device_get(v)) for k, v in metrics.items()}
@@ -512,6 +546,7 @@ def run_supervised_training(
                     break
 
             skip_batches = 0
+            start_xz_cursor = None
             if args.max_steps > 0 and step >= args.max_steps:
                 break
 
@@ -770,6 +805,8 @@ def run_rl_training(
 
 def main(argv: Optional[list[str]] = None) -> None:
     args = build_parser().parse_args(argv)
+    if not args.data_path and not args.relay_base_url:
+        raise SystemExit("error: one of --data_path or --relay_base_url is required")
     if args.distributed:
         jax.distributed.initialize()
 

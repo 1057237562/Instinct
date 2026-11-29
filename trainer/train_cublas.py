@@ -72,6 +72,10 @@ def parser():
     p.add_argument('--pin_memory',type=int,choices=[0,1],default=1)
     p.add_argument('--grad_clip',type=float,default=1.);p.add_argument('--seed',type=int,default=42)
     p.add_argument('--device',default=os.environ.get('LOCAL_RANK','0'));p.add_argument('--data_path');p.add_argument('--dataset_size',choices=['mini','normal'],default='mini')
+    p.add_argument('--relay_base_url','--relay-base-url',dest='relay_base_url',default=None,help='Remote HTTP Range / data_relay base URL for .bin.xz shards')
+    p.add_argument('--relay_bearer_token','--bearer-token',dest='relay_bearer_token',default=None,help='Optional Authorization Bearer token for --relay_base_url')
+    p.add_argument('--xz_cache_dir','--cache-dir',dest='xz_cache_dir',default=None,help='Ring-buffer cache dir for .bin.xz shards (default: /dev/shm on Linux)')
+    p.add_argument('--xz_prefetch_shards','--prefetch-shards',dest='xz_prefetch_shards',type=int,default=2,help='Upcoming .bin.xz shards to prefetch (ring holds 1 + N)')
     p.add_argument('--from_weight',default='auto');p.add_argument('--from_student_weight',default=None);p.add_argument('--from_teacher_weight',default=None)
     p.add_argument('--from_resume',type=int,default=0);p.add_argument('--resume_path')
     p.add_argument('--legacy_batch_size',type=int);p.add_argument('--legacy_accumulation_steps',type=int)
@@ -281,11 +285,29 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         'lora':'lora_medical','dpo':'dpo','ppo':'rlaif','grpo':'rlaif','agent':'agent_rl'}
     buckets=sorted(set(int(x) for x in args.sequence_buckets.split(',') if x))
     if any(x<2 or x>args.max_seq_len for x in buckets):raise ValueError('sequence_buckets must be between 2 and max_seq_len')
-    path=args.data_path or './dataset/'+default_data[args.train_type]+'.jsonl'
-    manifest=Path(path)/'manifest.json' if Path(path).is_dir() else Path(path)
-    packed_sft=args.train_type=='full_sft' and args.packing and manifest.name=='manifest.json'
-    streaming=not packed_sft and (Path(path).is_dir() or Path(path).suffix.lower() in ('.parquet','.pq'))
-    if packed_sft:
+    from trainer.sharded_xz_reader import is_sharded_xz_source
+    relay_base_url=getattr(args,'relay_base_url',None)
+    xz_source=relay_base_url is not None or (args.data_path is not None and is_sharded_xz_source(args.data_path))
+    path=args.data_path or (relay_base_url if xz_source else './dataset/'+default_data[args.train_type]+'.jsonl')
+    manifest=Path(path)/'manifest.json' if (not xz_source and Path(path).is_dir()) else Path(path)
+    packed_sft=not xz_source and args.train_type=='full_sft' and args.packing and manifest.name=='manifest.json'
+    streaming=xz_source or (not packed_sft and (Path(path).is_dir() or Path(path).suffix.lower() in ('.parquet','.pq')))
+    if xz_source:
+        if args.train_type!='pretrain':
+            raise ValueError('sharded .bin.xz format is currently supported for pretrain only')
+        from model.dense_cublas.xz_data import ShardedXZPretrain
+        data=ShardedXZPretrain(
+            None if relay_base_url is not None else args.data_path,
+            relay_base_url=relay_base_url,
+            bearer_token=getattr(args,'relay_bearer_token',None),
+            seq_len=args.max_seq_len,
+            batch_size=args.batch_size,
+            cache_dir=getattr(args,'xz_cache_dir',None),
+            prefetch_shards=int(getattr(args,'xz_prefetch_shards',2)),
+            packed_attention=bool(args.packed_attention),
+        )
+        loader_context=data
+    elif packed_sft:
         from model.dense_cublas.sft_data import PackedSFT
         data=PackedSFT(manifest,tokenizer,args.max_seq_len,rng)
         loader_context=BatchLoader(data,args.num_workers,args.prefetch_factor,args.seed)
@@ -303,10 +325,12 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         if args.packing:data=PackedPretrain(data,args.packing_cache,isolate_documents=args.packed_attention)
         loader_context=BatchLoader(data,args.num_workers,args.prefetch_factor,args.seed)
     with backend_context as backend, ProcessGroup(backend,args.distributed_backend) as group, loader_context as loader, checkpoint.AsyncCheckpointer(args.async_checkpoint) as saver:
+        if xz_source:
+            data.rank,data.world_size=group.rank,group.world
         if merge_packed_pairs and (not streaming or args.compute_profile!='v2_mxfp8'
                                    or group.world!=1 or args.accumulation_steps%2):
             raise ValueError('paired microbatches require single-GPU native MXFP8 Parquet and even accumulation')
-        if streaming and group.world!=1:raise ValueError('bounded native Parquet currently supports one GPU')
+        if streaming and not xz_source and group.world!=1:raise ValueError('bounded native Parquet currently supports one GPU')
         if args.compute_profile.startswith('v2_mxfp8') and group.world!=1:raise ValueError('v2_mxfp8 currently supports one GPU')
         training_profile.apply(backend,args.compute_profile,profile)
         if args.fused_ops:
@@ -380,7 +404,10 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         if packed_sft:
             data_options['sft_cache_fingerprint']=data.fingerprint
             progress.update(data_options=data_options,processed_tokens=0,supervised_tokens=0)
-        if streaming:
+        if xz_source:
+            data_options['xz_fingerprint']=data.fingerprint
+            progress.update(data_options=data_options,xz_cursor=[0,0],processed_tokens=0)
+        elif streaming:
             data_options['parquet_fingerprint']=data.fingerprint
             progress.update(data_options=data_options,parquet_cursor=dict(group=0,batch=0),processed_tokens=0)
         if args.from_resume:
@@ -446,8 +473,9 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         training_profile.prepare_data(loader,tokenizer.pad,profile)
         if merge_packed_pairs:
             training_profile.prewarm_pairs(model,batch_capacity)
+            cur_label=progress['xz_cursor'] if xz_source else progress['parquet_cursor']
             print(f'Paired Parquet microbatches: {2*batch_capacity} token slots; '
-                  f'{args.accumulation_steps//2} pairs per optimizer update; source cursor {progress["parquet_cursor"]}',flush=True)
+                  f'{args.accumulation_steps//2} pairs per optimizer update; source cursor {cur_label}',flush=True)
         else:
             backend.profile_warmup=training_profile.prewarm(model,optimizer,profile)
         if observer:observer.start(args,backend,model,optimizer,data,progress,rng=rng)
@@ -482,7 +510,8 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
             for epoch in range(progress['epoch'],args.epochs):
                 if streaming:
                     progress.update(epoch=epoch,order=None)
-                    batches=loader.batches(epoch,progress.get('parquet_cursor'))
+                    stream_cursor=progress.get('xz_cursor') if xz_source else progress.get('parquet_cursor')
+                    batches=loader.batches(epoch,stream_cursor)
                     if merge_packed_pairs:
                         batches=training_profile.paired_batches(batches,tokenizer.pad,batch_capacity)
                     order=None
@@ -523,7 +552,10 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                             if packed_sft:
                                 progress['processed_tokens']+=int(np.count_nonzero(batch[2]>=0))
                             if streaming:
-                                progress['parquet_cursor']=dict(begin)
+                                if xz_source:
+                                    progress['xz_cursor']=[int(begin['shard_idx']),int(begin['token_offset'])]
+                                else:
+                                    progress['parquet_cursor']=dict(begin)
                                 progress['processed_tokens']+=valid_tokens
                             backend.release_since(mark);continue
                         if args.cuda_graph and step_graph is None:
@@ -557,7 +589,10 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                     if merge_packed_pairs:
                         progress['paired_forwards']=progress.get('paired_forwards',0)+1
                     if streaming:
-                        progress['parquet_cursor']=dict(begin)
+                        if xz_source:
+                            progress['xz_cursor']=[int(begin['shard_idx']),int(begin['token_offset'])]
+                        else:
+                            progress['parquet_cursor']=dict(begin)
                         progress['processed_tokens']+=valid_tokens
                     stop_file=os.environ.get('INSTINCT_STOP_FILE')
                     shard_boundary=streaming and data.pause_at_shard_end and last_batch
@@ -615,7 +650,8 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                                 next_data_path=str(data.shards.directory/shards[index+1]['file']))
                         return result
                 progress.update(epoch=epoch+1,cursor=0,order=None)
-                if streaming:progress['parquet_cursor']=dict(group=0,batch=0)
+                if xz_source:progress['xz_cursor']=[0,0]
+                elif streaming:progress['parquet_cursor']=dict(group=0,batch=0)
                 save_all()
         finally:
             prefetch.close()
