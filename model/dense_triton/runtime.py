@@ -214,6 +214,8 @@ class CudaBackend:
         if check_context:self._check()
         if tensor.owner is not self:
             raise ValueError('tensor belongs to a different backend/context')
+        if getattr(tensor, '_released', False):
+            raise RuntimeError('use of released tensor storage')
 
     def launch(self, fn, grid, args, **constants):
         if not 1 <= len(grid) <= 3 or any(g <= 0 for g in grid):

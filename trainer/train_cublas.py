@@ -430,7 +430,13 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
             previous_compute.setdefault('attention_backend','triton')
             previous_compute.setdefault('attention_cudnn_min_seq',4096)
             previous_compute.setdefault('compute_profile',training_profile.checkpoint_profile(model.config))
-            if previous_compute!=compute_options:raise ValueError('native precision-affecting execution options changed since resume')
+            if previous_compute!=compute_options:
+                changed={k for k in set(previous_compute)|set(compute_options) if previous_compute.get(k)!=compute_options.get(k)}
+                if changed=={'loss_chunk_size'} and not (fp8 and args.fp8_filter!='auto'):
+                    print(f"[Native Resume] updating loss_chunk_size {previous_compute.get('loss_chunk_size')} -> {args.loss_chunk_size} (non-FP8 head parity)",flush=True)
+                    progress['compute_options']=compute_options
+                else:
+                    raise ValueError('native precision-affecting execution options changed since resume')
             old_world=progress.get('world_size',1)
             if old_world!=group.world:
                 if optimizer.accumulated or (critic_optimizer and critic_optimizer.accumulated):

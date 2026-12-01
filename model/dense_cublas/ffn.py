@@ -197,7 +197,8 @@ def _release_norm_forward(backend, tensor):
         return
     _release_live(backend, (tensor, q, s, getattr(tensor, 'amax_partial', None)))
     q.mx32_source = None
-    q.storage = -id(q)
+    q.storage = 0
+    q._released = True
     tensor.mx32_quantized = None
     if hasattr(tensor, 'amax_partial'):
         tensor.amax_partial = None
@@ -293,9 +294,20 @@ def apply(model,x,prefix,*,residual=None,output=None,lean=False):
                 dxu,du=ops.linear_backward_quantized(us,qu,su)
                 if reclaim_lean:
                     qx_t=getattr(gs[3],'transpose_data',None)
-                    _release_live(b,(gs[4],gs[5][1] if gs[5] else None,
-                                     us[4],us[5][1] if us[5] else None,
-                                     qx_t,getattr(qx_t,'mx32_scale',None)))
+                    cached_ptrs=set()
+                    wcache=getattr(ops,'_weight_cache',None)
+                    if isinstance(wcache,dict):
+                        for entry in wcache.values():
+                            for item in (entry if isinstance(entry,tuple) else (entry,)):
+                                if hasattr(item,'storage'):cached_ptrs.add(item.storage)
+                    for wparam in (wg.data,wu.data):
+                        qs=getattr(wparam,'quant_scale_storage',None)
+                        if qs is not None:cached_ptrs.add(qs.storage)
+                    to_free=[qx_t,getattr(qx_t,'mx32_scale',None)]
+                    for cand in (gs[4],gs[5][1] if gs[5] else None,us[4],us[5][1] if us[5] else None):
+                        if cand is not None and cand.storage not in cached_ptrs:
+                            to_free.append(cand)
+                    _release_live(b,to_free)
                 if getattr(e.backend,'fused_norm_backward',False):
                     from .autograd import GradientSum
                     dx=GradientSum((dxg,dxu))

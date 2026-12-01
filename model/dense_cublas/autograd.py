@@ -378,8 +378,11 @@ class Engine:
         shape=x.shape;flat=x.reshape(-1,shape[-1]);target=labels.reshape(-1)
         rows,dim,vocab=flat.shape[0],shape[-1],weight.shape[0]
         if target.size!=rows or chunk_size<1:raise ValueError('invalid linear CE shape/chunk')
-        valid=self.binary(target,0.,'ge')*self.binary(self.full((1,),vocab),target,'gt')
-        denom=self.binary(valid.sum(),1.,'max').detach()
+        denom_mark=self.backend.mark()
+        with self.no_grad():
+            valid=self.binary(target,0.,'ge')*self.binary(self.full((1,),vocab),target,'gt')
+            denom=self.binary(valid.sum(),1.,'max').detach()
+        self.backend.release_since(denom_mark,keep=(denom.data,))
         ce_block=4096 if vocab>8192 else triton.next_power_of_2(vocab)
         use_fp8=self.ops.fp8 and (self.fp8_filter!='auto' or self._auto_fp8(weight))
         can_direct=(not use_fp8
@@ -398,11 +401,12 @@ class Engine:
                         return Tensor((n,) + tensor.shape[1:], tensor.dtype, tensor.storage + offset, tensor.owner), True
                 return None, False
             need_grad = self.recording and (x.requires_grad or weight.requires_grad)
-            can_direct_dw = weight.dtype in (x.dtype, 'fp32')
             dx = self.backend.empty(flat.shape, x.dtype) if (need_grad and x.requires_grad) else None
-            dw = (self.backend.empty(weight.shape, weight.dtype, zero=not can_direct_dw)
-                  if (need_grad and weight.requires_grad) else None)
             prep_mark = self.backend.mark()
+            # Always accumulate chunked dW in FP32 so BF16 lm_head weights do
+            # not suffer 7-bit mantissa drift across beta=1.0 chunk adds.
+            dw_fp32 = (self.backend.empty(weight.shape, 'fp32')
+                       if (need_grad and weight.requires_grad) else None)
             losses = self.backend.empty((rows,), 'fp32')
             qw = self.ops.cast(weight.data, x.dtype)
             prior_role = self.ops._role
@@ -438,25 +442,29 @@ class Engine:
                                     gx = self.ops.mm(dy, qw, out_dtype=x.dtype)
                                     self.backend.launch(tk.strided_copy, (triton.cdiv(n * dim, 256),), (gx, dx),
                                         SHAPE=(n, dim), STRIDES=(dim, 1), OFFSET=begin * dim, N=n * dim, REVERSE=True)
-                            if dw is not None:
+                            if dw_fp32 is not None:
                                 self.ops._role = 'dW'
-                                if can_direct_dw:
-                                    self.ops.mm(dy, xx, transpose_a=True, out_dtype=weight.dtype,
-                                                out=dw, accumulate=(begin > 0))
-                                else:
-                                    gw = self.ops.mm(dy, xx, transpose_a=True, out_dtype=weight.dtype)
-                                    self.copy(self.wrap(dw), self.wrap(gw), add=True)
+                                self.ops.mm(dy, xx, transpose_a=True, out_dtype='fp32',
+                                            out=dw_fp32, accumulate=(begin > 0))
                         self.backend.release_since(mark)
                     loss_val = (self.wrap(losses).sum() / denom).data
+                    dw = None if dw_fp32 is None else (
+                        dw_fp32 if weight.dtype == 'fp32' else self.ops.cast(dw_fp32, weight.dtype)
+                    )
             finally:
                 self.ops._role = prior_role
             keep = [loss_val]
             if dx is not None: keep.append(dx)
             if dw is not None: keep.append(dw)
-            self.backend.release_since(prep_mark, keep=tuple(keep))
+            self.backend.release_since(denom_mark, keep=tuple(keep))
             if not need_grad:
                 return self.wrap(loss_val)
+            consumed = False
             def backward(g):
+                nonlocal consumed
+                if consumed:
+                    raise RuntimeError('linear_ce backward already consumed its in-place gradient buffers')
+                consumed = True
                 if dx is not None:
                     self.backend.launch(ew.scale_inplace, (triton.cdiv(dx.numel, 1024),),
                                         (dx, g), SIZE=dx.numel, BLOCK=1024)
