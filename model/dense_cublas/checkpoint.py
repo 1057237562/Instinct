@@ -1,10 +1,14 @@
 """Atomic, pickle-free native weights and complete training checkpoints."""
+import ctypes as ct
 import json
 import os
 from pathlib import Path
 import tempfile
 from time import perf_counter
 import numpy as np
+
+_STAGING_CHUNK_BYTES = 32 * 1024 * 1024
+_DIRECT_DTYPE = {'bf16': (np.uint16, True), 'u16': (np.uint16, False), 'fp32': (np.float32, False)}
 
 
 def _json(value):
@@ -13,17 +17,55 @@ def _json(value):
     raise TypeError(type(value).__name__)
 
 
-def _snapshot_tensor(engine, value):
+def _pinned_staging(backend, max_bytes):
+    """Return a bounded reusable pinned host buffer (addr, cap) on CUDA backends."""
+    if (max_bytes <= 0 or getattr(backend, '_dtoh', None) is None
+            or not hasattr(backend, '_bind') or getattr(backend, '_context', None) is None):
+        return None, 0
+    target = min(int(max_bytes), _STAGING_CHUNK_BYTES)
+    if backend._host_pointer is None or backend._host_capacity < target:
+        allocate = backend._bind('cuMemHostAlloc', [ct.POINTER(ct.c_void_p), ct.c_size_t, ct.c_uint])
+        backend._host_free = backend._bind('cuMemFreeHost', [ct.c_void_p])
+        pointer = ct.c_void_p()
+        allocate(ct.byref(pointer), target, 0)
+        if backend._host_pointer is not None:
+            backend._host_free(backend._host_pointer)
+        backend._host_pointer, backend._host_capacity = pointer, target
+    return backend._host_pointer.value, backend._host_capacity
+
+
+def _dtoh_copy(backend, tensor, raw, pinned=None):
+    nbytes = raw.nbytes
+    if nbytes == 0:
+        return
+    dst_addr = raw.ctypes.data
+    pinned_ptr, pinned_cap = pinned if pinned is not None else (None, 0)
+    if pinned_ptr and pinned_cap > 0:
+        offset = 0
+        while offset < nbytes:
+            chunk = min(pinned_cap, nbytes - offset)
+            backend._dtoh(pinned_ptr, tensor.storage + offset, chunk)
+            ct.memmove(dst_addr + offset, pinned_ptr, chunk)
+            offset += chunk
+    else:
+        backend._dtoh(dst_addr, tensor.storage, nbytes)
+
+
+def _snapshot_tensor(engine, value, *, synced=False, pinned=None, alloc=None):
     """Export device tensor preserving exact bit patterns; BF16 uses 2-byte uint16."""
     tensor = value.data if hasattr(value, 'data') else value
-    if tensor.dtype == 'bf16':
-        backend = engine.backend
-        if getattr(backend, '_dtoh', None) is not None and hasattr(backend, '_check_tensor'):
-            backend._check_tensor(tensor)
-            raw = np.empty(tensor.shape, dtype=np.uint16)
+    backend = engine.backend
+    direct = _DIRECT_DTYPE.get(tensor.dtype)
+    if (direct is not None and getattr(backend, '_dtoh', None) is not None
+            and hasattr(backend, '_check_tensor')):
+        np_dtype, is_bf16 = direct
+        if not synced:
             backend.synchronize()
-            backend._dtoh(raw.ctypes.data, tensor.storage, raw.nbytes)
-            return raw, True
+        backend._check_tensor(tensor, check_context=not synced)
+        raw = alloc(tensor.shape, np_dtype) if alloc is not None else np.empty(tensor.shape, dtype=np_dtype)
+        _dtoh_copy(backend, tensor, raw, pinned)
+        return raw, is_bf16
+    if tensor.dtype == 'bf16':
         arr = np.ascontiguousarray(engine.numpy(value), dtype=np.float32)
         return (arr.view(np.uint32) >> np.uint32(16)).astype(np.uint16), True
     if tensor.dtype == 'u16':
@@ -39,7 +81,81 @@ def decode_array(archive, key, bf16_keys=()):
     return arr
 
 
-def snapshot(model,optimizer=None,progress=None,rng=None,extra_models=None,extra_optimizers=None,adapters_only=False):
+def _prepare_staging(models, optimizers, adapters_only, staging_slab):
+    """Synchronize each active CUDA backend once and prepare contiguous + pinned staging."""
+    backends = {}
+    for m in models.values():
+        b = m.e.backend
+        if getattr(b, '_dtoh', None) is not None and hasattr(b, '_check_tensor'):
+            backends[id(b)] = b
+    for opt in optimizers.values():
+        if opt is None:
+            continue
+        b = opt.e.backend
+        if getattr(b, '_dtoh', None) is not None and hasattr(b, '_check_tensor'):
+            backends[id(b)] = b
+    if not backends:
+        return {}, None, staging_slab
+    for b in backends.values():
+        b.synchronize()
+
+    total_bytes = 0
+    max_by_backend = {bid: 0 for bid in backends}
+
+    def account(engine, value):
+        nonlocal total_bytes
+        b = engine.backend
+        bid = id(b)
+        if bid not in backends:
+            return
+        tensor = value.data if hasattr(value, 'data') else value
+        direct = _DIRECT_DTYPE.get(tensor.dtype)
+        if direct is None:
+            return
+        nbytes = int(tensor.numel) * np.dtype(direct[0]).itemsize
+        total_bytes = (total_bytes + 63) & ~63
+        total_bytes += nbytes
+        if nbytes > max_by_backend[bid]:
+            max_by_backend[bid] = nbytes
+
+    for m in models.values():
+        for name, p in m.params.items():
+            if not adapters_only or '.lora.' in name:
+                account(m.e, p)
+    for opt in optimizers.values():
+        if opt is None:
+            continue
+        for p, state in opt.state.items():
+            for name, value in state.items():
+                if name != 'step' and not isinstance(value, np.ndarray):
+                    account(opt.e, value)
+            if p in opt.present:
+                account(opt.e, opt.gradients[p])
+
+    pinned_by_backend = {
+        bid: _pinned_staging(b, max_by_backend[bid]) for bid, b in backends.items()
+    }
+    if total_bytes <= 0:
+        return pinned_by_backend, None, staging_slab
+
+    if staging_slab is None or staging_slab.nbytes < total_bytes:
+        slab = np.empty(total_bytes, dtype=np.uint8)
+    else:
+        slab = staging_slab
+    cursor = [0]
+
+    def alloc(shape, np_dtype):
+        dtype = np.dtype(np_dtype)
+        nbytes = int(np.prod(shape, dtype=np.int64)) * dtype.itemsize
+        start = (cursor[0] + 63) & ~63
+        end = start + nbytes
+        cursor[0] = end
+        return slab[start:end].view(dtype).reshape(shape)
+
+    return pinned_by_backend, alloc, slab
+
+
+def snapshot(model,optimizer=None,progress=None,rng=None,extra_models=None,extra_optimizers=None,adapters_only=False,*,_slab_holder=None):
     arrays={};models={'model':model,**(extra_models or {})};optimizers={'model':optimizer,**(extra_optimizers or {})}
     metadata=dict(format='instinct-cublas-v1',config=model.config,progress=progress or {},
         engine_rng={'seed':model.e.seed,'counter':model.e.counter},rng=None if rng is None else rng.bit_generator.state,
@@ -47,16 +163,23 @@ def snapshot(model,optimizer=None,progress=None,rng=None,extra_models=None,extra
         fp8=model.e.ops.fp8,fp8_filter=model.e.fp8_filter,optimizers={})
     if hasattr(model,'cache_precision_reference'):
         metadata['cache_precision_reference']=model.cache_precision_reference
+    prior_slab=_slab_holder[0] if _slab_holder is not None else None
+    pinned_by_backend,alloc,slab=_prepare_staging(models,optimizers,adapters_only,prior_slab)
+    if _slab_holder is not None:
+        _slab_holder[0]=slab
+    synced_backends=set(pinned_by_backend)
     bf16_keys=[]
     for group,m in models.items():
+        bid=id(m.e.backend);synced=bid in synced_backends;pinned=pinned_by_backend.get(bid)
         for name,p in m.params.items():
             if not adapters_only or '.lora.' in name:
                 key=f'{group}/{name}'
-                arr,is_bf16=_snapshot_tensor(m.e,p)
+                arr,is_bf16=_snapshot_tensor(m.e,p,synced=synced,pinned=pinned,alloc=alloc if synced else None)
                 arrays[key]=arr
                 if is_bf16:bf16_keys.append(key)
     for group,opt in optimizers.items():
         if opt is None:continue
+        bid=id(opt.e.backend);synced=bid in synced_backends;pinned=pinned_by_backend.get(bid)
         info=opt.metadata();info['steps']={};info['present']=[p.name for p in opt.present]
         for p,state in opt.state.items():
             info['steps'][p.name]=state['step']
@@ -66,12 +189,12 @@ def snapshot(model,optimizer=None,progress=None,rng=None,extra_models=None,extra
                     if isinstance(value,np.ndarray):
                         arrays[key]=np.array(value,dtype=np.float32,copy=True)
                     else:
-                        arr,is_bf16=_snapshot_tensor(opt.e,value)
+                        arr,is_bf16=_snapshot_tensor(opt.e,value,synced=synced,pinned=pinned,alloc=alloc if synced else None)
                         arrays[key]=arr
                         if is_bf16:bf16_keys.append(key)
             if p in opt.present:
                 gkey=f'gradient/{group}/{p.name}'
-                garr,is_bf16=_snapshot_tensor(opt.e,opt.gradients[p])
+                garr,is_bf16=_snapshot_tensor(opt.e,opt.gradients[p],synced=synced,pinned=pinned,alloc=alloc if synced else None)
                 arrays[gkey]=garr
                 if is_bf16:bf16_keys.append(gkey)
         metadata['optimizers'][group]=info
@@ -133,20 +256,21 @@ class AsyncCheckpointer:
         from concurrent.futures import ThreadPoolExecutor
         self.executor=ThreadPoolExecutor(max_workers=1) if enabled else None
         self.pending=None
+        self._slab=[None]
     def __enter__(self):return self
     def flush(self):
         if self.pending is not None:
             pending,self.pending=self.pending,None;pending.result()
     def save(self,path,*args,**kwargs):
         self.flush()  # Bound host memory and preserve overwrite ordering.
-        arrays=snapshot(*args,**kwargs)
+        arrays=snapshot(*args,_slab_holder=self._slab,**kwargs)
         if self.executor:self.pending=self.executor.submit(write,path,arrays)
         else:write(path,arrays)
     def save_training(self, resume, model, optimizer, progress, rng,
                       extra_models=None, extra_optimizers=None, *, weights=None, adapter=None):
         self.flush()
         started = perf_counter()
-        arrays = snapshot(model, optimizer, progress, rng, extra_models, extra_optimizers)
+        arrays = snapshot(model, optimizer, progress, rng, extra_models, extra_optimizers, _slab_holder=self._slab)
         if self.executor:
             step = progress['steps']
             size = sum(array.nbytes for array in arrays.values()) / 2**30
@@ -159,6 +283,7 @@ class AsyncCheckpointer:
     def __exit__(self,*exc):
         try:self.flush()
         finally:
+            self._slab[0]=None
             if self.executor:self.executor.shutdown(wait=True)
 
 

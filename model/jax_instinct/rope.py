@@ -319,14 +319,22 @@ def apply_rotary_pos_emb(
     else:
         c, s = cos, sin
 
-    q_out = (q.astype(jnp.float32) * c + _rotate_half(q.astype(jnp.float32)) * s).astype(q.dtype)
-    k_out = (k.astype(jnp.float32) * c + _rotate_half(k.astype(jnp.float32)) * s).astype(k.dtype)
+    c1, c2 = c[..., :half], c[..., half:]
+    s1, s2 = s[..., :half], s[..., half:]
+    q_f32 = q.astype(jnp.float32)
+    q1, q2 = q_f32[..., :half], q_f32[..., half:]
+    q_out = jnp.concatenate([q1 * c1 - q2 * s1, q2 * c2 + q1 * s2], axis=-1).astype(q.dtype)
+    k_f32 = k.astype(jnp.float32)
+    k1, k2 = k_f32[..., :half], k_f32[..., half:]
+    k_out = jnp.concatenate([k1 * c1 - k2 * s1, k2 * c2 + k1 * s2], axis=-1).astype(k.dtype)
     return q_out, k_out
 
 
 def positions_from_sequence_ids(sequence_ids: jnp.ndarray) -> jnp.ndarray:
     """Compute per-document 0-based position IDs from packed ``sequence_ids`` ``[B, T]``.
 
+    Uses a parallel prefix max (``jax.lax.associative_scan``) instead of an O(T)
+    sequential scan so long sequences (e.g. T=4096) execute in O(log T) on TPU.
     Padding slots with ``sequence_ids <= 0`` map to position 0, matching
     ``model/sequence_packing.py``.
     """
@@ -335,15 +343,9 @@ def positions_from_sequence_ids(sequence_ids: jnp.ndarray) -> jnp.ndarray:
     if T == 0:
         return jnp.zeros((B, 0), dtype=jnp.int32)
 
-    def _step(carry, t_idx):
-        prev_id, prev_pos = carry
-        cur_id = seq[:, t_idx]
-        same_doc = (cur_id == prev_id) & (cur_id > 0)
-        cur_pos = jnp.where(same_doc, prev_pos + 1, 0)
-        cur_pos = jnp.where(cur_id > 0, cur_pos, 0)
-        return (cur_id, cur_pos), cur_pos
-
-    init_id = jnp.full((B,), -1, dtype=jnp.int32)
-    init_pos = jnp.zeros((B,), dtype=jnp.int32)
-    _, positions_tb = jax.lax.scan(_step, (init_id, init_pos), jnp.arange(T, dtype=jnp.int32))
-    return positions_tb.T
+    idx = jnp.arange(T, dtype=jnp.int32)[None, :]
+    prev = jnp.concatenate([jnp.full((B, 1), -1, dtype=jnp.int32), seq[:, :-1]], axis=1)
+    same_doc = (seq == prev) & (seq > 0)
+    start_marker = jnp.where(same_doc, jnp.int32(0), idx)
+    doc_start = jax.lax.associative_scan(jnp.maximum, start_marker, axis=1)
+    return jnp.where(seq > 0, idx - doc_start, jnp.int32(0))

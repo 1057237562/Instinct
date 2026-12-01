@@ -179,3 +179,66 @@ def cross_entropy(LOGITS, LABELS, LOSSES, VALID, DLOGITS,
                 x = tl.load(LOGITS + row * VOCAB + offs, mask, other=-float("inf")).to(tl.float32)
                 grad = tl.where(valid, tl.exp(x - m) / total - (offs == label).to(tl.float32), 0.0)
                 tl.store(DLOGITS + row * VOCAB + offs, grad, mask)
+
+
+@triton.jit
+def cross_entropy_scaled(LOGITS, LABELS, LOSSES, DLOGITS, DENOM, G,
+                         VOCAB: tl.constexpr, BLOCK: tl.constexpr,
+                         STORE_GRAD: tl.constexpr = True,
+                         HAS_G: tl.constexpr = False):
+    """Per-row CE and scaled dlogits written directly in DLOGITS's dtype (e.g. bf16).
+
+    Safe to alias DLOGITS == LOGITS (in-place) when shapes and dtypes match:
+    when VOCAB <= BLOCK all logits are held in registers before writing; when
+    VOCAB > BLOCK pass 1 computes (m, total, target) and pass 2 overwrites each
+    tile only after loading it.
+    """
+    row = tl.program_id(0)
+    col = tl.arange(0, BLOCK)
+    label = tl.load(LABELS + row)
+    valid = (label >= 0) & (label < VOCAB)
+    if VOCAB <= BLOCK:
+        x = tl.load(LOGITS + row * VOCAB + col, col < VOCAB, other=-float("inf")).to(tl.float32)
+        m = tl.max(x, 0)
+        exp = tl.exp(x - m)
+        total = tl.sum(exp, 0)
+        target = tl.sum(tl.where(col == label, x, 0.0), 0)
+        loss = tl.where(valid, m + tl.log(total) - target, 0.0)
+        tl.store(LOSSES + row, loss)
+        if STORE_GRAD:
+            scale = (tl.load(G).to(tl.float32) if HAS_G else 1.0) / tl.maximum(tl.load(DENOM).to(tl.float32), 1.0)
+            grad = tl.where(valid, (exp / total - (col == label).to(tl.float32)) * scale, 0.0)
+            tl.store(DLOGITS + row * VOCAB + col, grad, col < VOCAB)
+    else:
+        m = tl.full((), -float("inf"), tl.float32)
+        total = tl.full((), 0.0, tl.float32)
+        target = tl.full((), 0.0, tl.float32)
+        for start in range(0, VOCAB, BLOCK):
+            offs = start + col
+            mask = offs < VOCAB
+            x = tl.load(LOGITS + row * VOCAB + offs, mask, other=-float("inf")).to(tl.float32)
+            tile_m = tl.max(x, 0)
+            new_m = tl.maximum(m, tile_m)
+            total = tl.where(total > 0.0, total * tl.exp(m - new_m), 0.0) + tl.sum(tl.exp(x - new_m), 0)
+            m = new_m
+            target += tl.sum(tl.where(mask & (offs == label), x, 0.0), 0)
+        loss = tl.where(valid, m + tl.log(total) - target, 0.0)
+        tl.store(LOSSES + row, loss)
+        if STORE_GRAD:
+            scale = (tl.load(G).to(tl.float32) if HAS_G else 1.0) / tl.maximum(tl.load(DENOM).to(tl.float32), 1.0)
+            for start in range(0, VOCAB, BLOCK):
+                offs = start + col
+                mask = offs < VOCAB
+                x = tl.load(LOGITS + row * VOCAB + offs, mask, other=-float("inf")).to(tl.float32)
+                grad = tl.where(valid, (tl.exp(x - m) / total - (offs == label).to(tl.float32)) * scale, 0.0)
+                tl.store(DLOGITS + row * VOCAB + offs, grad, mask)
+
+
+@triton.jit
+def scale_inplace(X, G, SIZE: tl.constexpr, BLOCK: tl.constexpr = 1024):
+    """Multiply tensor X in-place by scalar G[0]."""
+    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    mask = i < SIZE
+    g = tl.load(G).to(tl.float32)
+    x = tl.load(X + i, mask, other=0.0).to(tl.float32)
+    tl.store(X + i, x * g, mask)

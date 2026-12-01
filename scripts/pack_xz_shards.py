@@ -22,7 +22,9 @@ Shard Format (``instinct-u16-bshuf-xz-v1``):
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from array import array
+from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 import hashlib
 import json
@@ -207,7 +209,7 @@ def compress_xz_bytes(
     return _compress_xz_liblzma_mt(view, level=lvl, threads=threads, block_bytes=block_bytes)
 
 
-def compress_xz_to_file(
+def _compress_xz_to_file_with_parts(
     data: bytes | bytearray | memoryview | np.ndarray,
     dst_path: str | Path,
     *,
@@ -216,8 +218,8 @@ def compress_xz_to_file(
     use_xz_cli: bool = True,
     xz_bin: str = "xz",
     block_bytes: Optional[int] = None,
-) -> tuple[int, str]:
-    """Compress ``data`` into ``dst_path``, returning ``(compressed_bytes, compressed_sha256)``."""
+) -> tuple[int, str, Optional[list[int]]]:
+    """Compress ``data`` into ``dst_path``, returning ``(bytes, sha256, stream_part_sizes)``."""
     lvl = _validate_xz_level(level)
     dst = Path(dst_path)
     view = memoryview(data).cast("B")
@@ -263,10 +265,10 @@ def compress_xz_to_file(
             out_f.flush()
             os.fsync(out_f.fileno())
         feeder.join()
-        stderr = proc.stderr.read() if proc.stderr is not None else b""
+        _ = proc.stderr.read() if proc.stderr is not None else b""
         rc = proc.wait()
         if rc == 0 and not write_error:
-            return written, hasher.hexdigest()
+            return written, hasher.hexdigest(), None
         # Clean partial file before fallback
         dst.unlink(missing_ok=True)
         hasher = hashlib.sha256()
@@ -276,6 +278,7 @@ def compress_xz_to_file(
     total = len(view)
     workers = _resolve_threads(threads)
     blk = int(block_bytes) if block_bytes else _LZMA_BLOCK_BYTES_BY_LEVEL.get(lvl, 24 * 1024 * 1024)
+    part_sizes: list[int] = []
 
     with dst.open("wb") as out_f:
         if total == 0:
@@ -283,11 +286,13 @@ def compress_xz_to_file(
             out_f.write(comp)
             hasher.update(comp)
             written += len(comp)
+            part_sizes.append(len(comp))
         elif workers <= 1 or total <= blk:
             comp = lzma.compress(view, format=lzma.FORMAT_XZ, preset=lvl)
             out_f.write(comp)
             hasher.update(comp)
             written += len(comp)
+            part_sizes.append(len(comp))
         else:
             chunks = [view[i : i + blk] for i in range(0, total, blk)]
             n_workers = min(workers, len(chunks))
@@ -300,10 +305,34 @@ def compress_xz_to_file(
                     out_f.write(comp)
                     hasher.update(comp)
                     written += len(comp)
+                    part_sizes.append(len(comp))
         out_f.flush()
         os.fsync(out_f.fileno())
 
-    return written, hasher.hexdigest()
+    return written, hasher.hexdigest(), part_sizes
+
+
+def compress_xz_to_file(
+    data: bytes | bytearray | memoryview | np.ndarray,
+    dst_path: str | Path,
+    *,
+    level: int = DEFAULT_XZ_LEVEL,
+    threads: int = 0,
+    use_xz_cli: bool = True,
+    xz_bin: str = "xz",
+    block_bytes: Optional[int] = None,
+) -> tuple[int, str]:
+    """Compress ``data`` into ``dst_path``, returning ``(compressed_bytes, compressed_sha256)``."""
+    written, digest, _ = _compress_xz_to_file_with_parts(
+        data,
+        dst_path,
+        level=level,
+        threads=threads,
+        use_xz_cli=use_xz_cli,
+        xz_bin=xz_bin,
+        block_bytes=block_bytes,
+    )
+    return written, digest
 
 
 def decompress_xz_bytes(data: bytes | memoryview) -> bytes:
@@ -360,7 +389,7 @@ def write_shard_atomic(
     tmp_path = Path(tmp_name)
 
     try:
-        comp_bytes, comp_sha256 = compress_xz_to_file(
+        comp_bytes, comp_sha256, part_sizes = _compress_xz_to_file_with_parts(
             shuffled,
             tmp_path,
             level=xz_level,
@@ -369,35 +398,71 @@ def write_shard_atomic(
             block_bytes=block_bytes,
         )
         if verify:
-            # Verify compressed_sha256 on disk and raw_sha256 by streaming decompression.
-            disk_comp_hash = hashlib.sha256()
-            disk_comp_len = 0
-            with tmp_path.open("rb") as f:
-                while True:
-                    blk = f.read(4 * 1024 * 1024)
-                    if not blk:
-                        break
-                    disk_comp_hash.update(blk)
-                    disk_comp_len += len(blk)
-            if disk_comp_len != comp_bytes or disk_comp_hash.hexdigest() != comp_sha256:
-                raise IOError(
-                    f"compressed_sha256 verification failed for {fname}: "
-                    f"expected {comp_sha256} ({comp_bytes} B), got {disk_comp_hash.hexdigest()} ({disk_comp_len} B)"
-                )
-            raw_check = hashlib.sha256()
-            raw_len = 0
-            with lzma.open(tmp_path, mode="rb") as xf:
-                while True:
-                    blk = xf.read(4 * 1024 * 1024)
-                    if not blk:
-                        break
-                    raw_check.update(blk)
-                    raw_len += len(blk)
-            if raw_len != raw_bytes or raw_check.hexdigest() != raw_sha256:
-                raise IOError(
-                    f"raw_sha256 verification failed for {fname}: "
-                    f"expected {raw_sha256} ({raw_bytes} B), got {raw_check.hexdigest()} ({raw_len} B)"
-                )
+            workers = _resolve_threads(threads)
+            if part_sizes and len(part_sizes) > 1 and workers > 1:
+                # Read compressed multi-stream parts back from disk, verify exact
+                # compressed_sha256, then decompress all streams in parallel (GIL-free
+                # C liblzma) to verify exact raw_sha256 ~15x faster than single-core.
+                disk_comp_hash = hashlib.sha256()
+                disk_comp_len = 0
+                disk_parts: list[bytes] = []
+                with tmp_path.open("rb") as f:
+                    for psz in part_sizes:
+                        part = f.read(psz)
+                        disk_comp_hash.update(part)
+                        disk_comp_len += len(part)
+                        disk_parts.append(part)
+                    tail = f.read(1)
+                    if tail:
+                        disk_comp_len += len(tail)
+                        disk_comp_hash.update(tail)
+                if disk_comp_len != comp_bytes or disk_comp_hash.hexdigest() != comp_sha256:
+                    raise IOError(
+                        f"compressed_sha256 verification failed for {fname}: "
+                        f"expected {comp_sha256} ({comp_bytes} B), got {disk_comp_hash.hexdigest()} ({disk_comp_len} B)"
+                    )
+                raw_check = hashlib.sha256()
+                raw_len = 0
+                n_ver = min(workers, len(disk_parts))
+                with ThreadPoolExecutor(max_workers=n_ver) as vpool:
+                    for dec in vpool.map(lambda p: lzma.decompress(p, format=lzma.FORMAT_XZ), disk_parts):
+                        raw_check.update(dec)
+                        raw_len += len(dec)
+                if raw_len != raw_bytes or raw_check.hexdigest() != raw_sha256:
+                    raise IOError(
+                        f"raw_sha256 verification failed for {fname}: "
+                        f"expected {raw_sha256} ({raw_bytes} B), got {raw_check.hexdigest()} ({raw_len} B)"
+                    )
+            else:
+                # Verify compressed_sha256 on disk and raw_sha256 by streaming decompression.
+                disk_comp_hash = hashlib.sha256()
+                disk_comp_len = 0
+                with tmp_path.open("rb") as f:
+                    while True:
+                        blk = f.read(4 * 1024 * 1024)
+                        if not blk:
+                            break
+                        disk_comp_hash.update(blk)
+                        disk_comp_len += len(blk)
+                if disk_comp_len != comp_bytes or disk_comp_hash.hexdigest() != comp_sha256:
+                    raise IOError(
+                        f"compressed_sha256 verification failed for {fname}: "
+                        f"expected {comp_sha256} ({comp_bytes} B), got {disk_comp_hash.hexdigest()} ({disk_comp_len} B)"
+                    )
+                raw_check = hashlib.sha256()
+                raw_len = 0
+                with lzma.open(tmp_path, mode="rb") as xf:
+                    while True:
+                        blk = xf.read(4 * 1024 * 1024)
+                        if not blk:
+                            break
+                        raw_check.update(blk)
+                        raw_len += len(blk)
+                if raw_len != raw_bytes or raw_check.hexdigest() != raw_sha256:
+                    raise IOError(
+                        f"raw_sha256 verification failed for {fname}: "
+                        f"expected {raw_sha256} ({raw_bytes} B), got {raw_check.hexdigest()} ({raw_len} B)"
+                    )
         os.replace(tmp_path, final_path)
     except BaseException:
         tmp_path.unlink(missing_ok=True)
@@ -491,6 +556,34 @@ def _flatten_docs_with_eos(
     bos_id: Optional[int] = None,
 ) -> np.ndarray:
     """Flatten a batch of document token sequences with optional ``bos_id`` and inline ``eos_id``."""
+    if eos_policy not in ("ensure", "always", "never"):
+        raise ValueError(f"invalid eos_policy {eos_policy!r}; expected ensure|always|never")
+    # Fast C-level path for Python lists/tuples of ints (avoids millions of tiny numpy arrays).
+    if docs and isinstance(docs[0], (list, tuple)):
+        buf = array("H")
+        try:
+            for doc in docs:
+                if not doc:
+                    continue
+                if bos_id is not None and doc[0] != bos_id:
+                    buf.append(bos_id)
+                buf.extend(doc)
+                if eos_policy == "always":
+                    buf.append(eos_id)
+                elif eos_policy == "ensure" and doc[-1] != eos_id:
+                    buf.append(eos_id)
+            if not buf:
+                return np.empty(0, dtype="<u2")
+            out = np.frombuffer(buf, dtype="<u2").copy()
+            if vocab_size < 65536 and int(out.max()) >= vocab_size:
+                raise ValueError(
+                    f"token ID {int(out.max())} exceeds configured vocab_size={vocab_size}"
+                )
+            return out
+        except (OverflowError, TypeError):
+            # Fall through to strict NumPy validator for detailed error messages or mixed types.
+            pass
+
     parts: list[np.ndarray] = []
     eos_arr = np.asarray([eos_id], dtype="<u2")
     bos_arr = np.asarray([bos_id], dtype="<u2") if bos_id is not None else None
@@ -509,10 +602,6 @@ def _flatten_docs_with_eos(
         elif eos_policy == "ensure":
             if int(u16[-1]) != eos_id:
                 parts.append(eos_arr)
-        elif eos_policy == "never":
-            pass
-        else:
-            raise ValueError(f"invalid eos_policy {eos_policy!r}; expected ensure|always|never")
     if not parts:
         return np.empty(0, dtype="<u2")
     return np.concatenate(parts)
@@ -637,6 +726,91 @@ def _iter_arrow_column_chunks(
         raise ValueError(f"unsupported Arrow column type {col_type} for column {col_name!r}")
 
 
+def _resolve_rust_compiler_exe(explicit: Optional[str | Path] = None) -> Optional[Path]:
+    if explicit:
+        p = Path(explicit)
+        if p.is_file():
+            return p
+        raise FileNotFoundError(f"rust tokenizer binary not found: {p}")
+    repo_root = Path(__file__).resolve().parent.parent
+    for rel in (
+        "dataset_compiler/target/release/dataset_compiler.exe",
+        "dataset_compiler/target/release/dataset_compiler",
+    ):
+        cand = repo_root / rel
+        if cand.is_file():
+            return cand
+    return None
+
+
+def _iter_parquet_rust_u16_chunks(
+    compiler_exe: Path,
+    fpath: Path,
+    *,
+    tokenizer_path: str | Path,
+    col_name: str,
+    eos_id: int,
+    bos_id: Optional[int],
+    vocab_size: int,
+    threads: int,
+    raw_chunk_tokens: int,
+) -> Iterator[np.ndarray]:
+    """Stream lock-free multi-threaded Rust tokenized uint16 chunks over a binary pipe."""
+    tok_p = Path(tokenizer_path)
+    tok_json = tok_p / "tokenizer.json" if tok_p.is_dir() else tok_p
+    cmd = [
+        str(compiler_exe),
+        "tokenize-stream",
+        "--input",
+        str(fpath),
+        "--output",
+        "-",
+        "--tokenizer",
+        str(tok_json),
+        "--column",
+        col_name,
+        "--eos",
+        str(eos_id),
+        "--vocab-size",
+        str(vocab_size),
+        "--threads",
+        str(max(0, int(threads))),
+    ]
+    if bos_id is not None:
+        cmd.extend(["--bos", str(bos_id)])
+
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=None)
+    assert proc.stdout is not None
+    read_bytes = max(2, int(raw_chunk_tokens) * 2)
+    carry = b""
+    try:
+        while True:
+            buf = proc.stdout.read(read_bytes)
+            if not buf:
+                break
+            if carry:
+                buf = carry + buf
+                carry = b""
+            if len(buf) % 2 != 0:
+                carry = buf[-1:]
+                buf = buf[:-1]
+            if buf:
+                yield np.frombuffer(buf, dtype="<u2").copy()
+        if carry:
+            raise IOError(f"odd trailing byte from rust tokenize-stream on {fpath}")
+        rc = proc.wait()
+        if rc != 0:
+            raise RuntimeError(f"rust tokenize-stream exited with code {rc} on {fpath}")
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+
+
 def iter_source_token_chunks(
     inputs: Sequence[str | Path],
     *,
@@ -648,12 +822,16 @@ def iter_source_token_chunks(
     bos_id: Optional[int] = None,
     batch_rows: int = 8192,
     raw_chunk_tokens: int = 8 * 1024 * 1024,
+    rust_tokenizer: bool = False,
+    rust_compiler_exe: Optional[str | Path] = None,
+    tokenizer_threads: int = 0,
 ) -> Iterator[np.ndarray]:
     """Stream validated ``<u2`` token chunks from Parquet, Arrow, JSONL, or raw ``uint16`` files."""
     if bos_id is not None and not (0 <= bos_id < vocab_size):
         raise ValueError(f"--bos-id {bos_id} must be in [0, {vocab_size})")
     files = _expand_inputs(inputs)
-    tok_pair = _load_fast_tokenizer(tokenizer_path) if tokenizer_path else None
+    compiler_exe = _resolve_rust_compiler_exe(rust_compiler_exe) if (rust_tokenizer or rust_compiler_exe) else None
+    tok_pair: Optional[tuple[str, Any]] = None
 
     for fpath in files:
         lower = fpath.name.lower()
@@ -677,22 +855,46 @@ def iter_source_token_chunks(
                 yield _validate_tokens_u16(np.asarray(arr[off : off + raw_chunk_tokens]), vocab_size)
 
         elif suffix in (".parquet", ".pq"):
+            import pyarrow as pa
             import pyarrow.parquet as pq
 
             pf = pq.ParquetFile(fpath)
             col_name = _detect_column(pf.schema_arrow.names, column)
-            for batch in pf.iter_batches(batch_size=batch_rows, columns=[col_name]):
-                yield from _iter_arrow_column_chunks(
-                    batch.column(0),
+            col_type = pf.schema_arrow.field(col_name).type
+            is_text_col = (
+                pa.types.is_string(col_type)
+                or pa.types.is_large_string(col_type)
+                or pa.types.is_string_view(col_type)
+            )
+            if is_text_col and compiler_exe is not None and tokenizer_path and eos_policy == "ensure":
+                yield from _iter_parquet_rust_u16_chunks(
+                    compiler_exe,
+                    fpath,
+                    tokenizer_path=tokenizer_path,
                     col_name=col_name,
                     eos_id=eos_id,
-                    eos_policy=eos_policy,
-                    vocab_size=vocab_size,
-                    tokenizer_pair=tok_pair,
                     bos_id=bos_id,
+                    vocab_size=vocab_size,
+                    threads=tokenizer_threads,
+                    raw_chunk_tokens=raw_chunk_tokens,
                 )
+            else:
+                if is_text_col and tok_pair is None and tokenizer_path:
+                    tok_pair = _load_fast_tokenizer(tokenizer_path)
+                for batch in pf.iter_batches(batch_size=batch_rows, columns=[col_name]):
+                    yield from _iter_arrow_column_chunks(
+                        batch.column(0),
+                        col_name=col_name,
+                        eos_id=eos_id,
+                        eos_policy=eos_policy,
+                        vocab_size=vocab_size,
+                        tokenizer_pair=tok_pair,
+                        bos_id=bos_id,
+                    )
 
         elif suffix in (".arrow", ".feather", ".ipc"):
+            if tok_pair is None and tokenizer_path:
+                tok_pair = _load_fast_tokenizer(tokenizer_path)
             import pyarrow as pa
             import pyarrow.ipc as ipc
 
@@ -727,6 +929,8 @@ def iter_source_token_chunks(
                         )
 
         elif suffix == ".jsonl":
+            if tok_pair is None and tokenizer_path:
+                tok_pair = _load_fast_tokenizer(tokenizer_path)
             text_buf: list[str] = []
             doc_buf: list[list[int]] = []
             with fpath.open("r", encoding="utf-8") as f:
@@ -794,6 +998,7 @@ def pack_token_stream(
     verify: bool = True,
     max_tokens: Optional[int] = None,
     block_bytes: Optional[int] = None,
+    shard_workers: int = 1,
     quiet: bool = False,
 ) -> dict[str, Any]:
     """Pack an iterator of ``uint16`` chunks into Byte-Shuffled ``.bin.xz`` shards + ``manifest.json``."""
@@ -808,6 +1013,10 @@ def pack_token_stream(
     out_root = Path(out_dir)
     out_root.mkdir(parents=True, exist_ok=True)
 
+    n_shard_workers = max(1, int(shard_workers))
+    total_threads = _resolve_threads(threads)
+    per_shard_threads = max(1, total_threads // n_shard_workers) if n_shard_workers > 1 else threads
+
     shard_buf = np.empty(tokens_per_shard, dtype="<u2")
     fill = 0
     shard_idx = 0
@@ -815,63 +1024,85 @@ def pack_token_stream(
     shards_meta: list[dict[str, Any]] = []
     t0 = time.perf_counter()
 
-    def _flush_shard(count: int) -> None:
-        nonlocal shard_idx
-        if count <= 0:
-            return
+    def _encode_shard(buf: np.ndarray, idx: int) -> tuple[dict[str, Any], float]:
         st = time.perf_counter()
         meta = write_shard_atomic(
-            shard_buf[:count],
+            buf,
             out_root,
-            shard_idx,
+            idx,
             xz_level=xz_level,
-            threads=threads,
+            threads=per_shard_threads,
             use_xz_cli=use_xz_cli,
             verify=verify,
             block_bytes=block_bytes,
         )
+        return meta, max(1e-6, time.perf_counter() - st)
+
+    def _record_shard(meta: dict[str, Any], elapsed: float) -> None:
         shards_meta.append(meta)
         if not quiet:
-            elapsed = max(1e-6, time.perf_counter() - st)
             bpt = meta["compressed_bytes"] / max(1, meta["num_tokens"])
             ratio = meta["raw_bytes"] / max(1, meta["compressed_bytes"])
+            tot_dt = max(1e-6, time.perf_counter() - t0)
             print(
-                f"[pack_xz] shard {shard_idx:04d}: {meta['num_tokens']:,} tok | "
+                f"[pack_xz] shard {meta['index']:04d}: {meta['num_tokens']:,} tok | "
                 f"raw={meta['raw_bytes']/1e6:.2f} MB -> xz={meta['compressed_bytes']/1e6:.2f} MB "
-                f"({ratio:.2f}x, {bpt:.3f} B/tok) in {elapsed:.2f}s",
+                f"({ratio:.2f}x, {bpt:.3f} B/tok) in {elapsed:.2f}s (wall {tot_dt:.1f}s)",
                 flush=True,
             )
-        shard_idx += 1
 
-    remaining_limit = max_tokens
-    for chunk in token_chunks:
-        arr = _validate_tokens_u16(np.asarray(chunk).reshape(-1), vocab_size)
-        if arr.size == 0:
-            continue
-        if remaining_limit is not None:
-            if remaining_limit <= 0:
+    # Always overlap shard compression/verification with upstream tokenization via a
+    # bounded background worker pool (strictly ordered manifest emission).
+    pending: deque[Future[tuple[dict[str, Any], float]]] = deque()
+
+    with ThreadPoolExecutor(max_workers=n_shard_workers) as shard_pool:
+        def _submit_shard(count: int) -> None:
+            nonlocal shard_idx, shard_buf
+            if count <= 0:
+                return
+            while len(pending) >= n_shard_workers:
+                meta, elapsed = pending.popleft().result()
+                _record_shard(meta, elapsed)
+            payload = shard_buf[:count] if count == tokens_per_shard else shard_buf[:count].copy()
+            idx = shard_idx
+            shard_idx += 1
+            pending.append(shard_pool.submit(_encode_shard, payload, idx))
+            if count == tokens_per_shard:
+                shard_buf = np.empty(tokens_per_shard, dtype="<u2")
+
+        remaining_limit = max_tokens
+        for chunk in token_chunks:
+            arr = _validate_tokens_u16(np.asarray(chunk).reshape(-1), vocab_size)
+            if arr.size == 0:
+                continue
+            if remaining_limit is not None:
+                if remaining_limit <= 0:
+                    break
+                if arr.size > remaining_limit:
+                    arr = arr[:remaining_limit]
+                remaining_limit -= int(arr.size)
+
+            pos = 0
+            n = int(arr.size)
+            while pos < n:
+                take = min(tokens_per_shard - fill, n - pos)
+                shard_buf[fill : fill + take] = arr[pos : pos + take]
+                fill += take
+                pos += take
+                total_tokens += take
+                if fill == tokens_per_shard:
+                    _submit_shard(fill)
+                    fill = 0
+
+            if remaining_limit is not None and remaining_limit <= 0:
                 break
-            if arr.size > remaining_limit:
-                arr = arr[:remaining_limit]
-            remaining_limit -= int(arr.size)
 
-        pos = 0
-        n = int(arr.size)
-        while pos < n:
-            take = min(tokens_per_shard - fill, n - pos)
-            shard_buf[fill : fill + take] = arr[pos : pos + take]
-            fill += take
-            pos += take
-            total_tokens += take
-            if fill == tokens_per_shard:
-                _flush_shard(fill)
-                fill = 0
+        if fill > 0:
+            _submit_shard(fill)
 
-        if remaining_limit is not None and remaining_limit <= 0:
-            break
-
-    if fill > 0:
-        _flush_shard(fill)
+        while pending:
+            meta, elapsed = pending.popleft().result()
+            _record_shard(meta, elapsed)
 
     manifest = {
         "format": SHARD_FORMAT,
@@ -1075,6 +1306,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="LZMA2 compression level (recommended: 6 or 7; default: 6)",
     )
     p.add_argument("--threads", type=int, default=0, help="Compression threads (0 = all CPU cores)")
+    p.add_argument(
+        "--shard-workers", type=int, default=2,
+        help="Concurrent shards compressed/verified in background while tokenizing ahead (default: 2)",
+    )
+    p.add_argument(
+        "--rust-tokenizer", action="store_true",
+        help="Use multithreaded lock-free Rust dataset_compiler tokenize-stream for text Parquet inputs",
+    )
+    p.add_argument(
+        "--tokenizer-threads", type=int, default=0,
+        help="Rayon threads for --rust-tokenizer (0 = all CPU cores)",
+    )
     p.add_argument("--no-xz-cli", action="store_true", help="Force Python multi-threaded liblzma instead of xz CLI")
     p.add_argument("--no-verify", action="store_true", help="Skip post-write SHA-256 verification")
     p.add_argument("--max-tokens", type=int, default=None, help="Optional cap on total tokens packed")
@@ -1120,6 +1363,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         vocab_size=args.vocab_size,
         tokenizer_path=args.tokenizer,
         bos_id=args.bos_id,
+        rust_tokenizer=args.rust_tokenizer,
+        tokenizer_threads=args.tokenizer_threads,
     )
 
     if args.benchmark:
@@ -1146,6 +1391,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             vocab_size=args.vocab_size,
             tokenizer_path=args.tokenizer,
             bos_id=args.bos_id,
+            rust_tokenizer=args.rust_tokenizer,
+            tokenizer_threads=args.tokenizer_threads,
         )
 
     manifest = pack_token_stream(
@@ -1159,6 +1406,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         use_xz_cli=not args.no_xz_cli,
         verify=not args.no_verify,
         max_tokens=args.max_tokens,
+        shard_workers=args.shard_workers,
         quiet=args.quiet or args.json,
     )
     if args.json:

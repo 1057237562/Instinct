@@ -131,6 +131,15 @@ def _splash_attention(
     k_bf16 = k.astype(jnp.bfloat16)
     v_bf16 = v.astype(jnp.bfloat16)
 
+    # Cloud TPU Pallas Splash Attention requires head_dim % 128 == 0 on TPU MXU/VPU.
+    # Zero-padding after scaling by 1/sqrt(d) preserves exact dot products and outputs.
+    d_pad = ((d + 127) // 128) * 128 - d
+    if d_pad > 0:
+        pad_spec = ((0, 0), (0, 0), (0, 0), (0, d_pad))
+        q_scaled = jnp.pad(q_scaled, pad_spec)
+        k_bf16 = jnp.pad(k_bf16, pad_spec)
+        v_bf16 = jnp.pad(v_bf16, pad_spec)
+
     # Splash Attention expects [H, T, D] per sequence
     q_htd = jnp.transpose(q_scaled, (0, 2, 1, 3))
     k_htd = jnp.transpose(k_bf16, (0, 2, 1, 3))
@@ -188,6 +197,8 @@ def _splash_attention(
     else:
         out_htd = _run_local(q_htd, k_htd, v_htd, sequence_ids)
 
+    if d_pad > 0:
+        out_htd = out_htd[..., :d]
     return jnp.transpose(out_htd, (0, 2, 1, 3)).astype(q.dtype)
 
 

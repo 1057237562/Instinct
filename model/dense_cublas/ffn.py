@@ -167,8 +167,47 @@ def eligible(model,x,prefix):
     return True
 
 
-def apply(model,x,prefix,*,residual=None,output=None):
+def _release_live(backend, tensors):
+    if not hasattr(backend, 'release_owned'):
+        return
+    live = getattr(backend, '_live', None)
+    pinned = getattr(backend, '_pinned', ())
+    if live is None:
+        return
+    seen = set()
+    owned = []
+    for t in tensors:
+        if t is None or getattr(t, 'owner', None) is not backend:
+            continue
+        ptr = t.storage
+        if ptr in seen or ptr not in live or ptr in pinned:
+            continue
+        seen.add(ptr)
+        owned.append(t)
+    if owned:
+        backend.release_owned(owned)
+
+
+def _release_norm_forward(backend, tensor):
+    prepared = getattr(tensor, 'mx32_quantized', None)
+    if prepared is None:
+        return
+    q, s = prepared
+    if not hasattr(q, 'transpose_data'):
+        return
+    _release_live(backend, (tensor, q, s, getattr(tensor, 'amax_partial', None)))
+    q.mx32_source = None
+    q.storage = -id(q)
+    tensor.mx32_quantized = None
+    if hasattr(tensor, 'amax_partial'):
+        tensor.amax_partial = None
+
+
+def apply(model,x,prefix,*,residual=None,output=None,lean=False):
     e,ops=model.e,model.e.ops
+    b=e.backend
+    can_reclaim=(lean and hasattr(b,'release_owned') and b._commands is None
+                 and b.main_stream==b.weight_stream==b.stream)
     wg,wu,wd=[model.params[prefix+n+'_proj.weight'] for n in ('gate','up','down')]
     cache=e.replay_cache
     def project(w):
@@ -179,27 +218,51 @@ def apply(model,x,prefix,*,residual=None,output=None):
         y,saved=ops.linear(x.data,w.data)
         if selected:cache.values[w.name]=y
         return y,saved
-    with ops.reuse_scope():
-        gate,gs=project(wg);up,us=project(wu)
+    prev_layouts=ops.save_activation_layouts
+    if lean:
+        ops.save_activation_layouts=bool(getattr(b,'fused_activation_layouts',False))
+    try:
+        with ops.reuse_scope():
+            gate,gs=project(wg);up,us=project(wu)
+    finally:
+        ops.save_activation_layouts=prev_layouts
+    if can_reclaim and getattr(b,'mxfp8_training',False):
+        _release_norm_forward(b,x.data)
     rows=gate.numel//gate.shape[-1]
     if gate.shape!=(rows,gate.shape[-1]):gate=gate.view(rows,gate.shape[-1])
     if up.shape!=(rows,up.shape[-1]):up=up.view(rows,up.shape[-1])
     if output is None:
         compress=(cache is not None and cache.compress_ffn and not cache.replay
                   and wg.name in cache.linear_names and wu.name in cache.linear_names)
+        lean_compress=(can_reclaim and getattr(b,'mxfp8_training',False)
+                       and getattr(b,'mxfp8_cache_ffn',False))
         if compress:
             from .mxfp8 import quantize_swiglu as quantize_cached
             qa,sa,cg,sg,cu,su=quantize_cached(ops,gate,up,save_inputs=True)
             cache.values[wg.name]=(cg,sg);cache.values[wu.name]=(cu,su)
-        else:qa,sa=quantize_swiglu(ops,gate,up)
-        qw,sw=ops.quantize(wd.data)
-        output=ops.mm(qa,qw,transpose_b=True,scales=(sa,sw),out_dtype=x.dtype).view(*x.shape)
+            qw,sw=ops.quantize(wd.data)
+            output=ops.mm(qa,qw,transpose_b=True,scales=(sa,sw),out_dtype=x.dtype).view(*x.shape)
+        elif lean_compress:
+            from .mxfp8 import quantize_swiglu as quantize_cached
+            qa,sa,cg,sg,cu,su=quantize_cached(ops,gate,up,save_inputs=True)
+            qw,sw=ops.quantize(wd.data)
+            output=ops.mm(qa,qw,transpose_b=True,scales=(sa,sw),out_dtype=x.dtype).view(*x.shape)
+            _release_live(b,(gate,up,qa,sa,qw,sw))
+            gate,up=cg,cu
+        else:
+            qa,sa=quantize_swiglu(ops,gate,up)
+            qw,sw=ops.quantize(wd.data)
+            output=ops.mm(qa,qw,transpose_b=True,scales=(sa,sw),out_dtype=x.dtype).view(*x.shape)
+            if can_reclaim:
+                _release_live(b,(qa,sa,qw,sw))
     def backward(g):
         with ops.reuse_scope():
             b=e.backend
-            reclaim=(getattr(b,'ffn_reclaim_intermediates',False) and getattr(e,'consume_checkpoint_cache',False)
-                     and cache is not None and cache.replay and b._commands is None
-                     and b.main_stream==b.weight_stream==b.stream)
+            reclaim_ckpt4=(getattr(b,'ffn_reclaim_intermediates',False) and getattr(e,'consume_checkpoint_cache',False)
+                           and cache is not None and cache.replay and b._commands is None
+                           and b.main_stream==b.weight_stream==b.stream)
+            reclaim_lean=(can_reclaim and getattr(b,'ffn_reclaim_intermediates',False))
+            reclaim=reclaim_ckpt4 or reclaim_lean
             temporary=b.mark() if reclaim else None
             dy=ops.cast_for_quantize(g,x.dtype).view(rows,x.shape[-1]);qd,sd=ops.quantize(dy,'fp8e5')
             qw,sw=ops.quantize(wd.data)
@@ -211,23 +274,28 @@ def apply(model,x,prefix,*,residual=None,output=None):
                 if reclaim:
                     # The quantized operands now contain every value needed by
                     # the remaining FFN VJP. Their producer temporaries and the
-                    # private replay gate/up outputs have no later readers.
+                    # private gate/up outputs have no later readers.
                     keep=(qd,sd,ya,sy,qg,sg,qu,su)
                     keep+=tuple(t.transpose_data for t in (qd,qg,qu) if hasattr(t,'transpose_data'))
                     keep+=tuple(t.mx32_scale for t in keep if hasattr(t,'mx32_scale'))
                     b.release_since(temporary,keep=keep)
-                    b.release_owned((gate,up))
-                    if cache.compress_ffn:b.release_owned(tuple(t.mx32_scale for t in (gate,up) if hasattr(t,'mx32_scale')))
-                    cache.values.pop(wg.name,None);cache.values.pop(wu.name,None)
+                    _release_live(b,(gate,up,getattr(gate,'mx32_scale',None),getattr(up,'mx32_scale',None)))
+                    if reclaim_ckpt4:
+                        cache.values.pop(wg.name,None);cache.values.pop(wu.name,None)
                 ops._role='dW'
                 dd=ops.mm(qd,ya,transpose_a=True,transpose_b=True,scales=(sd,sy),out_dtype=wd.dtype)
-                if reclaim:b.release_owned((ya,sy))
+                if reclaim:_release_live(b,(ya,sy))
                 dxg,dg=ops.linear_backward_quantized(gs,qg,sg)
                 if reclaim:
                     storage=(qg,qg.transpose_data,sg)
                     if hasattr(qg.transpose_data,'mx32_scale'):storage+=(qg.transpose_data.mx32_scale,)
-                    b.release_owned(storage)
+                    _release_live(b,storage)
                 dxu,du=ops.linear_backward_quantized(us,qu,su)
+                if reclaim_lean:
+                    qx_t=getattr(gs[3],'transpose_data',None)
+                    _release_live(b,(gs[4],gs[5][1] if gs[5] else None,
+                                     us[4],us[5][1] if us[5] else None,
+                                     qx_t,getattr(qx_t,'mx32_scale',None)))
                 if getattr(e.backend,'fused_norm_backward',False):
                     from .autograd import GradientSum
                     dx=GradientSum((dxg,dxu))

@@ -367,24 +367,115 @@ class Engine:
         return self._node(output,(residual,x,weight),backward,dtype)
 
     def linear_ce(self, x, weight, labels, chunk_size=256):
-        """Chunked projection + fused CE; recompute logits in VJP, never retain T×V."""
+        """Chunked projection + fused CE; never retain full T×V logits.
+
+        On direct high-precision cuBLASLt backends (e.g. BF16/FP32 lm_head),
+        computes loss, dX, and beta=1.0 accumulated dW in a single pass per
+        chunk with in-place scaled dlogits in x.dtype and zero-copy row views,
+        eliminating duplicate LM-head forward GEMMs and FP32 dlogits traffic.
+        """
+        from model.dense_triton.runtime import ITEMSIZE, Tensor
         shape=x.shape;flat=x.reshape(-1,shape[-1]);target=labels.reshape(-1)
-        rows,vocab=flat.shape[0],weight.shape[0]
+        rows,dim,vocab=flat.shape[0],shape[-1],weight.shape[0]
         if target.size!=rows or chunk_size<1:raise ValueError('invalid linear CE shape/chunk')
         valid=self.binary(target,0.,'ge')*self.binary(self.full((1,),vocab),target,'gt')
         denom=self.binary(valid.sum(),1.,'max').detach()
         ce_block=4096 if vocab>8192 else triton.next_power_of_2(vocab)
         use_fp8=self.ops.fp8 and (self.fp8_filter!='auto' or self._auto_fp8(weight))
-        def chunk(begin,end,need_grad=True):
+        can_direct=(not use_fp8
+                    and getattr(self.backend,'direct_layout',False)
+                    and getattr(self.backend,'native',None) is not None
+                    and getattr(self.backend.native,'_run_accumulate',None) is not None
+                    and getattr(self.backend,'_commands',None) is None)
+        if can_direct:
+            def row_view(tensor, begin, end, require_256=False):
+                n = end - begin
+                row_elems = tensor.numel // tensor.shape[0]
+                bpe = ITEMSIZE.get(tensor.dtype)
+                if bpe is not None and isinstance(tensor.storage, int):
+                    offset = begin * row_elems * bpe
+                    if not require_256 or (tensor.storage + offset) % 256 == 0:
+                        return Tensor((n,) + tensor.shape[1:], tensor.dtype, tensor.storage + offset, tensor.owner), True
+                return None, False
+            need_grad = self.recording and (x.requires_grad or weight.requires_grad)
+            can_direct_dw = weight.dtype in (x.dtype, 'fp32')
+            dx = self.backend.empty(flat.shape, x.dtype) if (need_grad and x.requires_grad) else None
+            dw = (self.backend.empty(weight.shape, weight.dtype, zero=not can_direct_dw)
+                  if (need_grad and weight.requires_grad) else None)
+            prep_mark = self.backend.mark()
+            losses = self.backend.empty((rows,), 'fp32')
+            qw = self.ops.cast(weight.data, x.dtype)
+            prior_role = self.ops._role
+            try:
+                with self.no_grad():
+                    for begin in range(0, rows, chunk_size):
+                        end = min(begin + chunk_size, rows); n = end - begin
+                        mark = self.backend.mark()
+                        xx, ok_x = row_view(flat.data, begin, end, require_256=True)
+                        if not ok_x: xx = flat[begin:end].data
+                        yy, ok_y = row_view(target.data, begin, end)
+                        if not ok_y: yy = target[begin:end].data
+                        ll, ok_l = row_view(losses, begin, end)
+                        if not ok_l: ll = self.backend.empty((n,), 'fp32')
+                        self.ops._role = 'forward'
+                        logits = self.ops.mm(xx, qw, transpose_b=True, out_dtype=x.dtype)
+                        self.backend.launch(
+                            ew.cross_entropy_scaled, (n,),
+                            (logits, yy, ll, logits, denom.data, denom.data),
+                            VOCAB=vocab, BLOCK=ce_block, STORE_GRAD=need_grad, HAS_G=False,
+                        )
+                        if not ok_l:
+                            self.backend.launch(tk.strided_copy, (triton.cdiv(n, 256),), (ll, losses),
+                                SHAPE=(n,), STRIDES=(1,), OFFSET=begin, N=n, REVERSE=True)
+                        if need_grad:
+                            dy = logits  # in-place scaled dlogits in x.dtype
+                            if dx is not None:
+                                self.ops._role = 'dX'
+                                dx_v, ok_dx = row_view(dx, begin, end, require_256=True)
+                                if ok_dx:
+                                    self.ops.mm(dy, qw, out_dtype=x.dtype, out=dx_v)
+                                else:
+                                    gx = self.ops.mm(dy, qw, out_dtype=x.dtype)
+                                    self.backend.launch(tk.strided_copy, (triton.cdiv(n * dim, 256),), (gx, dx),
+                                        SHAPE=(n, dim), STRIDES=(dim, 1), OFFSET=begin * dim, N=n * dim, REVERSE=True)
+                            if dw is not None:
+                                self.ops._role = 'dW'
+                                if can_direct_dw:
+                                    self.ops.mm(dy, xx, transpose_a=True, out_dtype=weight.dtype,
+                                                out=dw, accumulate=(begin > 0))
+                                else:
+                                    gw = self.ops.mm(dy, xx, transpose_a=True, out_dtype=weight.dtype)
+                                    self.copy(self.wrap(dw), self.wrap(gw), add=True)
+                        self.backend.release_since(mark)
+                    loss_val = (self.wrap(losses).sum() / denom).data
+            finally:
+                self.ops._role = prior_role
+            keep = [loss_val]
+            if dx is not None: keep.append(dx)
+            if dw is not None: keep.append(dw)
+            self.backend.release_since(prep_mark, keep=tuple(keep))
+            if not need_grad:
+                return self.wrap(loss_val)
+            def backward(g):
+                if dx is not None:
+                    self.backend.launch(ew.scale_inplace, (triton.cdiv(dx.numel, 1024),),
+                                        (dx, g), SIZE=dx.numel, BLOCK=1024)
+                if dw is not None:
+                    self.backend.launch(ew.scale_inplace, (triton.cdiv(dw.numel, 1024),),
+                                        (dw, g), SIZE=dw.numel, BLOCK=1024)
+                return (None if dx is None else dx.view(*shape), dw)
+            return self._node(loss_val, (x, weight), backward)
+        def chunk(begin,end,need_grad=True,g_ptr=None):
             xx=flat[begin:end];yy=target[begin:end]
             previous=self.ops.fp8
             self.ops.fp8=use_fp8
             try:logits,saved=self.ops.linear(xx.data,weight.data)
             finally:self.ops.fp8=previous
-            losses=self.backend.empty((end-begin,),'fp32');counts=self.backend.empty(losses.shape,'fp32')
-            dy=self.backend.empty((end-begin,vocab),'fp32') if need_grad else losses
-            self.backend.launch(ew.cross_entropy,(end-begin,),(logits,yy.data,losses,counts,dy),
-                                VOCAB=vocab,BLOCK=ce_block,STORE_GRAD=need_grad)
+            losses=self.backend.empty((end-begin,),'fp32')
+            dy=self.backend.empty((end-begin,vocab),x.dtype) if need_grad else losses
+            self.backend.launch(ew.cross_entropy_scaled,(end-begin,),
+                (logits,yy.data,losses,dy,denom.data,g_ptr if g_ptr is not None else denom.data),
+                VOCAB=vocab,BLOCK=ce_block,STORE_GRAD=need_grad,HAS_G=g_ptr is not None)
             return losses,dy if need_grad else None,saved
         loss=self.full((1,),0.)
         with self.no_grad():
@@ -398,9 +489,8 @@ class Engine:
             dw=self.full(weight.shape,0.) if weight.requires_grad else None
             for begin in range(0,rows,chunk_size):
                 end=min(begin+chunk_size,rows);mark=self.backend.mark()
-                _,dy,saved=chunk(begin,end,need_grad=True)
-                dy=(self.wrap(dy)*self.wrap(g)/denom).cast(x.dtype)
-                gx,gw=self.ops.linear_backward(saved,dy.data,need_dw=weight.requires_grad)
+                _,dy,saved=chunk(begin,end,need_grad=True,g_ptr=g)
+                gx,gw=self.ops.linear_backward(saved,dy,need_dw=weight.requires_grad)
                 self.backend.finish_backward()
                 self.backend.launch(tk.strided_copy,(triton.cdiv((end-begin)*shape[-1],256),),(gx,dx.data),
                     SHAPE=(end-begin,shape[-1]),STRIDES=(shape[-1],1),OFFSET=begin*shape[-1],N=(end-begin)*shape[-1],REVERSE=True)

@@ -287,3 +287,76 @@ def test_legacy_all_fp32_checkpoint_backward_compatibility(tmp_path: Path):
         progress = checkpoint.load(legacy_path, m2, opt2)
         assert progress == {'steps': 5}
         _assert_all_state_equal(m, opt, m2, opt2)
+
+
+def test_snapshot_synchronizes_once_and_preserves_direct_dtoh_bytes():
+    """snapshot() must sync each CUDA backend once and preserve bf16/u16/fp32 bytes."""
+    import ctypes as ct
+    from types import SimpleNamespace
+
+    class FakeTensor:
+        def __init__(self, arr, dtype):
+            self._buf = np.ascontiguousarray(arr)
+            self.shape = self._buf.shape
+            self.numel = self._buf.size
+            self.dtype = dtype
+            self.storage = self._buf.ctypes.data
+
+    class FakeCudaBackend:
+        def __init__(self):
+            self.sync_calls = 0
+            self.check_context_calls = 0
+            self.dtoh_calls = 0
+            self._context = None  # skip cuMemHostAlloc on CPU test
+
+        def synchronize(self):
+            self.sync_calls += 1
+
+        def _check_tensor(self, tensor, *, check_context=True):
+            if check_context:
+                self.check_context_calls += 1
+
+        def _dtoh(self, dst_addr, src_addr, nbytes):
+            self.dtoh_calls += 1
+            ct.memmove(dst_addr, src_addr, nbytes)
+
+    backend = FakeCudaBackend()
+    engine = SimpleNamespace(backend=backend, seed=42, counter=0, ops=SimpleNamespace(fp8=True), fp8_filter='auto')
+    bf16_raw = np.array([[0x3F80, 0x4000], [0xC040, 0x3E80]], dtype=np.uint16)
+    u16_raw = np.array([[123, 456], [789, 1024]], dtype=np.uint16)
+    fp32_raw = np.array([1.25, -2.5, 3.75], dtype=np.float32)
+
+    class FakeParam:
+        def __init__(self, data, name):
+            self.data = data
+            self.name = name
+
+    p_bf16 = FakeParam(FakeTensor(bf16_raw, 'bf16'), 'w_bf16')
+    p_fp32 = FakeParam(FakeTensor(fp32_raw, 'fp32'), 'w_fp32')
+    m_mom = SimpleNamespace(data=FakeTensor(bf16_raw ^ np.uint16(1), 'bf16'))
+    m_man = SimpleNamespace(data=FakeTensor(u16_raw, 'u16'))
+
+    model = SimpleNamespace(
+        e=engine, config={'hidden_size': 2}, param_dtype='bf16', activation_dtype='bf16',
+        kv_cache_dtype='fp32', params={'w_bf16': p_bf16, 'w_fp32': p_fp32},
+    )
+    opt = SimpleNamespace(
+        e=engine, present=set(), gradients={},
+        state={p_bf16: {'step': 1, 'momentum': m_mom, 'mantissa': m_man}},
+        metadata=lambda: {'kind': 'muon', 'muon_mantissa': True, 'muon_momentum_dtype': 'bf16'},
+    )
+
+    slab_holder = [None]
+    arrays = checkpoint.snapshot(model, opt, {'steps': 8}, _slab_holder=slab_holder)
+    assert backend.sync_calls == 1
+    assert backend.check_context_calls == 0
+    assert backend.dtoh_calls == 4
+    assert slab_holder[0] is not None
+    np.testing.assert_array_equal(arrays['model/w_bf16'], bf16_raw)
+    np.testing.assert_array_equal(arrays['model/w_fp32'], fp32_raw)
+    np.testing.assert_array_equal(arrays['optimizer/model/w_bf16/momentum'], bf16_raw ^ np.uint16(1))
+    np.testing.assert_array_equal(arrays['optimizer/model/w_bf16/mantissa'], u16_raw)
+    meta = json.loads(str(arrays['__metadata__']))
+    assert meta['bf16_keys'] == ['model/w_bf16', 'optimizer/model/w_bf16/momentum']
+    assert [k for k in arrays if k.startswith('gradient/')] == []
+

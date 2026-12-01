@@ -306,7 +306,7 @@ class CublasBackend(CudaBackend):
             self._event_destroy(start)
 
     def matmul(self, a, b, out, scale_a, scale_b, m, n, k, role='gemm',
-               transpose_a=True, transpose_b=False):
+               transpose_a=True, transpose_b=False, accumulate=False):
         self._check()
         ashape = (m, k) if transpose_a else (k, m)
         bshape = (k, n) if transpose_b else (n, k)
@@ -344,51 +344,62 @@ class CublasBackend(CudaBackend):
                     None if scale_b is None else scale_b.storage,
                     None if workspace is None else workspace.storage, size, stream)
         if key not in self._plans:
-            extra={'fast_accum':True} if fast_accum else {}
-            if mx:extra.update(mxfp8=True,block_scales=(scale_a.storage,scale_b.storage))
-            plan, candidates = self.native.create_plan(m, n, k, a.dtype, b.dtype, out.dtype,
-                                                       size, self.config.candidates, hint, transpose_a, transpose_b,**extra)
-            # Drain competing work so one-off tuning isn't biased by outstanding dW.
-            # All this happens during build, never inside capture/replay.
-            self.synchronize()
-            winners = []
-            bounded=self.config.tune and getattr(self,'bounded_tuning',False)
-            if bounded:
-                from .tuning import gemm_shortlist,race
-                def measure(candidate,repeats):
+            tune_mark = self.mark() if accumulate else None
+            tune_out = self.empty(out.shape, out.dtype) if accumulate else out
+            tune_pointers = (a.storage, b.storage, tune_out.storage,
+                             None if scale_a is None else scale_a.storage,
+                             None if scale_b is None else scale_b.storage,
+                             None if workspace is None else workspace.storage, size, stream)
+            try:
+                extra={'fast_accum':True} if fast_accum else {}
+                if mx:extra.update(mxfp8=True,block_scales=(scale_a.storage,scale_b.storage))
+                plan, candidates = self.native.create_plan(m, n, k, a.dtype, b.dtype, out.dtype,
+                                                           size, self.config.candidates, hint, transpose_a, transpose_b,**extra)
+                # Drain competing work so one-off tuning isn't biased by outstanding dW.
+                # All this happens during build, never inside capture/replay.
+                self.synchronize()
+                winners = []
+                bounded=self.config.tune and getattr(self,'bounded_tuning',False)
+                if bounded:
+                    from .tuning import gemm_shortlist,race
+                    def measure(candidate,repeats):
+                        try:
+                            self.native.run(plan,candidate['index'],*tune_pointers)
+                            return self.time_call(lambda:self.native.run(plan,candidate['index'],*tune_pointers),stream,repeats)
+                        except LtError as error:
+                            candidate['rejected']=str(error);return float('inf')
+                    best=race(gemm_shortlist(candidates),measure,baseline=candidates[0]['index'],warmup_ms=100,drift_limit=.05,retries=1)
+                    winners=[best]
+                for candidate in (() if bounded else candidates):
+                    index = candidate['index']
                     try:
-                        self.native.run(plan,candidate['index'],*pointers)
-                        return self.time_call(lambda:self.native.run(plan,candidate['index'],*pointers),stream,repeats)
-                    except LtError as error:
-                        candidate['rejected']=str(error);return float('inf')
-                best=race(gemm_shortlist(candidates),measure,baseline=candidates[0]['index'],warmup_ms=100,drift_limit=.05,retries=1)
-                winners=[best]
-            for candidate in (() if bounded else candidates):
-                index = candidate['index']
-                try:
-                    self.native.run(plan, index, *pointers)
-                    if self.config.tune:
-                        timings = [self.time_call(lambda i=index: self.native.run(plan, i, *pointers),
-                                                  stream, self.config.tune_repeats) for _ in range(3)]
-                        candidate['median_ms'] = statistics.median(timings)
-                    else:
-                        self.synchronize()
-                    winners.append(candidate)
-                    if not self.config.tune:
-                        break
-                except LtError as exc:
-                    candidate['rejected'] = str(exc)
-            if not winners:
-                raise LtError(f'all cuBLASLt candidates failed for {key}')
-            best = min(winners, key=lambda c: c.get('median_ms', c['index']))
-            self._plans[key] = (plan, best['index'], {'shape_mnk': [m, n, k], 'types': [a.dtype, b.dtype, out.dtype],
-                    'lane': 'dW' if is_dw else 'main', 'sm_target': hint,
-                    'transpose_ab': [transpose_a, transpose_b],
-                    'fp8_fast_accum':fast_accum,
-                    'fp8_scale_mode':'mxfp8' if mx else 'tensorwise',
-                    'selected_index': best['index'], 'candidates': candidates})
+                        self.native.run(plan, index, *tune_pointers)
+                        if self.config.tune:
+                            timings = [self.time_call(lambda i=index: self.native.run(plan, i, *tune_pointers),
+                                                      stream, self.config.tune_repeats) for _ in range(3)]
+                            candidate['median_ms'] = statistics.median(timings)
+                        else:
+                            self.synchronize()
+                        winners.append(candidate)
+                        if not self.config.tune:
+                            break
+                    except LtError as exc:
+                        candidate['rejected'] = str(exc)
+                if not winners:
+                    raise LtError(f'all cuBLASLt candidates failed for {key}')
+                best = min(winners, key=lambda c: c.get('median_ms', c['index']))
+                self._plans[key] = (plan, best['index'], {'shape_mnk': [m, n, k], 'types': [a.dtype, b.dtype, out.dtype],
+                        'lane': 'dW' if is_dw else 'main', 'sm_target': hint,
+                        'transpose_ab': [transpose_a, transpose_b],
+                        'fp8_fast_accum':fast_accum,
+                        'fp8_scale_mode':'mxfp8' if mx else 'tensorwise',
+                        'selected_index': best['index'], 'candidates': candidates})
+            finally:
+                if tune_mark is not None:
+                    self.release_since(tune_mark)
         plan, index, _ = self._plans[key]
-        self._submit('cublasLt:' + role, lambda: self.native.run(plan, index, *pointers))
+        runner = self.native.run_accumulate if accumulate else self.native.run
+        self._submit('cublasLt:' + role, lambda: runner(plan, index, *pointers))
 
     def tuning_report(self):
         return {'cublas_version': self.native.version, 'bridge_abi': self.native.abi,

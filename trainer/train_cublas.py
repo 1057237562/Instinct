@@ -132,8 +132,8 @@ def read_config(args):
     if args.muon_momentum_dtype=='bf16' and not args.muon_mantissa:
         raise ValueError('BF16 Muon momentum requires mantissa')
     if args.muon_workspace_mb<=0 or args.muon_batch_size<1:raise ValueError('invalid Muon chunk limits')
-    if request.model['use_grad_checkpoint'] in (3,4) and (args.fuse_projections or args.train_type=='lora'):
-        raise ValueError('native ckpt3/4 require separate Dense projections without LoRA')
+    if request.model['use_grad_checkpoint'] in (3,4,5) and (args.fuse_projections or args.train_type=='lora'):
+        raise ValueError('native ckpt3/4/5 require separate Dense projections without LoRA')
     if args.length_bucket<0:raise ValueError('length_bucket must be nonnegative')
     if args.copy_prefetch and args.train_type in ('ppo','grpo','agent'):raise ValueError('copy_prefetch expects supervised token batches')
     if args.cuda_graph and (args.train_type not in ('pretrain','full_sft','lora') or args.copy_prefetch):raise ValueError('CUDA Graph supports supervised CE; use its fixed input uploads without copy_prefetch')
@@ -332,7 +332,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
             raise ValueError('paired microbatches require single-GPU native MXFP8 Parquet and even accumulation')
         if streaming and not xz_source and group.world!=1:raise ValueError('bounded native Parquet currently supports one GPU')
         if args.compute_profile.startswith('v2_mxfp8') and group.world!=1:raise ValueError('v2_mxfp8 currently supports one GPU')
-        training_profile.apply(backend,args.compute_profile,profile)
+        training_profile.apply(backend,args.compute_profile,profile,config=config)
         if args.fused_ops:
             if config.get('use_moe') or config.get('model_architecture','standard')!='standard':
                 raise ValueError('fused_ops currently requires the standard Dense backbone')
@@ -498,8 +498,8 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                 stop_requested=True
                 print('Pause requested; finishing the accumulated optimizer update before saving native resume state.',flush=True)
             signal.signal(signal.SIGINT,request_stop)
-        def save_all():
-            rank_weights = weights if group.rank == 0 else None
+        def save_all(include_weights=True):
+            rank_weights = weights if (include_weights and group.rank == 0) else None
             adapter = weights.with_name(weights.stem+'_adapter.npz') if rank_weights and args.train_type == 'lora' else None
             saver.save_training(resume, model, optimizer, progress, rng, extra_models,
                                 extra_optimizers, weights=rank_weights, adapter=adapter)
@@ -629,13 +629,12 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                         if args.peak_tflops:
                             metrics['estimated_mfu']=6*sum(p.size for p in model.parameters(False))*rate/(args.peak_tflops*1e12)
                         if logger:logger.log(metrics)
-                    due=(progress['steps']>=next_save and optimizer.accumulated==0 if merge_packed_pairs
-                         else progress['steps']%args.save_interval==0)
+                    due=(progress['steps']>=next_save and optimizer.accumulated==0)
                     if due and not stopping:
-                        save_all()
+                        save_all(include_weights=False)
                         next_save=(progress['steps']//args.save_interval+1)*args.save_interval
                     if stopping:
-                        save_all();saver.flush()
+                        save_all(include_weights=True);saver.flush()
                         assert checkpoint.metadata(resume)['progress']['steps']==progress['steps']
                         if group.rank==0:assert checkpoint.metadata(weights)['progress']['steps']==progress['steps']
                         if pause_requested:

@@ -41,6 +41,7 @@ fn run() -> Result<()> {
         Command::VerifyShards(args) => split::verify_command(&args),
         Command::PlanPretrain(args) => parquet_pack::plan_command(args),
         Command::PackPretrain(args) => parquet_pack::pack_command(args),
+        Command::TokenizeStream(args) => parquet_pack::tokenize_stream_command(args),
     }
 }
 

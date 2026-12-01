@@ -241,7 +241,8 @@ class CublasDenseOps(DenseOps):
             return out
         return self._cached(('pack', self._key(x), rows, cols, pr, pc, strides), create)
 
-    def mm(self, a, b, transpose_a=False, transpose_b=False, scales=None, out_dtype='fp32'):
+    def mm(self, a, b, transpose_a=False, transpose_b=False, scales=None, out_dtype='fp32',
+           out=None, accumulate=False):
         fp8 = a.dtype.startswith('fp8') or b.dtype.startswith('fp8')
         if fp8 and (scales is None or a.dtype not in ('fp8e4nv', 'fp8e5') or b.dtype not in ('fp8e4nv', 'fp8e5')):
             raise ValueError('FP8 GEMM requires two FP8 operands and multiplication scales')
@@ -266,10 +267,21 @@ class CublasDenseOps(DenseOps):
         l = layout
         gemm_dtype = out_dtype if fp8 or out_dtype in (a.dtype, 'fp32') else 'fp32'
         if direct:
-            out = self.empty((l.m, l.n), gemm_dtype)
-            self.backend.matmul(b, a, out, None, None, l.n, l.m, l.k,
-                                role=self._role, transpose_a=transpose_b, transpose_b=transpose_a)
-            return self.cast(out, out_dtype)
+            if out is not None:
+                if out.shape != (l.m, l.n) or out.dtype != gemm_dtype:
+                    raise ValueError('direct GEMM output buffer shape/dtype mismatch')
+                target = out
+            else:
+                if accumulate:
+                    raise ValueError('accumulate requires an explicit output buffer')
+                target = self.empty((l.m, l.n), gemm_dtype)
+            extra = {'accumulate': True} if accumulate else {}
+            self.backend.matmul(b, a, target, None, None, l.n, l.m, l.k,
+                                role=self._role, transpose_a=transpose_b, transpose_b=transpose_a,
+                                **extra)
+            return target if target.dtype == out_dtype else self.cast(target, out_dtype)
+        if out is not None or accumulate:
+            raise ValueError('explicit out/accumulate requires direct high-precision GEMM layout')
         ap = self._pack(a, l.m, l.k, l.mp, l.kp, l.a_stride, l.a_pack)
         bp = self._pack(b, l.n, l.k, l.np, l.kp, l.b_transpose_stride, l.b_pack)
         # Regular cuBLASLt GEMMs support same-type or FP32 outputs. Independent

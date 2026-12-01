@@ -78,8 +78,38 @@ def test_experimental_checkpoint_is_recognized_by_its_saved_precision_contract()
     config=dict(native_fp8_recipe='mxfp8_experimental',native_mxfp8_gradient_dtype='fp8e4nv',
                 native_mxfp8_small_projections=True,native_mxfp8_cache_ffn=True,native_muon_gram_recurrence='fp16_restart3')
     assert profile.checkpoint_profile(config)=='v2_mxfp8'
+    ckpt0_cfg=dict(native_fp8_recipe='mxfp8_experimental',native_mxfp8_gradient_dtype='fp8e4nv',
+                   native_mxfp8_small_projections=True,native_muon_gram_recurrence='fp16_restart3',
+                   use_grad_checkpoint=0)
+    assert profile.checkpoint_profile(ckpt0_cfg)=='v2_mxfp8'
+    assert profile.checkpoint_profile(ckpt0_cfg|{'use_grad_checkpoint':4})=='tensorwise'
     assert profile.checkpoint_profile({})=='tensorwise'
     assert profile.checkpoint_profile(config|{'native_mxfp8_gradient_dtype':'fp8e5'})!='v2_mxfp8'
+
+
+def test_v2_mxfp8_ckpt0_unlocks_zero_recompute_and_disables_ffn_cache():
+    from trainer.train_cublas import read_config
+    args=production_args();args.config_path='trainer/config_instinct_v3.json';args.use_grad_checkpoint=0
+    config=read_config(args)
+    assert config['use_grad_checkpoint']==0
+    policy=profile.validate(args.compute_profile,args,config)
+    b=SimpleNamespace(arch=120,native=SimpleNamespace(_plan_mxfp8=object(),_plan_pointer_gram_ex=object()),kernel_options={})
+    profile.apply(b,'v2_mxfp8',policy,config=config)
+    assert b.mxfp8_training is True
+    assert b.mxfp8_cache_ffn is False
+    # Existing ckpt4 behavior remains intact
+    b4=SimpleNamespace(arch=120,native=SimpleNamespace(_plan_mxfp8=object(),_plan_pointer_gram_ex=object()),kernel_options={})
+    profile.apply(b4,'v2_mxfp8',policy,config=dict(config,use_grad_checkpoint=4))
+    assert b4.mxfp8_cache_ffn is True
+    # New ckpt5 (lean zero-recompute) keeps compressed MXFP8 FFN cache enabled
+    args5=production_args();args5.config_path='trainer/config_instinct_v3.json';args5.use_grad_checkpoint=5
+    config5=read_config(args5)
+    assert config5['use_grad_checkpoint']==5
+    policy5=profile.validate(args5.compute_profile,args5,config5)
+    b5=SimpleNamespace(arch=120,native=SimpleNamespace(_plan_mxfp8=object(),_plan_pointer_gram_ex=object()),kernel_options={})
+    profile.apply(b5,'v2_mxfp8',policy5,config=config5)
+    assert b5.mxfp8_training is True
+    assert b5.mxfp8_cache_ffn is True
 
 def test_prewarm_skips_resume_with_pending_gradients():
     from types import SimpleNamespace

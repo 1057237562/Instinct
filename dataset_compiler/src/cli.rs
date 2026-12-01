@@ -41,6 +41,8 @@ pub enum Command {
     PlanPretrain(crate::parquet_pack::PlanArgs),
     /// Tokenize and document-pack one Parquet row group using Rayon workers.
     PackPretrain(crate::parquet_pack::PackArgs),
+    /// Stream lock-free parallel uint16 tokens from a Parquet text column.
+    TokenizeStream(crate::parquet_pack::TokenizeStreamArgs),
 }
 
 #[derive(Debug, Args)]

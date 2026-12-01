@@ -176,7 +176,7 @@ class WebUIRequest:
         for key in ('prelude_layers','loop_iters','coda_layers'):
             if key in model and (type(model[key]) is not int or model[key]<0):raise ValueError(key+' must be a nonnegative integer')
         _choice(model, 'hidden_act', ('silu', 'gelu', 'relu'))
-        _choice(model, 'use_grad_checkpoint', (0, 1, 2, 3, 4))
+        _choice(model, 'use_grad_checkpoint', (0, 1, 2, 3, 4, 5))
         if 'selective_cache_mib' in model and (type(model['selective_cache_mib']) is not int or model['selective_cache_mib']<0):
             raise ValueError('selective_cache_mib must be a nonnegative integer')
         if 'selective_cache_by_seq' in model:
@@ -191,8 +191,8 @@ class WebUIRequest:
                     raise ValueError('invalid per-sequence cache budget')
                 normalized[str(sequence)]=value
             model['selective_cache_by_seq']=normalized
-        if model['use_grad_checkpoint'] in (3, 4) and (model['model_architecture'] != 'standard' or model.get('use_moe')):
-            raise ValueError('native ckpt3/4 require standard Dense')
+        if model['use_grad_checkpoint'] in (3, 4, 5) and (model['model_architecture'] != 'standard' or model.get('use_moe')):
+            raise ValueError('native ckpt3/4/5 require standard Dense')
         if not isinstance(model['dropout'], (int, float)) or not 0 <= model['dropout'] < 1:
             raise ValueError('dropout must be in [0, 1)')
         rope = model.get('rope_scaling')
@@ -248,10 +248,10 @@ class WebUIRequest:
                 if key in values and (type(values[key]) is not int or values[key] <= 0):
                     raise ValueError(f'{key} must be a positive integer')
         if 'use_grad_checkpoint' in training:
-            _choice(training, 'use_grad_checkpoint', (0, 1, 2, 3, 4))
+            _choice(training, 'use_grad_checkpoint', (0, 1, 2, 3, 4, 5))
             model['use_grad_checkpoint'] = training['use_grad_checkpoint']
-        if model['use_grad_checkpoint'] in (3,4) and (model['model_architecture']!='standard' or model['use_moe']):
-            raise ValueError('native ckpt3/4 require standard Dense')
+        if model['use_grad_checkpoint'] in (3, 4, 5) and (model['model_architecture']!='standard' or model['use_moe']):
+            raise ValueError('native ckpt3/4/5 require standard Dense')
         return cls(model, training, excluded)
 
     def required_features(self):

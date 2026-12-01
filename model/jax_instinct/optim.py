@@ -366,6 +366,12 @@ def accumulate_gradients_scan(
     Returns ``(mean_loss, mean_grads, mean_metrics)``.
     """
     value_and_grad_fn = jax.value_and_grad(loss_and_aux_fn, has_aux=True)
+    if num_micro_batches == 1:
+        mb0 = jax.tree_util.tree_map(lambda x: x[0], micro_batches)
+        (loss, metrics), grads = value_and_grad_fn(params, mb0, rng_key)
+        mean_grads = jax.tree_util.tree_map(lambda g, p: g.astype(p.dtype), grads, params)
+        return loss.astype(jnp.float32), mean_grads, metrics
+
     keys = jax.random.split(rng_key, num_micro_batches)
 
     init_grads = jax.tree_util.tree_map(lambda p: jnp.zeros_like(p, dtype=jnp.float32), params)

@@ -220,9 +220,28 @@ def attention_forward(
     d = cfg.head_dim
 
     la = lora_attn or {}
-    xq = apply_linear(x, attn_params["q_proj"], cfg, bias=attn_params.get("q_bias"), lora=la.get("q_proj"), lora_scale=lora_scale)
-    xk = apply_linear(x, attn_params["k_proj"], cfg, bias=attn_params.get("k_bias"), lora=la.get("k_proj"), lora_scale=lora_scale)
-    xv = apply_linear(x, attn_params["v_proj"], cfg, lora=la.get("v_proj"), lora_scale=lora_scale)
+    can_fuse_qkv = (
+        cfg.quant_mode in ("bf16", "none")
+        and (mesh is None or mesh.shape.get("tp", 1) == 1)
+        and attn_params.get("q_bias") is None
+        and attn_params.get("k_bias") is None
+        and not any(k in la for k in ("q_proj", "k_proj", "v_proj"))
+    )
+    if can_fuse_qkv:
+        w_qkv = jnp.concatenate(
+            [attn_params["q_proj"], attn_params["k_proj"], attn_params["v_proj"]],
+            axis=0,
+        )
+        qkv = apply_linear(x, w_qkv, cfg)
+        q_dim = h_q * d
+        kv_dim = h_kv * d
+        xq = qkv[..., :q_dim]
+        xk = qkv[..., q_dim : q_dim + kv_dim]
+        xv = qkv[..., q_dim + kv_dim :]
+    else:
+        xq = apply_linear(x, attn_params["q_proj"], cfg, bias=attn_params.get("q_bias"), lora=la.get("q_proj"), lora_scale=lora_scale)
+        xk = apply_linear(x, attn_params["k_proj"], cfg, bias=attn_params.get("k_bias"), lora=la.get("k_proj"), lora_scale=lora_scale)
+        xv = apply_linear(x, attn_params["v_proj"], cfg, lora=la.get("v_proj"), lora_scale=lora_scale)
 
     xq = xq.reshape(b, t, h_q, d)
     xk = xk.reshape(b, t, h_kv, d)
@@ -441,8 +460,18 @@ def feedforward_forward(
 ) -> jnp.ndarray:
     act_fn = get_activation(cfg.hidden_act)
     lm = lora_mlp or {}
-    gate = apply_linear(x, mlp_params["gate_proj"], cfg, lora=lm.get("gate_proj"), lora_scale=lora_scale)
-    up = apply_linear(x, mlp_params["up_proj"], cfg, lora=lm.get("up_proj"), lora_scale=lora_scale)
+    can_fuse_gu = (
+        cfg.quant_mode in ("bf16", "none")
+        and (mesh is None or mesh.shape.get("tp", 1) == 1)
+        and not any(k in lm for k in ("gate_proj", "up_proj"))
+    )
+    if can_fuse_gu:
+        w_gu = jnp.concatenate([mlp_params["gate_proj"], mlp_params["up_proj"]], axis=0)
+        gu = apply_linear(x, w_gu, cfg)
+        gate, up = jnp.split(gu, 2, axis=-1)
+    else:
+        gate = apply_linear(x, mlp_params["gate_proj"], cfg, lora=lm.get("gate_proj"), lora_scale=lora_scale)
+        up = apply_linear(x, mlp_params["up_proj"], cfg, lora=lm.get("up_proj"), lora_scale=lora_scale)
     gate = shard_constraint(gate, P("fsdp", None, "tp"), mesh)
     up = shard_constraint(up, P("fsdp", None, "tp"), mesh)
     hidden = act_fn(gate) * up

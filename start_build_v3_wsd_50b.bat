@@ -4,7 +4,7 @@ cd /d "%~dp0"
 chcp 65001 >nul
 set PYTHONUTF8=1
 set TOKENIZERS_PARALLELISM=false
-if "%HF_ENDPOINT%"=="" set HF_ENDPOINT=https://hf-mirror.com
+set HF_ENDPOINT=https://hf-mirror.com
 
 echo ============================================================================
 echo  Instinct V3 50B WSD Pretraining Dataset Builder (40B Stable + 10B Decay)
@@ -50,8 +50,8 @@ if not exist "dataset\v3_wsd_50b\plan.json" (
 
 if not exist "dataset\v3_wsd_50b" mkdir "dataset\v3_wsd_50b"
 
-echo [Start] Launching resumable 50B V3 WSD pipeline...
-python scripts\data_builder\build_v3_wsd_50b.py --download-workers 4 --rust-threads 24 --sort-concurrency 4 --delete-raw-after-clean %*
+echo [Start] Launching resumable 50B V3 WSD pipeline (32 download workers)...
+python scripts\data_builder\build_v3_wsd_50b.py --hf-endpoint https://hf-mirror.com --download-workers 32 --rust-threads 24 --sort-concurrency 4 --delete-raw-after-clean %*
 set EXIT_CODE=%errorlevel%
 
 echo.

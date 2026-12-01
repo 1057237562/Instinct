@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use anyhow::{bail, ensure, Context, Result};
@@ -14,6 +15,21 @@ use rayon::prelude::*;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tokenizers::{Tokenizer, TruncationParams};
+
+#[derive(Debug, Args)]
+pub struct TokenizeStreamArgs {
+    #[arg(long)] pub input: PathBuf,
+    /// Output raw little-endian u16 file, or "-" for binary stdout.
+    #[arg(long, default_value = "-")] pub output: PathBuf,
+    #[arg(long)] pub tokenizer: PathBuf,
+    #[arg(long, default_value = "text")] pub column: String,
+    #[arg(long)] pub bos: Option<u16>,
+    #[arg(long, default_value_t = 2)] pub eos: u16,
+    #[arg(long, default_value_t = 24_576)] pub vocab_size: u32,
+    #[arg(long, default_value_t = 4096)] pub batch_rows: usize,
+    /// Rayon worker threads (0 = all logical cores).
+    #[arg(long, default_value_t = 0)] pub threads: usize,
+}
 
 #[derive(Debug, Args)]
 pub struct PlanArgs {
@@ -259,6 +275,135 @@ pub fn pack_command(mut args: PackArgs) -> Result<()> {
         }
     }
     unreachable!()
+}
+
+pub fn tokenize_stream_command(args: TokenizeStreamArgs) -> Result<()> {
+    ensure!(cfg!(target_endian = "little"), "tokenize-stream requires a little-endian host");
+    ensure!(args.vocab_size >= 1 && args.vocab_size <= 65536, "vocab_size must be in 1..=65536");
+    ensure!((args.eos as u32) < args.vocab_size, "eos {} >= vocab_size {}", args.eos, args.vocab_size);
+    if let Some(bos) = args.bos {
+        ensure!((bos as u32) < args.vocab_size, "bos {} >= vocab_size {}", bos, args.vocab_size);
+    }
+    let threads = if args.threads == 0 {
+        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4)
+    } else {
+        args.threads
+    };
+    let pool = pool(threads)?;
+    let tok_bytes = Arc::new(fs::read(&args.tokenizer).with_context(|| {
+        format!("cannot read tokenizer {}", args.tokenizer.display())
+    })?);
+    // Validate tokenizer JSON once upfront so errors fail cleanly before streaming.
+    Tokenizer::from_bytes(tok_bytes.as_ref())
+        .map_err(|e| anyhow::anyhow!("cannot load tokenizer {}: {e}", args.tokenizer.display()))?;
+
+    let reader = ParquetRecordBatchReaderBuilder::try_new(
+        File::open(&args.input).with_context(|| format!("cannot open {}", args.input.display()))?,
+    )?;
+    let col_idx = reader
+        .schema()
+        .index_of(&args.column)
+        .with_context(|| format!("column {:?} not found in {}", args.column, args.input.display()))?;
+    let projection = ProjectionMask::roots(reader.parquet_schema(), [col_idx]);
+    let num_rgs = reader.metadata().num_row_groups();
+
+    let to_stdout = args.output.as_os_str() == "-";
+    let mut out: BufWriter<Box<dyn Write>> = if to_stdout {
+        BufWriter::with_capacity(4 * 1024 * 1024, Box::new(std::io::stdout().lock()))
+    } else {
+        if let Some(parent) = args.output.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)?;
+            }
+        }
+        BufWriter::with_capacity(4 * 1024 * 1024, Box::new(File::create(&args.output)?))
+    };
+
+    let started = Instant::now();
+    let mut total_rows = 0u64;
+    let mut total_tokens = 0u64;
+    let bos = args.bos;
+    let eos = args.eos;
+    let vocab_size = args.vocab_size;
+
+    let stream = reader
+        .with_projection(projection)
+        .with_batch_size(args.batch_rows.max(1))
+        .build()?;
+
+    thread_local! {
+        static TL_TOKENIZER: std::cell::RefCell<Option<Tokenizer>> = const { std::cell::RefCell::new(None) };
+    }
+
+    for batch_res in stream {
+        let batch = batch_res?;
+        let n = batch.num_rows();
+        if n == 0 {
+            continue;
+        }
+        let strings: Result<Vec<&str>> = (0..n).map(|i| text(batch.column(0).as_ref(), i)).collect();
+        let strings = strings?;
+        let chunk_sz = (n / (threads * 4).max(1)).clamp(32, 256);
+        let tok_ref = Arc::clone(&tok_bytes);
+        let encoded_chunks: Result<Vec<Vec<u16>>> = pool.install(|| {
+            strings
+                .par_chunks(chunk_sz)
+                .map(|slice| -> Result<Vec<u16>> {
+                    TL_TOKENIZER.with(|cell| {
+                        let mut borrow = cell.borrow_mut();
+                        if borrow.is_none() {
+                            let tok = Tokenizer::from_bytes(tok_ref.as_ref())
+                                .map_err(|e| anyhow::anyhow!("tokenizer init failed: {e}"))?;
+                            *borrow = Some(tok);
+                        }
+                        let tok = borrow.as_ref().unwrap();
+                        let mut buf = Vec::with_capacity(slice.len() * 1024);
+                        for &s in slice {
+                            if s.is_empty() {
+                                continue;
+                            }
+                            let enc = tok
+                                .encode(s, false)
+                                .map_err(|e| anyhow::anyhow!("encode failed: {e}"))?;
+                            let ids = enc.get_ids();
+                            if ids.is_empty() {
+                                continue;
+                            }
+                            if let Some(b) = bos {
+                                if ids[0] != b as u32 {
+                                    buf.push(b);
+                                }
+                            }
+                            for &id in ids {
+                                if id >= vocab_size {
+                                    bail!("token ID {id} >= vocab_size {vocab_size}");
+                                }
+                                buf.push(id as u16);
+                            }
+                            if ids[ids.len() - 1] != eos as u32 {
+                                buf.push(eos);
+                            }
+                        }
+                        Ok(buf)
+                    })
+                })
+                .collect()
+        });
+        for chunk in encoded_chunks? {
+            if !chunk.is_empty() {
+                out.write_all(bytemuck::cast_slice(&chunk))?;
+                total_tokens += chunk.len() as u64;
+            }
+        }
+        total_rows += n as u64;
+    }
+    out.flush()?;
+    let dt = started.elapsed().as_secs_f64().max(1e-6);
+    eprintln!(
+        "[tokenize-stream] done: rgs={num_rgs} rows={total_rows} tokens={total_tokens} ({:.2}M tok/s) threads={threads} elapsed={dt:.1}s",
+        total_tokens as f64 / dt / 1e6
+    );
+    Ok(())
 }
 
 #[cfg(test)]

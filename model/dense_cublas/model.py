@@ -83,9 +83,9 @@ class Model:
             if self.config['native_mxfp8_gradient_dtype'] not in ('fp8e4nv','fp8e5'):raise ValueError('unsupported MXFP8 gradient format')
             if getattr(engine.backend,'mxfp8_cache_ffn',False) and (
                 not getattr(engine.backend,'fused_ffn',False) or param_dtype!='bf16' or activation_dtype!='bf16'
-                or self.config['hidden_act']!='silu' or self.config['use_grad_checkpoint']!=4
+                or self.config['hidden_act']!='silu' or self.config['use_grad_checkpoint'] not in (4,5)
                 or engine.backend.main_stream!=engine.backend.weight_stream):
-                raise ValueError('compressed MXFP8 FFN cache requires fused BF16 ckpt4 on one stream')
+                raise ValueError('compressed MXFP8 FFN cache requires fused BF16 ckpt4/5 on one stream')
             for option in ('mxfp8_fast_accum','mxfp8_small_projections','mxfp8_cache_ffn'):
                 # Preserve the original experiment's checkpoint fingerprint
                 # when disabled; an enabled precision change is explicit.
@@ -94,9 +94,9 @@ class Model:
                 elif self.config.get(key):raise ValueError('checkpoint requires '+option)
         elif self.config.get('native_fp8_recipe')=='mxfp8_experimental':
             raise ValueError('this checkpoint requires the explicit experimental MXFP8 backend option')
-        if self.config['use_grad_checkpoint'] in (3, 4) and (
+        if self.config['use_grad_checkpoint'] in (3, 4, 5) and (
                 self.config['model_architecture'] != 'standard' or self.config['use_moe']):
-            raise ValueError('native ckpt3/4 require standard Dense')
+            raise ValueError('native ckpt3/4/5 require standard Dense')
         self.param_dtype, self.activation_dtype, self.kv_cache_dtype = param_dtype, activation_dtype, kv_cache_dtype
         self.muon_mantissa=bool(muon_mantissa)
         self.embed_cpu_offload=bool(embed_cpu_offload)
@@ -286,12 +286,24 @@ class Model:
         visit(cache)
         return out
 
-    def attention(self, x, i, mask, cache, new_cache, start, cache_key, packed=None, rotary=None):
+    def attention(self, x, i, mask, cache, new_cache, start, cache_key, packed=None, rotary=None, lean=False):
         if self.is_linear(i): return self.linear_attention(x, i, cache, new_cache, cache_key)
         e, c, p = self.e, self.config, self.layer_prefixes[i]+'self_attn.'
         b,s,_ = x.shape; d, hq, hkv = c['head_dim'], c['num_attention_heads'], c['num_key_value_heads']
-        with e.ops.reuse_scope():
-            q,k,v=self.projections(x,[p+name+'_proj.weight' for name in ('q','k','v')])
+        backend=e.backend
+        can_reclaim=(lean and hasattr(backend,'release_owned') and backend._commands is None
+                     and backend.main_stream==backend.weight_stream==backend.stream
+                     and getattr(backend,'mxfp8_training',False))
+        prev_layouts=e.ops.save_activation_layouts
+        if lean:e.ops.save_activation_layouts=bool(getattr(backend,'fused_activation_layouts',False))
+        try:
+            with e.ops.reuse_scope():
+                q,k,v=self.projections(x,[p+name+'_proj.weight' for name in ('q','k','v')])
+        finally:
+            e.ops.save_activation_layouts=prev_layouts
+        if can_reclaim:
+            from . import ffn
+            ffn._release_norm_forward(backend,x.data)
         cos, sin = packed if packed is not None else (rotary or (self.cos, self.sin))
         rope_start = -1 if packed is not None else start
         q=e.norm_rotary(q.reshape(b,s,hq,d),self.params[p+'q_norm.weight'],cos,sin,c['rms_norm_eps'],rope_start)
@@ -302,6 +314,22 @@ class Model:
             k, v = e.cat([self._unpack_cache(pk), k],1), e.cat([self._unpack_cache(pv), v],1)
         if new_cache is not None: new_cache[cache_key] = (self._pack_cache(k), self._pack_cache(v))
         out = e.attention(q,k,v,mask,c['dropout'],self.training,c['flash_attn'],start,packed=packed is not None).reshape(b,s,hq*d)
+        if lean:
+            prev_layouts=e.ops.save_activation_layouts
+            e.ops.save_activation_layouts=bool(getattr(backend,'fused_activation_layouts',False))
+            try:
+                with e.ops.reuse_scope() as o_cache:
+                    projected=self.linear(out,p+'o_proj.weight')
+            finally:
+                e.ops.save_activation_layouts=prev_layouts
+            if can_reclaim:
+                from . import ffn
+                out_ptr=out.data.storage
+                for key,(res,_,_) in o_cache.items():
+                    if key[0]=='quant' and key[1][0]==out_ptr and isinstance(res,tuple) and len(res)==2 and hasattr(res[0],'transpose_data'):
+                        ffn._release_live(backend,(res[0],res[1]))
+                        res[0].mx32_source=None;res[0].storage=-id(res[0])
+            return e.dropout(projected,c['dropout'],self.training)
         return e.dropout(self.linear(out,p+'o_proj.weight'),c['dropout'],self.training)
 
     def ffn(self, x, prefix):
@@ -336,6 +364,7 @@ class Model:
         ps = [v for k,v in self.params.items() if k.startswith(p) and v.requires_grad]
         def attention(z): return self.attention(self.norm(z,p+'input_layernorm.weight'),i,mask,cache,new_cache,start,cache_key,packed,rotary)
         if not c['use_moe']:
+            hybrid_ckpt4 = (c['num_hidden_layers'] * 7) // 16 if c['num_hidden_layers'] >= 16 else 0
             # Dense has no router auxiliary output. Do not pack an extra zero
             # into every checkpoint's activation, then copy/slice it back out.
             def dense_mlp(z): return self.ffn(self.norm(z,p+'post_attention_layernorm.weight'),p+'mlp.')
@@ -350,6 +379,8 @@ class Model:
                 z,normalized=attention_residual(z)
                 branch=self.ffn(normalized,p+'mlp.')
                 if not e.recording and getattr(self,'_boundary_active',False) and i+1<c['num_hidden_layers']:
+                    if checkpoint==5 and i+1>=hybrid_ckpt4:
+                        return z+branch
                     from .fused import residual_norm
                     import triton
                     name=self.layer_prefixes[i+1]+'input_layernorm.weight'
@@ -389,6 +420,52 @@ class Model:
                             else ReplayCache({v.name for v in ps if len(v.shape) == 2}, c['dropout'] == 0.))
                 replay=dense_replay if getattr(e.backend,'terminal_replay',False) else None
                 return e.checkpoint(dense_whole, x, ps, selected,replay=replay), self._zero_aux
+            if checkpoint == 5:
+                if self.fuse_projections or self.adapters:
+                    raise ValueError('native ckpt5 requires separate Dense projections without LoRA')
+                if i < hybrid_ckpt4:
+                    from .selective import ReplayCache
+                    names = {p + 'self_attn.' + k + '_proj.weight' for k in ('q', 'k', 'v', 'o')}
+                    names.update(p + 'mlp.' + k + '_proj.weight' for k in ('gate', 'up'))
+                    compressed = getattr(e.backend, 'mxfp8_training', False) and getattr(e.backend, 'mxfp8_cache_ffn', False)
+                    selected = ReplayCache(names, c['dropout'] == 0., compress_ffn=compressed)
+                    replay = dense_replay if getattr(e.backend, 'terminal_replay', False) else None
+                    return e.checkpoint(dense_whole, x, ps, selected, replay=replay), self._zero_aux
+                from . import ffn
+                b=e.backend
+                can_reclaim=(hasattr(b,'release_owned') and b._commands is None
+                             and b.main_stream==b.weight_stream==b.stream)
+                in_name=p+'input_layernorm.weight'
+                hint=getattr(self,'_ckpt5_next_norm',None)
+                if hint is not None and hint[:2]==(in_name,x.data.storage):
+                    self._ckpt5_next_norm=None
+                    norm_in=hint[2]
+                else:
+                    self._ckpt5_next_norm=None
+                    norm_in=self.norm(x,in_name)
+                a=self.attention(norm_in,i,mask,cache,new_cache,start,cache_key,packed,rotary,lean=True)
+                target=self.activation_dtype if self.muon_mantissa and getattr(b,'fused_norm_cast',False) else None
+                if getattr(b,'fused_residual_norm',False):
+                    z,normalized=e.residual_norm(x,a,self.params[p+'post_attention_layernorm.weight'],c['rms_norm_eps'],out_dtype=target)
+                else:
+                    z=x+a
+                    normalized=self.norm(z,p+'post_attention_layernorm.weight')
+                if can_reclaim:
+                    ffn._release_live(b,(a.data,))
+                if ffn.eligible(self,normalized,p+'mlp.'):
+                    branch=ffn.apply(self,normalized,p+'mlp.',lean=True)
+                else:
+                    branch=self.ffn(normalized,p+'mlp.')
+                if (getattr(b,'fused_residual_norm',False) and i+1<c['num_hidden_layers']
+                    and not c['early_exit_layers']):
+                    next_name=self.layer_prefixes[i+1]+'input_layernorm.weight'
+                    out,next_norm=e.residual_norm(z,branch,self.params[next_name],c['rms_norm_eps'],out_dtype=target)
+                    self._ckpt5_next_norm=(next_name,out.data.storage,next_norm)
+                else:
+                    out=z+branch
+                if can_reclaim:
+                    ffn._release_live(b,(branch.data,))
+                return out,self._zero_aux
             if checkpoint==2:return e.checkpoint(dense_whole,x,ps),self._zero_aux
             x=x+(e.checkpoint(attention,x,ps) if checkpoint==1 else attention(x))
             return x+(e.checkpoint(dense_mlp,x,ps) if checkpoint==1 else dense_mlp(x)),self._zero_aux
@@ -407,9 +484,9 @@ class Model:
 
     def __call__(self, ids, labels=None, attention_mask=None, cache=None, use_cache=False, return_logits=True, sequence_ids=None):
         e,c = self.e,self.config
-        self._input_norm_hint=None;self._boundary_active=False
+        self._input_norm_hint=None;self._ckpt5_next_norm=None;self._boundary_active=False
         if (getattr(e.backend,'fused_boundary_norm',False) and hasattr(e.backend,'pin_since') and self.training
-            and c['model_architecture']=='standard' and not c['use_moe'] and c['use_grad_checkpoint'] in (3,4)
+            and c['model_architecture']=='standard' and not c['use_moe'] and c['use_grad_checkpoint'] in (3,4,5)
             and self.muon_mantissa and self.activation_dtype=='bf16' and getattr(e.backend,'fused_norm_cast',False)
             and cache is None and not use_cache and not c['early_exit_layers']):
             rows=ids.shape[0]*ids.shape[1];n=c['hidden_size']
@@ -504,7 +581,8 @@ class Model:
         hidden=self.norm(x,'model.norm.weight')
         fused=labels is not None and self.loss_chunk_size>0 and not return_logits and 'lm_head.weight' not in self.adapters
         logits=self.linear(hidden,'lm_head.weight') if return_logits or (labels is not None and not fused) else None
-        loss=e.linear_ce(hidden[:,:-1],self.params['lm_head.weight'],labels[:,1:],self.loss_chunk_size) if fused else (None if labels is None else e.ce(logits,labels,shift=True))
+        head_in=(hidden[:,:-1].cast(self.activation_dtype) if self.muon_mantissa else hidden[:,:-1]) if fused else None
+        loss=e.linear_ce(head_in,self.params['lm_head.weight'],labels[:,1:],self.loss_chunk_size) if fused else (None if labels is None else e.ce(logits,labels,shift=True))
         if loss is not None and early: loss=loss+sum(early)*c['early_exit_loss_weight']/len(early)
         return Output(logits,hidden,aux,loss,new_cache,depth)
 

@@ -32,22 +32,24 @@ def validate(name,args,config):
     if name=='v2_mxfp8_sft':
         required.update(train_type='full_sft',batch_size=1,max_seq_len=16384)
     bad=[key for key,value in required.items() if getattr(args,key,None)!=value]
-    allowed_chunks=(1024,) if name=='v2_mxfp8_sft' else (0,1024)
+    allowed_chunks=(1024,) if name=='v2_mxfp8_sft' else (0,1024,2048,4096)
     if getattr(args,'loss_chunk_size',None) not in allowed_chunks:bad.append('loss_chunk_size')
     if args.fp8=='0':bad.append('fp8')
     expected_buckets=[16384] if name=='v2_mxfp8_sft' else [3072,4096]
     if sorted({int(v) for v in args.sequence_buckets.split(',') if v})!=expected_buckets:bad.append('sequence_buckets')
     model=dict(hidden_size=1536,num_hidden_layers=32,intermediate_size=5504,
         num_attention_heads=16,num_key_value_heads=4,head_dim=96,dropout=0.,hidden_act='silu',
-        model_architecture='standard',use_moe=False,use_grad_checkpoint=4,flash_attn=True)
+        model_architecture='standard',use_moe=False,flash_attn=True)
     bad.extend(key for key,value in model.items() if config.get(key)!=value)
+    allowed_ckpts=(4,) if name=='v2_mxfp8_sft' else (0,4,5)
+    if config.get('use_grad_checkpoint') not in allowed_ckpts:bad.append('use_grad_checkpoint')
     if config.get('early_exit_layers'):bad.append('early_exit_layers')
     if config.get('max_position_embeddings',0)<4096:bad.append('max_position_embeddings')
     if bad:raise ValueError('v2_mxfp8 requires the native V2 packed BF16/Muon recipe; incompatible: '+', '.join(bad))
     return policy
 
 
-def apply(backend,name,policy):
+def apply(backend,name,policy,config=None):
     if name=='tensorwise':return
     if getattr(backend,'arch',None)!=120:raise ValueError('v2_mxfp8 requires SM120; use compute_profile=tensorwise on other GPUs')
     native=getattr(backend,'native',None)
@@ -56,6 +58,8 @@ def apply(backend,name,policy):
     for key,value in policy['backend'].items():
         if key=='kernel_options':backend.kernel_options.update(value)
         else:setattr(backend,key,value)
+    if config is not None and config.get('use_grad_checkpoint')==0:
+        backend.mxfp8_cache_ffn=False
     # Keep DSL loading and plan creation in NativeAttention.warm_catalog, as in
     # the validated candidate. It still runs before any training update. Loading
     # another CUDA runtime here would change initialization order unnecessarily.
@@ -64,9 +68,12 @@ def apply(backend,name,policy):
 def checkpoint_profile(config):
     """Identify the already validated experimental V2 checkpoint contract."""
     required=dict(native_fp8_recipe='mxfp8_experimental',native_mxfp8_gradient_dtype='fp8e4nv',
-        native_mxfp8_small_projections=True,native_mxfp8_cache_ffn=True,
-        native_muon_gram_recurrence='fp16_restart3')
-    return 'v2_mxfp8' if all(config.get(k)==v for k,v in required.items()) else 'tensorwise'
+        native_mxfp8_small_projections=True,native_muon_gram_recurrence='fp16_restart3')
+    if not all(config.get(k)==v for k,v in required.items()):
+        return 'tensorwise'
+    if config.get('native_mxfp8_cache_ffn') or config.get('use_grad_checkpoint')==0:
+        return 'v2_mxfp8'
+    return 'tensorwise'
 
 
 def prepare_data(loader,pad,policy):

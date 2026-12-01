@@ -705,6 +705,25 @@ def chunked_cross_entropy(
 
     w_c = head_weight.astype(compute_dtype)
     c = n if (chunk_size <= 0 or chunk_size >= n) else chunk_size
+    if c == n:
+        logits = jax.lax.dot_general(
+            h_flat,
+            w_c,
+            dimension_numbers=(((1,), (1,)), ((), ())),
+            precision=precision,
+            preferred_element_type=jnp.float32,
+        ).astype(jnp.float32)
+        lse = jax.scipy.special.logsumexp(logits, axis=-1)
+        tgt_logit = jnp.take_along_axis(logits, safe_t[:, None], axis=-1)[:, 0]
+        logp = tgt_logit - lse
+        nll = -logp * valid
+        mean_loss = jnp.sum(nll) / jnp.maximum(jnp.sum(valid), 1.0)
+        if return_per_token:
+            probs = jnp.exp(logits - lse[:, None])
+            ent = -jnp.sum(probs * (logits - lse[:, None]), axis=-1)
+            return mean_loss, logp.reshape(b, t), ent.reshape(b, t)
+        return mean_loss, None, None
+
     pad = (c - (n % c)) % c
     if pad > 0:
         h_flat = jnp.pad(h_flat, ((0, pad), (0, 0)))
