@@ -41,7 +41,7 @@ class TrainingBackend(CublasBackend):
         self._uploading_constant=False
         self.activation_token_capacities=()
         self._live_bytes=self._peak_live_bytes=0
-        self.allocator_stats=dict(requests=0,pool_hits=0,releases=0,empty_releases=0,release_syncs=0)
+        self.allocator_stats=dict(requests=0,pool_hits=0,releases=0,empty_releases=0,release_syncs=0,oom_reclaims=0)
         self.async_release_mib = async_release_mib
         if async_release_mib is not None and async_release_mib < 0:
             raise ValueError('async_release_mib must be nonnegative')
@@ -60,6 +60,7 @@ class TrainingBackend(CublasBackend):
             self._bind('cuDeviceGetDefaultMemPool',[ct.POINTER(ct.c_void_p),ct.c_int])(ct.byref(pool),self._dev)
             self._async_pool=pool
             self._pool_attribute=self._bind('cuMemPoolGetAttribute',[ct.c_void_p,ct.c_int,ct.c_void_p])
+            self._trim_async_pool=self._bind('cuMemPoolTrimTo',[ct.c_void_p,ct.c_size_t])
             if self.async_release_mib is not None:
                 self._set_pool_attribute=self._bind('cuMemPoolSetAttribute',[ct.c_void_p,ct.c_int,ct.c_void_p])
                 self._prior_release_threshold=ct.c_uint64()
@@ -70,8 +71,20 @@ class TrainingBackend(CublasBackend):
                 # Synchronous host uploads are outside the compute stream.
                 # Keep those allocations synchronous; all device temporaries
                 # use the current stream and its existing event dependencies.
-                if self._uploading_constant:return self._sync_malloc(out,size)
-                allocate(out,size,self.stream)
+                if self._uploading_constant:
+                    try:return self._sync_malloc(out,size)
+                    except RuntimeError as exc:
+                        if 'error 2' not in str(exc) or self._commands is not None:raise
+                        self.reclaim_memory()
+                        self.allocator_stats['oom_reclaims']+=1
+                        return self._sync_malloc(out,size)
+                try:
+                    allocate(out,size,self.stream)
+                except RuntimeError as exc:
+                    if 'error 2' not in str(exc) or self._commands is not None:raise
+                    self.reclaim_memory()
+                    self.allocator_stats['oom_reclaims']+=1
+                    allocate(out,size,self.stream)
                 self._async_pointers.add(ct.cast(out,ct.POINTER(ct.c_uint64))[0])
             def free(pointer):
                 address=pointer.value if hasattr(pointer,'value') else pointer
@@ -251,6 +264,17 @@ class TrainingBackend(CublasBackend):
             self._live_bytes-=size;self._pool_bytes+=size
             self._pool.setdefault(size,[]).append(p)
         self._trim_pool()
+
+    def reclaim_memory(self):
+        """Flush idle host-pooled blocks and trim CUDA's async mempool to 0."""
+        if self._commands is not None:return
+        prior_limit=self.pool_limit
+        self.pool_limit=0
+        try:self._trim_pool()
+        finally:self.pool_limit=prior_limit
+        if self._async_pool is not None and hasattr(self,'_trim_async_pool'):
+            self.synchronize()
+            self._trim_async_pool(self._async_pool,0)
 
     def _trim_pool(self):
         # Recorded addresses must survive capture. Their lifetimes may alias,
