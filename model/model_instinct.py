@@ -808,6 +808,15 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
         input_ids = kwargs.pop("input_ids", inputs).repeat(num_return_sequences, 1)
         attention_mask = attention_mask.repeat(num_return_sequences, 1) if attention_mask is not None else None
         initial_length = input_ids.shape[1]
+        max_positions = int(getattr(self.config, "max_position_embeddings", 0) or 0)
+        if max_positions > 0:
+            if initial_length > max_positions:
+                raise ValueError(
+                    f"Prompt length ({initial_length}) exceeds max_position_embeddings ({max_positions})"
+                )
+            max_new_tokens = max(0, min(int(max_new_tokens), max_positions - initial_length))
+        else:
+            max_new_tokens = max(0, int(max_new_tokens))
         input_storage = input_ids.new_empty((input_ids.shape[0], initial_length + max_new_tokens))
         input_storage[:, :initial_length].copy_(input_ids)
         input_ids = input_storage[:, :initial_length]
@@ -844,20 +853,23 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
         # makes every attention step scan thousands of untouched slots (the
         # WebUI permits 16K).  Start small and grow at a bucket boundary while
         # preserving the original output limit.
-        decode_headroom = max(1, int(getattr(
-            self, '_static_cache_decode_headroom', STATIC_CACHE_INITIAL_DECODE_TOKENS)))
-        planned_new_tokens = min(max_new_tokens, decode_headroom)
-        state = self._decode_state_for(input_ids, attention_mask, planned_new_tokens,
-                                      use_cache=use_cache, early_exit=early_exit, kwargs=kwargs)
-        if state is not None:
-            written = self._decode_with_static_cache(
-                state, input_storage, attention_storage, finished, max_new_tokens,
-                chunks, sample, forward_kwargs)
+        if max_new_tokens == 0:
+            written = 0
         else:
-            written = self._decode_with_growing_cache(
-                input_storage, initial_length, attention_storage, finished, chunks,
-                max_new_tokens, sample, forward_kwargs, use_cache=use_cache,
-                past_key_values=past_key_values)
+            decode_headroom = max(1, int(getattr(
+                self, '_static_cache_decode_headroom', STATIC_CACHE_INITIAL_DECODE_TOKENS)))
+            planned_new_tokens = min(max_new_tokens, decode_headroom)
+            state = self._decode_state_for(input_ids, attention_mask, planned_new_tokens,
+                                           use_cache=use_cache, early_exit=early_exit, kwargs=kwargs)
+            if state is not None:
+                written = self._decode_with_static_cache(
+                    state, input_storage, attention_storage, finished, max_new_tokens,
+                    chunks, sample, forward_kwargs)
+            else:
+                written = self._decode_with_growing_cache(
+                    input_storage, initial_length, attention_storage, finished, chunks,
+                    max_new_tokens, sample, forward_kwargs, use_cache=use_cache,
+                    past_key_values=past_key_values)
         input_ids = input_storage[:, :initial_length + written]
         if chunks.overshoot:
             input_ids = input_ids[:, :-chunks.overshoot]

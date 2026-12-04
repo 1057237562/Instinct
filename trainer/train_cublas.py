@@ -20,7 +20,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import numpy as np
 from model.dense_cublas.autograd import Engine
 from model.dense_cublas.model import Model
-from model.dense_cublas.optim import Optimizer,cosine_lr
+from model.dense_cublas.optim import Optimizer,cosine_lr,scheduled_lr
 from model.dense_cublas.data import Tokenizer,JsonlDataset,PackedPretrain,bucket_order,trim_batch
 from model.dense_cublas.prefetch import DevicePrefetch
 from model.dense_cublas.loader import BatchLoader
@@ -51,6 +51,9 @@ def parser():
     p.add_argument('--embed_cpu_offload',action='store_true')
     p.add_argument('--optimizer',choices=['adamw','adafactor','muon'],default='adamw')
     p.add_argument('--learning_rate',type=float,default=None);p.add_argument('--weight_decay',type=float,default=.01)
+    p.add_argument('--lr_schedule',choices=['cosine','constant','linear','sqrt','reciprocal'],default='cosine')
+    p.add_argument('--lr_min_ratio',type=float,default=.1)
+    p.add_argument('--lr_decay_k',type=float,default=.4)
     p.add_argument('--epochs',type=int,default=1);p.add_argument('--batch_size',type=int,default=32)
     p.add_argument('--accumulation_steps',type=int,default=8);p.add_argument('--max_seq_len',type=int,default=768)
     p.add_argument('--num_workers',type=int,default=8);p.add_argument('--prefetch_factor',type=int,default=2)
@@ -305,13 +308,20 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
             cache_dir=getattr(args,'xz_cache_dir',None),
             prefetch_shards=int(getattr(args,'xz_prefetch_shards',2)),
             packed_attention=bool(args.packed_attention),
+            expected_vocab_size=config['vocab_size'],
         )
         loader_context=data
     elif packed_sft:
+        tok_vocab=tokenizer.raw.get_vocab_size() if hasattr(tokenizer,'raw') and hasattr(tokenizer.raw,'get_vocab_size') else None
+        if tok_vocab is not None and tok_vocab!=int(config['vocab_size']):
+            raise ValueError(f"tokenizer vocab_size ({tok_vocab}) does not match model vocab_size ({config['vocab_size']}); pass matching --tokenizer_path")
         from model.dense_cublas.sft_data import PackedSFT
         data=PackedSFT(manifest,tokenizer,args.max_seq_len,rng)
         loader_context=BatchLoader(data,args.num_workers,args.prefetch_factor,args.seed)
     elif streaming:
+        tok_vocab=tokenizer.raw.get_vocab_size() if hasattr(tokenizer,'raw') and hasattr(tokenizer.raw,'get_vocab_size') else None
+        if tok_vocab is not None and tok_vocab!=int(config['vocab_size']):
+            raise ValueError(f"tokenizer vocab_size ({tok_vocab}) does not match model vocab_size ({config['vocab_size']}); pass matching --tokenizer_path")
         if args.train_type!='pretrain' or not args.packing or not args.packed_attention:
             raise ValueError('native Parquet currently requires packed, document-isolated pretraining')
         from model.dense_cublas.parquet_data import ParquetPretrain
@@ -319,6 +329,9 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
             token_budget=args.batch_size*args.max_seq_len,threads=max(1,args.num_workers),seed=args.seed)
         loader_context=data
     else:
+        tok_vocab=tokenizer.raw.get_vocab_size() if hasattr(tokenizer,'raw') and hasattr(tokenizer.raw,'get_vocab_size') else None
+        if tok_vocab is not None and tok_vocab!=int(config['vocab_size']):
+            raise ValueError(f"tokenizer vocab_size ({tok_vocab}) does not match model vocab_size ({config['vocab_size']}); pass matching --tokenizer_path")
         if args.train_type=='full_sft' and args.packing:
             raise ValueError('packed SFT requires a compact SFT cache manifest.json')
         data=JsonlDataset(path,tokenizer,args.train_type,args.max_seq_len,rng)
@@ -543,8 +556,8 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                     last_batch=begin['group']>=data.group_end if streaming else begin+args.batch_size>=len(order)
                     next_cursor=progress['cursor']+source_rows if streaming else min(begin+args.batch_size,len(order))
                     schedule=progress.get('legacy_schedule')
-                    current_lr=cosine_lr(progress['steps']+1,schedule['total'],schedule['maximum']) if schedule else cosine_lr(progress['steps'],total_steps,lr)
-                    if streaming:current_lr=cosine_lr(progress['processed_tokens']+valid_tokens,data.plan['tokens']*args.epochs,lr)
+                    current_lr=cosine_lr(progress['steps']+1,schedule['total'],schedule['maximum']) if schedule else scheduled_lr(progress['steps'],total_steps,lr,args.lr_schedule,args.lr_min_ratio,args.lr_decay_k)
+                    if streaming:current_lr=scheduled_lr(progress['processed_tokens']+valid_tokens,data.plan['tokens']*args.epochs,lr,args.lr_schedule,args.lr_min_ratio,args.lr_decay_k)
                     if optimizer.scheduler:current_lr=optimizer.scheduler['_last_lr'][0]
                     if learning_rate_schedule is not None:
                         current_lr=learning_rate_schedule(progress['steps'])
@@ -554,6 +567,9 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                     else:
                         if not group.any(np.any(batch[1][:,1:]!=-100)):
                             print('Skipping batch with no supervised tokens.',flush=True)
+                            backend.release_since(mark)
+                            if last_batch and optimizer.accumulated>0:
+                                optimizer.step(current_lr)
                             progress['cursor']=next_cursor
                             if packed_sft:
                                 progress['processed_tokens']+=int(np.count_nonzero(batch[2]>=0))
@@ -563,7 +579,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                                 else:
                                     progress['parquet_cursor']=dict(begin)
                                 progress['processed_tokens']+=valid_tokens
-                            backend.release_since(mark);continue
+                            continue
                         if args.cuda_graph and step_graph is None:
                             from model.dense_cublas.graph import StepGraph
                             step_graph=StepGraph(model,optimizer,batch,lambda values:supervised_step(args,model,values),args.accumulation_steps)

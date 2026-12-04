@@ -106,19 +106,22 @@ def norm_rotary_backward(X, W, R, COS, SIN, G, DX, PARTIAL_DW,
     group=tl.program_id(0);d=tl.arange(0,BLOCK);mask=d<N
     other_d=(d+N//2)%N;sign=tl.where(d<N//2,1.,-1.)
     w=tl.load(W+d,mask,0).to(tl.float32);dw=tl.full((BLOCK,),0.,tl.float32)
-    for row in range(group,M,GROUPS):
+    for base in range(0,M,GROUPS):
+        row=base+group
+        row_ok=row<M
+        valid=mask&row_ok
         pos=(row//HEADS)%SEQ+START
         if START == -1: pos=row//HEADS
-        g=tl.load(G+row*N+d,mask,0).to(tl.float32)
-        partner=tl.load(G+row*N+other_d,mask,0).to(tl.float32)
-        cos=tl.load(COS+pos*N+d,mask,0).to(tl.float32)
-        sin=tl.load(SIN+pos*N+other_d,mask,0).to(tl.float32)
+        g=tl.load(G+row*N+d,valid,0).to(tl.float32)
+        partner=tl.load(G+row*N+other_d,valid,0).to(tl.float32)
+        cos=tl.load(COS+pos*N+d,valid,0).to(tl.float32)
+        sin=tl.load(SIN+pos*N+other_d,valid,0).to(tl.float32)
         # Legacy RoPE VJP computed in FP32; RMSNorm then cast its dY.
         dy=(g*cos+sign*partner*sin).to(X.dtype.element_ty).to(tl.float32)
-        x=tl.load(X+row*N+d,mask,0).to(tl.float32)
-        r=tl.load(R+row);xhat=x*r;dxhat=dy*w
+        x=tl.load(X+row*N+d,valid,0).to(tl.float32)
+        r=tl.load(R+row,row_ok,0);xhat=x*r;dxhat=dy*w
         dot=tl.sum(dxhat*xhat,0)/N
-        tl.store(DX+row*N+d,r*(dxhat-xhat*dot),mask)
+        tl.store(DX+row*N+d,r*(dxhat-xhat*dot),valid)
         dw+=dy*xhat
     tl.store(PARTIAL_DW+group*N+d,dw,mask)
 

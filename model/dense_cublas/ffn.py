@@ -204,6 +204,22 @@ def _release_norm_forward(backend, tensor):
         tensor.amax_partial = None
 
 
+def _filter_uncached(ops, weights, candidates):
+    """Exclude quantized weights/scales owned by persistent weight caches."""
+    cached_ptrs = set()
+    wcache = getattr(ops, '_weight_cache', None)
+    if isinstance(wcache, dict):
+        for entry in wcache.values():
+            for item in (entry if isinstance(entry, tuple) else (entry,)):
+                if hasattr(item, 'storage'):
+                    cached_ptrs.add(item.storage)
+    for wparam in weights:
+        qs = getattr(wparam, 'quant_scale_storage', None)
+        if qs is not None:
+            cached_ptrs.add(qs.storage)
+    return [c for c in candidates if c is not None and getattr(c, 'storage', None) not in cached_ptrs]
+
+
 def apply(model,x,prefix,*,residual=None,output=None,lean=False):
     e,ops=model.e,model.e.ops
     b=e.backend
@@ -248,14 +264,14 @@ def apply(model,x,prefix,*,residual=None,output=None,lean=False):
             qa,sa,cg,sg,cu,su=quantize_cached(ops,gate,up,save_inputs=True)
             qw,sw=ops.quantize(wd.data)
             output=ops.mm(qa,qw,transpose_b=True,scales=(sa,sw),out_dtype=x.dtype).view(*x.shape)
-            _release_live(b,(gate,up,qa,sa,qw,sw))
+            _release_live(b,(gate,up,qa,sa,*_filter_uncached(ops,(wd.data,),(qw,sw))))
             gate,up=cg,cu
         else:
             qa,sa=quantize_swiglu(ops,gate,up)
             qw,sw=ops.quantize(wd.data)
             output=ops.mm(qa,qw,transpose_b=True,scales=(sa,sw),out_dtype=x.dtype).view(*x.shape)
             if can_reclaim:
-                _release_live(b,(qa,sa,qw,sw))
+                _release_live(b,(qa,sa,*_filter_uncached(ops,(wd.data,),(qw,sw))))
     def backward(g):
         with ops.reuse_scope():
             b=e.backend
@@ -294,19 +310,11 @@ def apply(model,x,prefix,*,residual=None,output=None,lean=False):
                 dxu,du=ops.linear_backward_quantized(us,qu,su)
                 if reclaim_lean:
                     qx_t=getattr(gs[3],'transpose_data',None)
-                    cached_ptrs=set()
-                    wcache=getattr(ops,'_weight_cache',None)
-                    if isinstance(wcache,dict):
-                        for entry in wcache.values():
-                            for item in (entry if isinstance(entry,tuple) else (entry,)):
-                                if hasattr(item,'storage'):cached_ptrs.add(item.storage)
-                    for wparam in (wg.data,wu.data):
-                        qs=getattr(wparam,'quant_scale_storage',None)
-                        if qs is not None:cached_ptrs.add(qs.storage)
                     to_free=[qx_t,getattr(qx_t,'mx32_scale',None)]
-                    for cand in (gs[4],gs[5][1] if gs[5] else None,us[4],us[5][1] if us[5] else None):
-                        if cand is not None and cand.storage not in cached_ptrs:
-                            to_free.append(cand)
+                    to_free.extend(_filter_uncached(
+                        ops,(wg.data,wu.data),
+                        (gs[4],gs[5][1] if gs[5] else None,us[4],us[5][1] if us[5] else None),
+                    ))
                     _release_live(b,to_free)
                 if getattr(e.backend,'fused_norm_backward',False):
                     from .autograd import GradientSum

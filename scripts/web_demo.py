@@ -494,13 +494,17 @@ def load_model_tokenizer(config_path, tokenizer_path, weight_path=None):
     hidden global reference after the session's unload button is pressed and
     therefore prevents CUDA memory from being released.
     """
+    from trainer.trainer_utils import validate_tokenizer_vocab_size
     if weight_path and weight_path.lower().endswith('.npz'):
         tokenizer = AutoTokenizer.from_pretrained(tokenizer_path, trust_remote_code=True)
+        meta = read_native_metadata(weight_path)
+        validate_tokenizer_vocab_size(tokenizer, meta.get('config', {}).get('vocab_size'), source='native checkpoint')
         return NativeChatModel(weight_path, repo_root), tokenizer
     with open(config_path, 'r', encoding='utf-8') as f:
         cfg_dict = json.load(f)
     config = InstinctConfig(**cfg_dict)
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_path, trust_remote_code=True)
+    validate_tokenizer_vocab_size(tokenizer, config.vocab_size, source='checkpoint')
     model = InstinctForCausalLM(config)
     if weight_path:
         state_dict = torch.load(weight_path, map_location='cpu', weights_only=True)
@@ -733,6 +737,7 @@ if not stop_generation(st.session_state):
 st.sidebar.markdown("### Model Paths")
 
 default_tokenizer = os.path.join(repo_root, "model")
+default_v3_tokenizer = os.path.join(repo_root, "model_v3")
 if "tokenizer_path" not in st.session_state:
     st.session_state.tokenizer_path = default_tokenizer if os.path.isdir(default_tokenizer) else ""
 
@@ -742,7 +747,18 @@ if "weight_path" not in st.session_state:
     latest_native = next((p for p in available_weights.values() if p.lower().endswith('.npz')), '')
     st.session_state.weight_path = latest_native or (default_weight if os.path.exists(default_weight) else "")
 
-tokenizer_path = st.sidebar.text_input("tokenizer dir", value=st.session_state.tokenizer_path, key="tok_path")
+
+def _inferred_checkpoint_vocab_size(wt_path, cfg_path):
+    try:
+        if wt_path and wt_path.lower().endswith('.npz') and os.path.isfile(wt_path):
+            return read_native_metadata(wt_path).get('config', {}).get('vocab_size')
+        if cfg_path and os.path.isfile(cfg_path):
+            with open(cfg_path, 'r', encoding='utf-8') as f:
+                return json.load(f).get('vocab_size')
+    except Exception:
+        return None
+    return None
+
 
 # Native NPZ contains its own topology, including full resume archives.
 def _scan_weights():
@@ -773,6 +789,20 @@ else:
     weight_path = st.sidebar.text_input("weight .pth / .npz", value=st.session_state.weight_path, key="wt_path")
 
 config_path = resolve_model_config_path(weight_path, repo_root)
+if st.session_state.get("_auto_tok_for_weight") != weight_path:
+    st.session_state._auto_tok_for_weight = weight_path
+    cur_tok = os.path.normcase(os.path.abspath(st.session_state.get("tok_path", st.session_state.tokenizer_path) or "."))
+    repo_defaults = {os.path.normcase(os.path.abspath(p)) for p in (default_tokenizer, default_v3_tokenizer)}
+    if cur_tok in repo_defaults:
+        inferred_vocab = _inferred_checkpoint_vocab_size(weight_path, config_path)
+        if inferred_vocab == 24576 and os.path.isdir(default_v3_tokenizer):
+            st.session_state.tokenizer_path = default_v3_tokenizer
+            st.session_state.tok_path = default_v3_tokenizer
+        elif inferred_vocab == 6400 and os.path.isdir(default_tokenizer):
+            st.session_state.tokenizer_path = default_tokenizer
+            st.session_state.tok_path = default_tokenizer
+
+tokenizer_path = st.sidebar.text_input("tokenizer dir", value=st.session_state.tokenizer_path, key="tok_path")
 
 st.sidebar.caption(get_text('matched_config'))
 render_model_config(config_path)
@@ -821,6 +851,7 @@ if not st.session_state.get('model_loaded', False):
                     st.session_state.model_loaded = True
                     st.session_state.loaded_weight_path = weight_path
                     st.session_state.loaded_config_path = config_path
+                    st.session_state.loaded_tokenizer_path = tokenizer_path
                     st.rerun()
                 except Exception as e:
                     st.sidebar.error(f"{get_text('load_failed')}: {e}")
@@ -836,7 +867,8 @@ else:
         st.session_state.get('loaded_config_path', ''),
         config=st.session_state.model.config,
     )
-    if st.session_state.get('loaded_weight_path', '') != weight_path:
+    if (st.session_state.get('loaded_weight_path', '') != weight_path
+            or st.session_state.get('loaded_tokenizer_path', tokenizer_path) != tokenizer_path):
         st.sidebar.warning(get_text('path_changed'))
     if st.sidebar.button(svg_label('unload', get_text('unload_model')), width="stretch"):
         unload_model()

@@ -59,6 +59,7 @@ class ShardedXZPretrain:
         use_xz_cli: bool = True,
         timeout: float = 60.0,
         max_retries: int = 3,
+        expected_vocab_size: Optional[int] = None,
     ) -> None:
         if seq_len < 2:
             raise ValueError(f"seq_len must be >= 2 for native causal LM pretraining, got {seq_len}")
@@ -117,6 +118,12 @@ class ShardedXZPretrain:
                 f"sharded xz corpus has only {self.manifest.total_tokens} tokens, "
                 f"smaller than max_seq_len={self.max_length}"
             )
+        if expected_vocab_size is not None and self.manifest.vocab_size > 0:
+            if int(self.manifest.vocab_size) != int(expected_vocab_size):
+                raise ValueError(
+                    f"sharded xz manifest vocab_size ({self.manifest.vocab_size}) does not match "
+                    f"model config vocab_size ({int(expected_vocab_size)})"
+                )
 
         self.logical_path = self.relay_base_url if self.relay_base_url is not None else str(self.source)
         self.path = Path(self.logical_path) if self.source is not None else Path(".")

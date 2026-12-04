@@ -500,8 +500,20 @@ def load_checkpoint(
         params = _unpack_pytree("params", param_template, archive, dtypes)
 
         lora_params = None
-        if meta.get("has_lora") and lora_template is not None:
-            lora_params = _unpack_pytree("lora", lora_template, archive, dtypes)
+        if meta.get("has_lora"):
+            if lora_template is None:
+                lora_a_keys = [k for k in archive.files if k.startswith("lora/") and k.endswith(".lora_A")]
+                if lora_a_keys:
+                    from .lora import init_lora_params
+                    sample = archive[lora_a_keys[0]]
+                    scanned = lora_a_keys[0].startswith("lora/layers_scanned.")
+                    rank = int(sample.shape[1] if scanned else sample.shape[0])
+                    targets = {k.rsplit(".", 2)[-2] for k in lora_a_keys}
+                    lora_template = init_lora_params(
+                        params, cfg, jax.random.PRNGKey(0), rank=rank, target_modules=targets
+                    )
+            if lora_template is not None:
+                lora_params = _unpack_pytree("lora", lora_template, archive, dtypes)
 
         critic_params = None
         if meta.get("has_critic") and critic_template is not None:

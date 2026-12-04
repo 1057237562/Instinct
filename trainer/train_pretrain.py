@@ -297,7 +297,8 @@ if __name__ == "__main__":
 
     # 5. 定义模型、数据、优化器
     model, tokenizer = init_model(
-        lm_config, 'none' if ckp_data else args.from_weight, device=args.device,
+        lm_config, 'none' if ckp_data else args.from_weight,
+        tokenizer_path=args.tokenizer_path, device=args.device,
         router_norm_topk_prob=args.moe_router_norm_topk_prob,
         router_top_k=args.moe_router_top_k,
     )

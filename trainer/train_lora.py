@@ -140,7 +140,7 @@ if __name__ == "__main__":
     wandb = init_wandb_logger(args, ckp_data, run_name=wandb_run_name)
 
     # 5. 定义模型、应用LoRA、冻结非LoRA参数
-    model, tokenizer = init_model(lm_config, 'none' if ckp_data else args.from_weight, device=args.device)
+    model, tokenizer = init_model(lm_config, 'none' if ckp_data else args.from_weight, tokenizer_path=args.tokenizer_path, device=args.device)
     if args.use_compile == 1:
         args.use_compile = 0
         Logger('[LoRA] monkey-patch forward 与 torch.compile 不兼容，use_compile 已自动关闭')

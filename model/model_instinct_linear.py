@@ -914,6 +914,15 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
         input_ids = kwargs.pop("input_ids", inputs).repeat(num_return_sequences, 1)
         attention_mask = attention_mask.repeat(num_return_sequences, 1) if attention_mask is not None else None
         initial_length = input_ids.shape[1]
+        max_positions = int(getattr(self.config, "max_position_embeddings", 0) or 0)
+        if max_positions > 0:
+            if initial_length > max_positions:
+                raise ValueError(
+                    f"Prompt length ({initial_length}) exceeds max_position_embeddings ({max_positions})"
+                )
+            max_new_tokens = max(0, min(int(max_new_tokens), max_positions - initial_length))
+        else:
+            max_new_tokens = max(0, int(max_new_tokens))
         input_storage = input_ids.new_empty((input_ids.shape[0], initial_length + max_new_tokens))
         input_storage[:, :initial_length].copy_(input_ids)
         input_ids = input_storage[:, :initial_length]

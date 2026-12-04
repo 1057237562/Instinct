@@ -1270,6 +1270,27 @@ def configure_moe_training_router(config, *, norm_topk_prob=None, top_k=None):
         )
 
 
+def validate_tokenizer_vocab_size(tokenizer, vocab_size, *, source: str = 'model') -> None:
+    """Reject tokenizer/model vocabulary mismatches before training or inference corrupts weights."""
+    if vocab_size is None or tokenizer is None or isinstance(tokenizer, (str, bytes)):
+        return
+    tok_vocab = None
+    raw = getattr(tokenizer, 'raw', None)
+    if raw is not None and hasattr(raw, 'get_vocab_size'):
+        tok_vocab = int(raw.get_vocab_size())
+    elif hasattr(tokenizer, 'vocab_size') or hasattr(tokenizer, 'get_vocab'):
+        if hasattr(tokenizer, '__len__'):
+            tok_vocab = int(len(tokenizer))
+        elif getattr(tokenizer, 'vocab_size', None) is not None:
+            tok_vocab = int(tokenizer.vocab_size)
+    if tok_vocab is not None and tok_vocab != int(vocab_size):
+        raise ValueError(
+            f"Tokenizer vocabulary size ({tok_vocab}) does not match {source} vocab_size ({int(vocab_size)}). "
+            "Pass the matching --tokenizer_path / --load_from (e.g. ./model_v3 for 24576-vocab V3 models, "
+            "./model for 6400-vocab V1/V2 models)."
+        )
+
+
 def init_model(lm_config, from_weight: str = 'pretrain', tokenizer_path: str = './model', save_dir: str = './out', device: str = 'cuda', *, router_norm_topk_prob=None, router_top_k=None) -> tuple:
     restored_config = restore_config_from_weight(lm_config, from_weight, save_dir=save_dir)
     if restored_config is not lm_config:
@@ -1290,6 +1311,7 @@ def init_model(lm_config, from_weight: str = 'pretrain', tokenizer_path: str = '
         from model.flash_attn_4 import resolve_flash_attn
         resolve_flash_attn()
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
+    validate_tokenizer_vocab_size(tokenizer, getattr(lm_config, 'vocab_size', None), source='model')
     architecture = getattr(lm_config, 'model_architecture', 'standard')
     _, model_cls = _architecture_classes(architecture)
     model = model_cls(lm_config)

@@ -77,6 +77,9 @@ struct AssembleState {
     concat_next_bucket: usize,
     /// Exact committed byte length of `tmp_out` covering buckets `0..concat_next_bucket`.
     concat_written_bytes: u64,
+    /// Full-stage domain row totals recorded during Phase 1 partition (used as mixing audit baseline).
+    #[serde(default)]
+    stage_domain_rows: BTreeMap<String, u64>,
     /// Persisted mixing audit accumulators covering buckets `0..concat_next_bucket`.
     domain_row_totals: BTreeMap<String, u64>,
     window_counts: Vec<BTreeMap<String, u64>>,
@@ -239,18 +242,35 @@ fn try_load_resumable_state(
 fn load_fp128_set(path: &Path) -> Result<HashSet<u128>> {
     let mut f = File::open(path).with_context(|| format!("open fp128 {:?}", path))?;
     let meta = f.metadata()?;
+    if meta.len() % 16 != 0 {
+        bail!(
+            "corrupted fp128 file {:?}: byte length {} is not a multiple of 16",
+            path,
+            meta.len()
+        );
+    }
     let n = (meta.len() / 16) as usize;
     let mut set = HashSet::with_capacity(n);
     let mut buf = vec![0u8; 16 * 65536];
+    let mut carry = 0usize;
     loop {
-        let got = f.read(&mut buf)?;
+        let got = f.read(&mut buf[carry..])?;
         if got == 0 {
+            if carry != 0 {
+                bail!("unexpected EOF with {} trailing bytes in {:?}", carry, path);
+            }
             break;
         }
-        let chunks = got / 16;
+        let avail = carry + got;
+        let chunks = avail / 16;
         for i in 0..chunks {
             let v = u128::from_le_bytes(buf[i * 16..(i + 1) * 16].try_into().unwrap());
             set.insert(v);
+        }
+        let consumed = chunks * 16;
+        carry = avail - consumed;
+        if carry > 0 {
+            buf.copy_within(consumed..avail, 0);
         }
     }
     Ok(set)
@@ -300,15 +320,14 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
         fs::create_dir_all(&m.bucket_dir)?;
         let _ = remove_file_with_retry(&tmp_out);
 
-        let mut seen: HashSet<u128> = match &m.exclude_fp128 {
+        let excluded: HashSet<u128> = match &m.exclude_fp128 {
             Some(p) if p.exists() => {
                 eprintln!("[assemble] Loading cross-stage exclusion index {:?}...", p);
                 load_fp128_set(p)?
             }
             _ => HashSet::new(),
         };
-        let excluded_initial = seen.len();
-        let mut own_fps: HashSet<u128> = HashSet::new();
+        let mut seen: HashSet<u128> = HashSet::new();
 
         // Phase 1: Stream clean .jsonl.zst shards, enforce global dedup + exact per-component V3 token quota,
         // and partition into 64 disjoint 128-bit random-key buckets.
@@ -323,6 +342,7 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
         let mut comp_rows: BTreeMap<String, u64> = BTreeMap::new();
         let mut comp_tokens: BTreeMap<String, u64> = BTreeMap::new();
         let mut domain_tokens: BTreeMap<String, u64> = BTreeMap::new();
+        let mut stage_domain_rows: BTreeMap<String, u64> = BTreeMap::new();
         let mut quota_deficits: BTreeMap<String, u64> = BTreeMap::new();
         let mut dup_skipped = 0u64;
         let mut cross_excluded = 0u64;
@@ -370,17 +390,13 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
                         .context("missing text_id")?;
                     let fp = u128::from_str_radix(text_id, 16)
                         .with_context(|| format!("invalid text_id hex: {text_id}"))?;
-                    if seen.contains(&fp) {
-                        if excluded_initial > 0 && !own_fps.contains(&fp) {
-                            cross_excluded += 1;
-                        } else {
-                            dup_skipped += 1;
-                        }
+                    if excluded.contains(&fp) {
+                        cross_excluded += 1;
                         continue;
                     }
-                    seen.insert(fp);
-                    if m.export_fp128.is_some() {
-                        own_fps.insert(fp);
+                    if !seen.insert(fp) {
+                        dup_skipped += 1;
+                        continue;
                     }
                     let key = shuffle_key_128(m.seed, fp);
                     let bucket_idx = ((key >> 122) as usize) & (NUM_BUCKETS - 1);
@@ -405,6 +421,7 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
             comp_rows.insert(comp.component_id.clone(), c_row);
             comp_tokens.insert(comp.component_id.clone(), c_tok);
             *domain_tokens.entry(comp.domain.clone()).or_insert(0) += c_tok;
+            *stage_domain_rows.entry(comp.domain.clone()).or_insert(0) += c_row;
             let deficit = comp.quota.saturating_sub(c_tok);
             if deficit > 4096 {
                 quota_deficits.insert(comp.component_id.clone(), deficit);
@@ -423,13 +440,13 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
             w.flush()?;
             w.get_ref().sync_all()?;
         }
-        drop(seen);
+        drop(excluded);
 
         if let Some(export_p) = &m.export_fp128 {
-            eprintln!("[assemble] Exporting {} stage fingerprints to {:?}...", own_fps.len(), export_p);
-            save_fp128_set(export_p, &own_fps)?;
+            eprintln!("[assemble] Exporting {} stage fingerprints to {:?}...", seen.len(), export_p);
+            save_fp128_set(export_p, &seen)?;
         }
-        drop(own_fps);
+        drop(seen);
 
         let st = AssembleState {
             version: 1,
@@ -448,6 +465,7 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
             sorted_bucket_stats: vec![None; NUM_BUCKETS],
             concat_next_bucket: 0,
             concat_written_bytes: 0,
+            stage_domain_rows,
             domain_row_totals: BTreeMap::new(),
             window_counts: Vec::new(),
         };
@@ -653,17 +671,22 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
         );
     }
 
-    // Compute max domain fraction error across the 32 audit windows
-    let grand_sampled: u64 = state.domain_row_totals.values().sum();
+    // Compute max domain fraction error across the 32 audit windows against full-stage domain row distribution
+    let baseline_rows = if !state.stage_domain_rows.is_empty() {
+        &state.stage_domain_rows
+    } else {
+        &state.domain_row_totals
+    };
+    let grand_baseline: u64 = baseline_rows.values().sum();
     let mut max_err = 0.0f64;
-    if grand_sampled > 0 {
+    if grand_baseline > 0 {
         for wc in &state.window_counts {
             let w_tot: u64 = wc.values().sum();
             if w_tot < 256 {
                 continue;
             }
-            for (d, &d_tot) in &state.domain_row_totals {
-                let expected_f = d_tot as f64 / grand_sampled as f64;
+            for (d, &d_tot) in baseline_rows {
+                let expected_f = d_tot as f64 / grand_baseline as f64;
                 let actual_f = (*wc.get(d).unwrap_or(&0) as f64) / w_tot as f64;
                 let err = (actual_f - expected_f).abs();
                 if err > max_err {
@@ -833,6 +856,7 @@ mod tests {
             sorted_bucket_stats: p2_sorted_stats,
             concat_next_bucket: 0,
             concat_written_bytes: 0,
+            stage_domain_rows: BTreeMap::new(),
             domain_row_totals: BTreeMap::new(),
             window_counts: Vec::new(),
         };
@@ -916,6 +940,7 @@ mod tests {
             sorted_bucket_stats: sorted_stats,
             concat_next_bucket: 30,
             concat_written_bytes: committed_bytes,
+            stage_domain_rows: BTreeMap::new(),
             domain_row_totals: dom_totals,
             window_counts: win_counts,
         };
@@ -953,6 +978,112 @@ mod tests {
         assert_eq!(rep.total_tokens, 30000);
         assert!(dir.join("out.jsonl").exists());
         assert!(!dir.join("out.jsonl.tmp").exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_load_fp128_set_roundtrip_and_truncation_error() {
+        let dir = make_temp_dir("fp128");
+        let fp_path = dir.join("fps.bin");
+        let mut set = HashSet::new();
+        for i in 0u128..1234 {
+            set.insert(i.wrapping_mul(0x9e3779b97f4a7c15_123456789abcdef1));
+        }
+        save_fp128_set(&fp_path, &set).unwrap();
+        let loaded = load_fp128_set(&fp_path).unwrap();
+        assert_eq!(loaded, set);
+
+        let bad_path = dir.join("truncated.bin");
+        fs::write(&bad_path, vec![0u8; 23]).unwrap();
+        assert!(load_fp128_set(&bad_path).is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_cross_stage_vs_within_stage_duplicate_counts() {
+        let dir = make_temp_dir("cross_dup");
+        let decay_shard = dir.join("decay.jsonl.zst");
+        let stable_shard = dir.join("stable.jsonl.zst");
+        write_test_shard(&decay_shard, 10, "code", "shared");
+
+        // Stable shard contains: 3 rows overlapping decay (cross-stage),
+        // 5 unique stable rows, and 2 within-stage duplicates of stable rows.
+        {
+            let f = File::create(&stable_shard).unwrap();
+            let mut enc = zstd::stream::write::Encoder::new(f, 1).unwrap();
+            let mk_id = |label: String| -> String {
+                let dig = Sha256::digest(label.as_bytes());
+                let id_u128 = u128::from_be_bytes(dig[0..16].try_into().unwrap());
+                format!("{id_u128:032x}")
+            };
+            for i in 0u64..3 {
+                let tid = mk_id(format!("shared:{i}"));
+                writeln!(enc, "{{\"text\":\"cross {i}\",\"token_count\":100,\"domain\":\"code\",\"text_id\":\"{tid}\"}}").unwrap();
+            }
+            for i in 0u64..5 {
+                let tid = mk_id(format!("only_stable:{i}"));
+                writeln!(enc, "{{\"text\":\"stable {i}\",\"token_count\":100,\"domain\":\"code\",\"text_id\":\"{tid}\"}}").unwrap();
+            }
+            for i in 0u64..2 {
+                let tid = mk_id(format!("only_stable:{i}"));
+                writeln!(enc, "{{\"text\":\"dup stable {i}\",\"token_count\":100,\"domain\":\"code\",\"text_id\":\"{tid}\"}}").unwrap();
+            }
+            enc.finish().unwrap();
+        }
+
+        let fp_path = dir.join("decay_fp128.bin");
+        let decay_manifest = dir.join("decay.manifest.json");
+        fs::write(
+            &decay_manifest,
+            serde_json::to_vec_pretty(&serde_json::json!({
+                "stage_name": "decay_test",
+                "seed": 7u64,
+                "output_jsonl": dir.join("decay.jsonl"),
+                "bucket_dir": dir.join("b_decay"),
+                "report_json": dir.join("decay.report.json"),
+                "export_fp128": fp_path,
+                "exclude_fp128": null,
+                "sort_concurrency": 2usize,
+                "components": [{
+                    "component_id": "c_decay",
+                    "domain": "code",
+                    "quota": 10000u64,
+                    "shard_zsts": [decay_shard],
+                }],
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        run_assemble(&decay_manifest).unwrap();
+
+        let stable_manifest = dir.join("stable.manifest.json");
+        fs::write(
+            &stable_manifest,
+            serde_json::to_vec_pretty(&serde_json::json!({
+                "stage_name": "stable_test",
+                "seed": 9u64,
+                "output_jsonl": dir.join("stable.jsonl"),
+                "bucket_dir": dir.join("b_stable"),
+                "report_json": dir.join("stable.report.json"),
+                "export_fp128": null,
+                "exclude_fp128": fp_path,
+                "sort_concurrency": 2usize,
+                "components": [{
+                    "component_id": "c_stable",
+                    "domain": "code",
+                    "quota": 10000u64,
+                    "shard_zsts": [stable_shard],
+                }],
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let rep = run_assemble(&stable_manifest).unwrap();
+        assert_eq!(rep.total_rows, 5);
+        assert_eq!(rep.cross_stage_excluded_rows, 3);
+        assert_eq!(rep.duplicate_rows_skipped, 2);
 
         let _ = fs::remove_dir_all(&dir);
     }

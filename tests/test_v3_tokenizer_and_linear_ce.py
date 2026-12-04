@@ -285,3 +285,21 @@ def test_linear_ce_direct_fp32_dw_accum_and_double_backward_guard():
     # Calling vjp a second time must fail loudly instead of silently double-scaling in-place
     with pytest.raises(RuntimeError, match="already consumed"):
         e.vjp(loss)
+
+
+def test_scheduled_lr_modes_and_cosine_parity():
+    from model.dense_cublas.optim import cosine_lr, scheduled_lr
+
+    peak = 3e-4
+    for step in (0, 100, 500, 1000, 1200):
+        assert scheduled_lr(step, 1000, peak, "cosine", 0.1) == cosine_lr(step, 1000, peak)
+        assert scheduled_lr(step, 1000, peak, "constant", 0.1) == peak
+    assert scheduled_lr(0, 1000, peak, "linear", 0.0) == pytest.approx(peak)
+    assert scheduled_lr(500, 1000, peak, "linear", 0.0) == pytest.approx(0.5 * peak)
+    assert scheduled_lr(1000, 1000, peak, "linear", 0.0) == pytest.approx(0.0)
+    assert scheduled_lr(0, 1000, peak, "sqrt", 0.0) == pytest.approx(peak)
+    assert scheduled_lr(250, 1000, peak, "sqrt", 0.0) == pytest.approx(0.5 * peak)
+    assert scheduled_lr(1000, 1000, peak, "sqrt", 0.0) == pytest.approx(0.0)
+    assert scheduled_lr(0, 1000, peak, "reciprocal", 0.0, decay_k=0.4) == pytest.approx(peak)
+    assert scheduled_lr(500, 1000, peak, "reciprocal", 0.0, decay_k=0.4) == pytest.approx(peak * (0.2 / 0.9))
+    assert scheduled_lr(1000, 1000, peak, "reciprocal", 0.0, decay_k=0.4) == pytest.approx(0.0)

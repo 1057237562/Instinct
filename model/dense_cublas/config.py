@@ -13,12 +13,16 @@ TRAIN_TYPES = ('pretrain', 'full_sft', 'lora', 'dpo', 'ppo', 'grpo', 'agent', 'd
 OPTIMIZERS = ('adamw', 'adafactor', 'muon')
 ARCHITECTURES = ('standard', 'moe', 'linear', 'looped', 'looped_legacy')
 EXCLUDED = frozenset(('use_compile', 'compile_mode'))
+HF_METADATA_FIELDS = frozenset((
+    'architectures', 'bos_token_id', 'eos_token_id', 'initializer_range',
+    'model_type', 'pad_token_id', 'param_dtype', 'kv_cache_dtype',
+))
 
 # Every exported model field must have an owner. Tests check this against the
 # real WebUI's build/export functions, without importing Streamlit or Torch.
 MODEL_FIELDS = {
     'model': ('hidden_size', 'num_hidden_layers', 'vocab_size', 'intermediate_size',
-              'tie_word_embeddings', 'model_architecture', 'freeze_embeddings'),
+              'tie_word_embeddings', 'model_architecture', 'freeze_embeddings', 'residual_type'),
     'dense_block': ('num_attention_heads', 'num_key_value_heads', 'head_dim', 'rms_norm_eps'),
     'activations': ('hidden_act',),
     'dropout': ('dropout',),
@@ -148,7 +152,7 @@ class WebUIRequest:
         if not isinstance(model, dict) or (training is not None and not isinstance(training, dict)):
             raise ValueError('model and training must be JSON objects')
         model, training = deepcopy(model), deepcopy(training or {})
-        unknown = (set(model) - _keys(MODEL_FIELDS) - EXCLUDED) | (set(training) - _keys(TRAINING_FIELDS) - EXCLUDED)
+        unknown = (set(model) - _keys(MODEL_FIELDS) - HF_METADATA_FIELDS - EXCLUDED) | (set(training) - _keys(TRAINING_FIELDS) - EXCLUDED)
         if unknown:
             raise ValueError('unknown WebUI fields: ' + ', '.join(sorted(unknown)))
         excluded = {}
@@ -173,6 +177,7 @@ class WebUIRequest:
         if model['head_dim'] % 2:
             raise ValueError('RoPE requires an even head_dim')
         _choice(model, 'model_architecture', ARCHITECTURES)
+        _choice(model, 'residual_type', ('standard',))
         for key in ('prelude_layers','loop_iters','coda_layers'):
             if key in model and (type(model[key]) is not int or model[key]<0):raise ValueError(key+' must be a nonnegative integer')
         _choice(model, 'hidden_act', ('silu', 'gelu', 'relu'))

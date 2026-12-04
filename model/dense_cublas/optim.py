@@ -94,7 +94,10 @@ class Optimizer:
                     state['master']=engine.numpy(p).astype(np.float32,copy=True)
                 state['m']=np.zeros(p.shape,dtype=np.float32)
                 state['v']=np.zeros(p.shape,dtype=np.float32)
-            elif kind=='muon' and len(p.shape)==2 and not self.muon_mantissa: state['momentum']=engine.full(p.shape,0.)
+            elif kind=='muon' and len(p.shape)==2 and not self.muon_mantissa:
+                # Legacy non-mantissa Muon keeps all 2D params on Muon to match legacy .pth resume checkpoints;
+                # modern production runs use muon_mantissa=True which restricts Muon to hidden_matrix(...) above.
+                state['momentum']=engine.full(p.shape,0.)
             else: state.update(m=engine.full(p.shape,0.),v=engine.full(p.shape,0.))
             self.state[p]=state
         from .multi_tensor import MultiTensorPlan
@@ -273,3 +276,22 @@ class Optimizer:
 
 def cosine_lr(step,total,maximum):
     return maximum*(.1+.45*(1.+math.cos(math.pi*min(step/max(total,1),1.))))
+
+
+def scheduled_lr(step,total,maximum,schedule='cosine',min_ratio=.1,decay_k=.4):
+    if not 0.<=min_ratio<=1.:raise ValueError('lr_min_ratio must be in [0, 1]')
+    if schedule=='constant':return float(maximum)
+    u=min(max(step/max(total,1),0.),1.)
+    if schedule=='cosine':
+        if min_ratio==.1:return cosine_lr(step,total,maximum)
+        factor=.5*(1.+math.cos(math.pi*u))
+    elif schedule=='linear':
+        factor=1.-u
+    elif schedule=='sqrt':
+        factor=1.-math.sqrt(u)
+    elif schedule=='reciprocal':
+        if decay_k<=0.:raise ValueError('lr_decay_k must be positive')
+        factor=decay_k*(1.-u)/(u+decay_k)
+    else:
+        raise ValueError('unknown lr_schedule: '+str(schedule))
+    return float(maximum)*(min_ratio+(1.-min_ratio)*factor)

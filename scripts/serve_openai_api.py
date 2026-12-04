@@ -35,11 +35,17 @@ generation_lock = Lock()
 
 
 def init_model(args):
+    from trainer.trainer_utils import validate_tokenizer_vocab_size
     target_device = args.device
     tokenizer = AutoTokenizer.from_pretrained(args.load_from)
     if 'model' in args.load_from:
-        if args.config_path:
-            with open(args.config_path, 'r', encoding='utf-8') as config_file:
+        config_path = args.config_path
+        if not config_path and getattr(args, 'weight_path', None):
+            sidecar = os.path.splitext(args.weight_path)[0] + '.json'
+            if os.path.isfile(sidecar):
+                config_path = sidecar
+        if config_path:
+            with open(config_path, 'r', encoding='utf-8') as config_file:
                 config_kwargs = json.load(config_file)
         else:
             config_kwargs = {
@@ -50,6 +56,7 @@ def init_model(args):
                 'inference_rope_scaling': args.inference_rope_scaling,
             }
         model = InstinctForCausalLM(InstinctConfig(**config_kwargs))
+        validate_tokenizer_vocab_size(tokenizer, getattr(model.config, 'vocab_size', None), source='model')
         moe_suffix = '_moe' if model.config.use_moe else ''
         ckp = args.weight_path or f'../{args.save_dir}/{args.weight}_{model.config.hidden_size}{moe_suffix}.pth'
         state = torch.load(ckp, map_location='cpu', weights_only=True)
@@ -57,9 +64,10 @@ def init_model(args):
         del state
         if args.lora_weight != 'None':
             apply_lora(model)
-            load_lora(model, f'../{args.save_dir}/lora/{args.lora_weight}_{args.hidden_size}.pth')
+            load_lora(model, f'../{args.save_dir}/lora/{args.lora_weight}_{model.config.hidden_size}.pth')
     else:
         model = AutoModelForCausalLM.from_pretrained(args.load_from, trust_remote_code=True)
+        validate_tokenizer_vocab_size(tokenizer, getattr(model.config, 'vocab_size', None), source='model')
     print(f'Instinct模型参数量: {sum(p.numel() for p in model.parameters()) / 1e6:.2f} M(illion)')
     dtype_name = getattr(args, 'dtype', 'auto')
     dtypes = {'bf16': torch.bfloat16, 'bfloat16': torch.bfloat16,

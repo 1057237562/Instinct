@@ -2,7 +2,7 @@
   "config_path": "trainer/config_instinct_v3.json",
   "tokenizer_path": "./model_v3",
   "train_type": "pretrain",
-  "data_path": "./dataset/pretrain_coder_l2l3_24b.parquet",
+  "data_path": "./dataset/pretrain_v3_wsd_stable_40b_xz",
   "from_weight": "none",
   "dtype": "bfloat16",
   "param_dtype": "bf16",

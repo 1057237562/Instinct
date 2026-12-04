@@ -29,14 +29,16 @@ def _rms_backward(X, W, R, DY, DX, PARTIAL_DW, M: tl.constexpr,
     col = tl.arange(0, BLOCK)
     w = tl.load(W + col, col < N, other=0).to(tl.float32)
     dw = tl.full((BLOCK,), 0, tl.float32)
-    for row in range(group, M, GROUPS):
-        x = tl.load(X + row * N + col, col < N, other=0).to(tl.float32)
-        dy = tl.load(DY + row * N + col, col < N, other=0).to(tl.float32)
-        r = tl.load(R + row)
+    for base in range(0, M, GROUPS):
+        row = base + group
+        valid = (col < N) & (row < M)
+        x = tl.load(X + row * N + col, valid, other=0).to(tl.float32)
+        dy = tl.load(DY + row * N + col, valid, other=0).to(tl.float32)
+        r = tl.load(R + row, row < M, other=0)
         xhat = x * r
         dxhat = dy * w
         dot = tl.sum(dxhat * xhat, axis=0) / N
-        tl.store(DX + row * N + col, r * (dxhat - xhat * dot), col < N)
+        tl.store(DX + row * N + col, r * (dxhat - xhat * dot), valid)
         dw += dy * xhat
     tl.store(PARTIAL_DW + group * N + col, dw, col < N)
 

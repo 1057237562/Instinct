@@ -1116,6 +1116,12 @@
   },
   "arguments": {
     "pretrain": {
+      "tokenizer_path": {
+        "key": "tokenizer_path",
+        "label": "分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）",
+        "default": "./model",
+        "type": "text"
+      },
       "warmup_steps": {
         "key": "warmup_steps",
         "label": "显式 warmup micro-steps；大于 0 时优先于 --warmup_ratio",
@@ -1233,6 +1239,12 @@
       }
     },
     "cpt": {
+      "tokenizer_path": {
+        "key": "tokenizer_path",
+        "label": "分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）",
+        "default": "./model",
+        "type": "text"
+      },
       "warmup_steps": {
         "key": "warmup_steps",
         "label": "显式 warmup micro-steps；大于 0 时优先于 --warmup_ratio",
@@ -1350,6 +1362,12 @@
       }
     },
     "full_sft": {
+      "tokenizer_path": {
+        "key": "tokenizer_path",
+        "label": "分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）",
+        "default": "./model",
+        "type": "text"
+      },
       "warmup_steps": {
         "key": "warmup_steps",
         "label": "显式 warmup micro-steps；大于 0 时优先于 --warmup_ratio",
@@ -1467,6 +1485,12 @@
       }
     },
     "lora": {
+      "tokenizer_path": {
+        "key": "tokenizer_path",
+        "label": "分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）",
+        "default": "./model",
+        "type": "text"
+      },
       "warmup_steps": {
         "key": "warmup_steps",
         "label": "显式 warmup micro-steps；大于 0 时优先于 --warmup_ratio",
@@ -1584,6 +1608,12 @@
       }
     },
     "dpo": {
+      "tokenizer_path": {
+        "key": "tokenizer_path",
+        "label": "分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）",
+        "default": "./model",
+        "type": "text"
+      },
       "warmup_steps": {
         "key": "warmup_steps",
         "label": "显式 warmup micro-steps；大于 0 时优先于 --warmup_ratio",
@@ -1707,6 +1737,12 @@
       }
     },
     "ppo": {
+      "tokenizer_path": {
+        "key": "tokenizer_path",
+        "label": "分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）",
+        "default": "./model",
+        "type": "text"
+      },
       "warmup_steps": {
         "key": "warmup_steps",
         "label": "显式 warmup micro-steps；大于 0 时优先于 --warmup_ratio",
@@ -1942,6 +1978,12 @@
       }
     },
     "grpo": {
+      "tokenizer_path": {
+        "key": "tokenizer_path",
+        "label": "分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）",
+        "default": "./model",
+        "type": "text"
+      },
       "warmup_steps": {
         "key": "warmup_steps",
         "label": "显式 warmup micro-steps；大于 0 时优先于 --warmup_ratio",
@@ -2151,6 +2193,12 @@
       }
     },
     "agent": {
+      "tokenizer_path": {
+        "key": "tokenizer_path",
+        "label": "分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）",
+        "default": "./model",
+        "type": "text"
+      },
       "warmup_steps": {
         "key": "warmup_steps",
         "label": "显式 warmup micro-steps；大于 0 时优先于 --warmup_ratio",
@@ -2366,6 +2414,12 @@
       }
     },
     "distillation": {
+      "tokenizer_path": {
+        "key": "tokenizer_path",
+        "label": "分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）",
+        "default": "./model",
+        "type": "text"
+      },
       "warmup_steps": {
         "key": "warmup_steps",
         "label": "显式 warmup micro-steps；大于 0 时优先于 --warmup_ratio",

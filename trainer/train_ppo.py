@@ -377,8 +377,8 @@ if __name__ == "__main__":
     # 5. 初始化模型和数据
     base_weight, ref_from_ckp = resolve_base_weight(args, ckp_data)
     # Actor模型
-    actor_model, tokenizer = init_model(lm_config, base_weight, device=args.device)
-    ref_model, _ = init_model(lm_config, base_weight, device=args.device)
+    actor_model, tokenizer = init_model(lm_config, base_weight, tokenizer_path=args.tokenizer_path, device=args.device)
+    ref_model, _ = init_model(lm_config, base_weight, tokenizer_path=args.tokenizer_path, device=args.device)
     ref_model = ref_model.eval().requires_grad_(False)
     critic_model = CriticModel(lm_config)
     if ckp_data is None:

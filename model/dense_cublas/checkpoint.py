@@ -313,8 +313,9 @@ def validate_resume_config(saved,current):
             old_ffn,new_ffn=bool(saved.get('native_mxfp8_cache_ffn',False)),bool(current.get('native_mxfp8_cache_ffn',False))
             if old_ckpt!=new_ckpt or old_ffn!=new_ffn:
                 raise ValueError(
-                    f'cannot resume checkpoint across use_grad_checkpoint ({old_ckpt} -> {new_ckpt}) '
-                    f'/ native_mxfp8_cache_ffn ({old_ffn} -> {new_ffn}): checkpoint mode and FFN cache '
+                    f'model configuration differs: cannot resume checkpoint across '
+                    f'use_grad_checkpoint ({old_ckpt} -> {new_ckpt}) / '
+                    f'native_mxfp8_cache_ffn ({old_ffn} -> {new_ffn}); checkpoint mode and FFN cache '
                     f'precision contract must match (use --from_weight for weight-only initialization)')
         raise ValueError('model configuration differs from the native resume checkpoint')
     return dict(previous={k:saved[k] for k in budgets if k in saved},

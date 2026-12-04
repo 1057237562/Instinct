@@ -25,11 +25,28 @@ pub struct DecontamIndex {
     pub exempted_common_13grams: usize,
 }
 
+fn is_cjk(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{3040}'..='\u{30FF}'
+            | '\u{3400}'..='\u{4DBF}'
+            | '\u{4E00}'..='\u{9FFF}'
+            | '\u{AC00}'..='\u{D7AF}'
+            | '\u{F900}'..='\u{FAFF}'
+            | '\u{20000}'..='\u{2CEAF}'
+    )
+}
+
 pub fn normalize_words(s: &str) -> Vec<String> {
     let mut words = Vec::with_capacity(s.len() / 6);
     let mut cur = String::new();
     for ch in s.chars() {
-        if ch.is_alphanumeric() {
+        if is_cjk(ch) {
+            if !cur.is_empty() {
+                words.push(std::mem::take(&mut cur));
+            }
+            words.push(ch.to_string());
+        } else if ch.is_alphanumeric() {
             for lc in ch.to_lowercase() {
                 cur.push(lc);
             }
@@ -157,5 +174,41 @@ impl DecontamIndex {
             }
         }
         Ok((total, detected, by_suite))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_words_splits_cjk_while_preserving_ascii() {
+        let tokens = normalize_words("Given 200000 nodes: 给你一个包含200000个节点的无向图");
+        assert_eq!(
+            tokens,
+            vec![
+                "given", "200000", "nodes", "给", "你", "一", "个", "包", "含", "200000", "个",
+                "节", "点", "的", "无", "向", "图",
+            ]
+        );
+    }
+
+    #[test]
+    fn decontam_catches_space_free_cjk_13gram_overlap() {
+        let dir = std::env::temp_dir().join("v3_decontam_cjk_test");
+        let _ = std::fs::create_dir_all(&dir);
+        let holdout = dir.join("holdouts.jsonl");
+        let cjk_prob = "给你一个包含二十万个节点的无向连通图请你计算所有点对之间的最短路径之和并输出答案";
+        let row = serde_json::json!({
+            "suite": "zh_math",
+            "id": "zh_1",
+            "title": "无向连通图最短路径",
+            "text": cjk_prob,
+        });
+        std::fs::write(&holdout, format!("{}\n", row)).unwrap();
+        let idx = DecontamIndex::from_file(&holdout).unwrap();
+        assert!(idx.is_contaminated("无关前缀：给你一个包含二十万个节点的无向连通图请你计算！无关后缀", None));
+        assert!(!idx.is_contaminated("这是一道完全不相关的几何证明题关于三角形全等性质的推导过程", None));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

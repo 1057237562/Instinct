@@ -91,6 +91,7 @@ def build_trainer_parser(description: str, *, defaults: dict | None = None) -> a
                         help='本机 pretrain profile.json（实测验收或手动固定配置）')
     parser.add_argument('--autotune_trial', default=None, help=argparse.SUPPRESS)
     parser.add_argument("--save_dir", type=str, default="./out", help="模型保存目录")
+    parser.add_argument("--tokenizer_path", type=str, default="./model", help="分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）")
     parser.add_argument('--save_weight', default='pretrain', type=str, help="保存权重的前缀名")
     parser.add_argument("--epochs", type=int, default=2, help="训练轮数")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size")

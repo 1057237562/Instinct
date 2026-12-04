@@ -508,6 +508,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--init_weights", type=Path, required=True)
     ap.add_argument("--config_path", type=Path, required=True)
+    ap.add_argument("--tokenizer_path", type=Path, default=None, help="Tokenizer directory (auto-detects model_v3 when vocab_size==24576, else model)")
     ap.add_argument("--train_data", type=Path, default=ROOT / "dataset/instinctv2_rlvr_compcode_v1/train_verified.jsonl")
     ap.add_argument("--val_data", type=Path, default=ROOT / "dataset/instinctv2_rlvr_compcode_v1/val_verified.jsonl")
     ap.add_argument("--save_name", default="instinctv2_compcode_rlvr_v1")
@@ -554,7 +555,10 @@ def main():
     lm_cfg = InstinctConfig(**cfg_dict)
     lm_cfg.use_grad_checkpoint = 2
 
-    tokenizer = AutoTokenizer.from_pretrained(ROOT / "model", local_files_only=True)
+    from trainer.trainer_utils import validate_tokenizer_vocab_size
+    tok_dir = args.tokenizer_path or (ROOT / ("model_v3" if lm_cfg.vocab_size == 24576 and (ROOT / "model_v3").is_dir() else "model"))
+    tokenizer = AutoTokenizer.from_pretrained(tok_dir, local_files_only=True)
+    validate_tokenizer_vocab_size(tokenizer, lm_cfg.vocab_size, source="RLVR model")
     pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
     model = InstinctForCausalLM(lm_cfg)
     sd = torch.load(args.init_weights, map_location="cpu", weights_only=True)

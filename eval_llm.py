@@ -59,12 +59,17 @@ def init_model(args):
     from transformers import AutoTokenizer, AutoModelForCausalLM
     from model.model_instinct import InstinctConfig, InstinctForCausalLM
     from model.model_lora import apply_lora, load_lora
-    from trainer.trainer_utils import get_model_params
+    from trainer.trainer_utils import get_model_params, validate_tokenizer_vocab_size
 
     tokenizer = AutoTokenizer.from_pretrained(args.load_from)
     if getattr(args, 'checkpoint_path', None) or 'model' in args.load_from:
-        if args.config_path:
-            with open(args.config_path, 'r', encoding='utf-8') as config_file:
+        config_path = args.config_path
+        if not config_path and getattr(args, 'checkpoint_path', None):
+            sidecar = os.path.splitext(args.checkpoint_path)[0] + '.json'
+            if os.path.isfile(sidecar):
+                config_path = sidecar
+        if config_path:
+            with open(config_path, 'r', encoding='utf-8') as config_file:
                 config_kwargs = json.load(config_file)
         else:
             config_kwargs = {
@@ -93,6 +98,7 @@ def init_model(args):
             model = RecurrsiveInstinctForCausalLM(RecurrsiveInstinctConfig(**config_kwargs))
         else:
             model = InstinctForCausalLM(InstinctConfig(**config_kwargs))
+        validate_tokenizer_vocab_size(tokenizer, getattr(model.config, 'vocab_size', None), source='model')
         moe_suffix = '_moe' if model.config.use_moe else ''
         ckp = getattr(args, 'checkpoint_path', None) or f'./{args.save_dir}/{args.weight}_{model.config.hidden_size}{moe_suffix}.pth'
         model.load_state_dict(torch.load(ckp, map_location=args.device), strict=True)
@@ -101,6 +107,7 @@ def init_model(args):
             load_lora(model, f'./{args.save_dir}/{args.lora_weight}_{model.config.hidden_size}.pth')
     else:
         model = AutoModelForCausalLM.from_pretrained(args.load_from, trust_remote_code=True)
+        validate_tokenizer_vocab_size(tokenizer, getattr(model.config, 'vocab_size', None), source='model')
     get_model_params(model, model.config)
     from model.inference_runtime import optimize_inference, select_inference_dtype, warmup_decode
     model = model.to(dtype=select_inference_dtype(args.device)).eval().to(args.device)
@@ -258,11 +265,23 @@ def _load_livecodebench_resume(path, selected_ids, num_samples):
     return saved
 
 
+def resolve_auto_prompt_style(args, prompt_style=None):
+    style = getattr(args, 'prompt_style', 'auto') if prompt_style is None else prompt_style
+    if style != 'auto':
+        return style
+    load_from = str(getattr(args, 'load_from', '') or '')
+    checkpoint_path = str(getattr(args, 'checkpoint_path', '') or '')
+    weight = str(getattr(args, 'weight', '') or '')
+    is_raw = bool(checkpoint_path) or 'model' in load_from
+    name_hint = (os.path.basename(checkpoint_path) if checkpoint_path else weight).lower()
+    if is_raw and 'pretrain' in name_hint:
+        return 'base'
+    return 'chat'
+
+
 def _livecodebench_input_text(args, tokenizer, problem):
     user_prompt = format_livecodebench_prompt(problem)
-    prompt_style = args.lcb_prompt_style
-    if prompt_style == 'auto':
-        prompt_style = 'base' if args.load_from == 'model' and 'pretrain' in args.weight else 'chat'
+    prompt_style = resolve_auto_prompt_style(args, args.lcb_prompt_style)
     if prompt_style == 'base':
         return f'{LIVECODEBENCH_SYSTEM_PROMPT}\n\n{user_prompt}'
     messages = [

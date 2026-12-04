@@ -2616,6 +2616,11 @@ def _build_training_command(train_type, cfg, save_prefix, from_resume,
         "--num_hidden_layers", str(cfg["num_hidden_layers"]),
         "--use_moe", "1" if cfg["use_moe"] else "0",
     ])
+    tokenizer_path = (st.session_state.get("tokenizer_path") or "").strip()
+    if not tokenizer_path and int(cfg.get("vocab_size", 6400)) == 24576:
+        tokenizer_path = "./model_v3"
+    if tokenizer_path and tokenizer_path not in ("./model", "model"):
+        cmd.extend(["--tokenizer_path", tokenizer_path])
     from_weight = _resolve_cli_from_weight(train_type, cfg, continue_completed_sft)
     if train_type == "distillation":
         if from_weight:

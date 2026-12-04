@@ -64,8 +64,8 @@ def test_explicit_overrides_and_unvalidated_hardware(v2, monkeypatch):
 
 def test_every_compiled_trainer_selects_options_for_its_actual_model():
     root = Path(__file__).resolve().parents[1]
-    calls = 0
-    for path in (root / 'trainer').glob('train_*.py'):
+    compile_calls = 0
+    for path in [root / 'trainer/trainer_cli.py', *(root / 'trainer').glob('train_*.py')]:
         for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                     and ast.unparse(node.func) == 'torch.compile'):
@@ -74,5 +74,12 @@ def test_every_compiled_trainer_selects_options_for_its_actual_model():
                 assert ast.unparse(options[0].func) == 'training_compile_kwargs', path
                 assert ast.unparse(options[0].args[0]) == ast.unparse(node.args[0]), path
                 assert any(kw.arg == 'dynamic' for kw in node.keywords), path
-                calls += 1
-    assert calls == 8
+                compile_calls += 1
+    assert compile_calls >= 1
+    # Verify all 8 PyTorch trainers delegate compilation through the shared helper.
+    wired = 0
+    for path in (root / 'trainer').glob('train_*.py'):
+        text = path.read_text(encoding='utf-8')
+        if 'wrap_model_for_training(' in text or 'compile_model_for_training(' in text:
+            wired += 1
+    assert wired == 8

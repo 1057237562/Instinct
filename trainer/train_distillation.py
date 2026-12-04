@@ -230,12 +230,12 @@ if __name__ == "__main__":
     # 4. wandb 日志
     wandb = init_wandb_logger(args, ckp_data, run_name=f"Instinct-Distill-S{args.student_hidden_size}T{args.teacher_hidden_size}-Epoch-{args.epochs}-BS-{args.batch_size}-LR-{args.learning_rate}")
     # 5. 定义学生和教师模型
-    model, tokenizer = init_model(lm_config_student, 'none' if ckp_data else args.from_student_weight, device=args.device)
+    model, tokenizer = init_model(lm_config_student, 'none' if ckp_data else args.from_student_weight, tokenizer_path=args.tokenizer_path, device=args.device)
     Logger(f'学生模型总参数量：{sum(p.numel() for p in model.parameters()) / 1e6:.3f} M')
     if ckp_data and 'teacher_model' in ckp_data:
-        teacher_model, _ = init_model(lm_config_teacher, 'none', device=args.device)
+        teacher_model, _ = init_model(lm_config_teacher, 'none', tokenizer_path=args.tokenizer_path, device=args.device)
     else:
-        teacher_model, _ = init_model(lm_config_teacher, args.from_teacher_weight, device=args.device)
+        teacher_model, _ = init_model(lm_config_teacher, args.from_teacher_weight, tokenizer_path=args.tokenizer_path, device=args.device)
     teacher_model.eval()
     teacher_model.requires_grad_(False)
     Logger(f'教师模型总参数量：{sum(p.numel() for p in teacher_model.parameters()) / 1e6:.3f} M')

@@ -20,6 +20,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import shutil
 import struct
 import subprocess
@@ -783,6 +784,28 @@ def _estimate_wave_shards(
     return min(dl_workers, need_shards, avail)
 
 
+def shard_local_name(upstream_path: str) -> str:
+    """Return a collision-free local filename preserving subdirectory provenance."""
+    norm = upstream_path.replace("\\", "/").lstrip("/")
+    parts = [p for p in norm.split("/") if p and p != "."]
+    if len(parts) <= 1:
+        return parts[0] if parts else "shard"
+    digest = hashlib.sha1(norm.encode("utf-8")).hexdigest()[:8]
+    parent = re.sub(r"[^A-Za-z0-9._-]+", "_", "_".join(parts[:-1])).strip("_")
+    if len(parent) > 48:
+        parent = parent[-48:]
+    return f"{parent}__{digest}__{parts[-1]}"
+
+
+def shard_clean_stem(upstream_path: str) -> str:
+    """Return a collision-free clean shard stem for .jsonl.zst / .stats.json outputs."""
+    name = shard_local_name(upstream_path)
+    for suffix in (".parquet", ".jsonl.zst", ".jsonl.gz", ".json.gz", ".jsonl"):
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return name
+
+
 def acquire_stage(
     plan: dict,
     stage: str,
@@ -793,6 +816,7 @@ def acquire_stage(
     headroom: float,
     delete_raw: bool,
     dry_run: bool,
+    extra_targets: dict[str, int] | None = None,
 ) -> dict[str, list[Path]]:
     comps = [c for c in plan["components"] if c["stage"] == stage]
     selected_zsts: dict[str, list[Path]] = {}
@@ -801,6 +825,8 @@ def acquire_stage(
         cid = comp["id"]
         quota = effective_quotas[cid]
         target_with_headroom = int(quota * headroom)
+        if extra_targets and cid in extra_targets:
+            target_with_headroom = max(target_with_headroom, int(extra_targets[cid]))
         done_map, collected = load_component_progress(comp)
         log(
             f"[stage:{stage}] Component {cid:22s} | collected={collected/1e9:.4f}B / "
@@ -824,19 +850,16 @@ def acquire_stage(
             cursor += wave_n
             wave_idx += 1
             wave_bytes = sum(int(s["size"]) for s in wave)
+            raw_paths = [(s, RAW_DIR / slug(cid) / shard_local_name(s["path"])) for s in wave]
             pending_shards = sum(
-                1 for s in wave
-                if not (
-                    (RAW_DIR / slug(cid) / Path(s["path"]).name).exists()
-                    and (RAW_DIR / slug(cid) / Path(s["path"]).name).stat().st_size == int(s["size"])
-                )
+                1 for s, raw_p in raw_paths
+                if not (raw_p.exists() and raw_p.stat().st_size == int(s["size"]))
             )
             log(
                 f"  [wave {wave_idx}] {cid}: downloading {len(wave)} shard(s) ({pending_shards} pending, "
                 f"{wave_bytes/1e9:.2f} GB, continuous 16 MiB piece queue, {dl_workers} workers)..."
             )
 
-            raw_paths = [(s, RAW_DIR / slug(cid) / Path(s["path"]).name) for s in wave]
             wave_items = [
                 (
                     comp["repo"],
@@ -877,7 +900,7 @@ def acquire_stage(
             cdir = CLEAN_DIR / slug(cid)
             cdir.mkdir(parents=True, exist_ok=True)
             for s, raw_p in raw_paths:
-                stem = raw_p.name.replace(".parquet", "").replace(".json.gz", "").replace(".jsonl", "")
+                stem = shard_clean_stem(s["path"])
                 jobs.append({
                     "input_path": str(raw_p),
                     "output_zst": str(cdir / f"{stem}.jsonl.zst"),
@@ -917,7 +940,7 @@ def acquire_stage(
 
             # Update progress & optionally delete raw files after verified clean output
             for s, raw_p in raw_paths:
-                stem = raw_p.name.replace(".parquet", "").replace(".json.gz", "").replace(".jsonl", "")
+                stem = shard_clean_stem(s["path"])
                 sf = cdir / f"{stem}.stats.json"
                 st = json.loads(sf.read_text(encoding="utf-8"))
                 done_map[s["path"]] = st
@@ -953,6 +976,58 @@ def acquire_stage(
     return selected_zsts
 
 
+def _run_stage_assemble(
+    plan: dict,
+    stage: str,
+    effective_quotas: dict[str, int],
+    selected_zsts: dict[str, list[Path]],
+    rust_threads: int,
+    sort_concurrency: int,
+    export_fp128: Path | None,
+    exclude_fp128: Path | None,
+    out_jsonl: Path,
+    report_json: Path,
+) -> dict:
+    comps_manifest = []
+    for comp in plan["components"]:
+        if comp["stage"] != stage:
+            continue
+        cid = comp["id"]
+        comps_manifest.append({
+            "component_id": cid,
+            "domain": comp["domain"],
+            "quota": int(effective_quotas[cid]),
+            "shard_zsts": [str(p) for p in selected_zsts[cid]],
+        })
+    manifest = {
+        "stage_name": f"pretrain_v3_wsd_{stage}",
+        "seed": int(plan["stages"][stage]["shuffle_seed"]),
+        "output_jsonl": str(out_jsonl),
+        "bucket_dir": str(STAGING_DIR / f"buckets_{stage}"),
+        "report_json": str(report_json),
+        "export_fp128": str(export_fp128) if export_fp128 else None,
+        "exclude_fp128": str(exclude_fp128) if exclude_fp128 else None,
+        "sort_concurrency": sort_concurrency,
+        "components": comps_manifest,
+    }
+    manifest_path = STAGING_DIR / f"assemble_{stage}.manifest.json"
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+    run_cmd(
+        [
+            str(V3_BUILDER_EXE),
+            "--threads",
+            str(rust_threads),
+            "assemble",
+            "--manifest",
+            str(manifest_path),
+        ],
+        f"Rust global dedup + 128-bit shuffle ({stage})",
+    )
+    return json.loads(report_json.read_text(encoding="utf-8"))
+
+
 def assemble_and_compile_stage(
     plan: dict,
     stage: str,
@@ -963,6 +1038,12 @@ def assemble_and_compile_stage(
     export_fp128: Path | None,
     exclude_fp128: Path | None,
     keep_jsonl: bool,
+    *,
+    endpoints: list[str] | None = None,
+    dl_workers: int = 32,
+    headroom: float = 1.12,
+    delete_raw: bool = False,
+    max_backfill_rounds: int = 2,
 ) -> dict:
     st_cfg = plan["stages"][stage]
     out_jsonl = ROOT / st_cfg["output_jsonl"]
@@ -975,43 +1056,57 @@ def assemble_and_compile_stage(
         return json.loads(report_json.read_text(encoding="utf-8"))
 
     if not out_jsonl.exists() or not report_json.exists():
-        comps_manifest = []
-        for comp in plan["components"]:
-            if comp["stage"] != stage:
-                continue
-            cid = comp["id"]
-            comps_manifest.append({
-                "component_id": cid,
-                "domain": comp["domain"],
-                "quota": int(effective_quotas[cid]),
-                "shard_zsts": [str(p) for p in selected_zsts[cid]],
-            })
-        manifest = {
-            "stage_name": f"pretrain_v3_wsd_{stage}",
-            "seed": int(st_cfg["shuffle_seed"]),
-            "output_jsonl": str(out_jsonl),
-            "bucket_dir": str(STAGING_DIR / f"buckets_{stage}"),
-            "report_json": str(report_json),
-            "export_fp128": str(export_fp128) if export_fp128 else None,
-            "exclude_fp128": str(exclude_fp128) if exclude_fp128 else None,
-            "sort_concurrency": sort_concurrency,
-            "components": comps_manifest,
-        }
-        manifest_path = STAGING_DIR / f"assemble_{stage}.manifest.json"
-        manifest_path.parent.mkdir(parents=True, exist_ok=True)
-        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-
-        run_cmd(
-            [
-                str(V3_BUILDER_EXE),
-                "--threads",
-                str(rust_threads),
-                "assemble",
-                "--manifest",
-                str(manifest_path),
-            ],
-            f"Rust global dedup + 128-bit shuffle ({stage})",
+        rep = _run_stage_assemble(
+            plan, stage, effective_quotas, selected_zsts,
+            rust_threads, sort_concurrency, export_fp128, exclude_fp128,
+            out_jsonl, report_json,
         )
+        # Post-dedup backfill: if cross-shard or cross-stage dedup created quota deficits
+        # and upstream still has uncollected shards for those components, fetch extra shards
+        # and re-assemble before compiling Parquet.
+        comp_by_id = {c["id"]: c for c in plan["components"] if c["stage"] == stage}
+        for bf_round in range(1, max(0, max_backfill_rounds) + 1):
+            deficits = rep.get("quota_deficits") or {}
+            if not deficits or not endpoints:
+                break
+            extra_targets: dict[str, int] = {}
+            for cid, deficit_tok in deficits.items():
+                comp = comp_by_id.get(cid)
+                if comp is None:
+                    continue
+                done_map, collected = load_component_progress(comp)
+                if len(done_map) >= len(comp["shards"]):
+                    continue
+                extra_targets[cid] = collected + int(max(deficit_tok, 1) * 1.25)
+            if not extra_targets:
+                break
+            log(
+                f"[backfill round {bf_round}/{max_backfill_rounds}] {stage}: acquiring extra shards for "
+                f"{len(extra_targets)} deficit component(s): "
+                + ", ".join(f"{k}(-{deficits[k]/1e6:.1f}M)" for k in sorted(extra_targets))
+            )
+            selected_zsts = acquire_stage(
+                plan=plan,
+                stage=stage,
+                effective_quotas=effective_quotas,
+                endpoints=endpoints,
+                dl_workers=dl_workers,
+                rust_threads=rust_threads,
+                headroom=headroom,
+                delete_raw=delete_raw,
+                dry_run=False,
+                extra_targets=extra_targets,
+            )
+            out_jsonl.unlink(missing_ok=True)
+            report_json.unlink(missing_ok=True)
+            bucket_dir = STAGING_DIR / f"buckets_{stage}"
+            if bucket_dir.exists():
+                shutil.rmtree(bucket_dir, ignore_errors=True)
+            rep = _run_stage_assemble(
+                plan, stage, effective_quotas, selected_zsts,
+                rust_threads, sort_concurrency, export_fp128, exclude_fp128,
+                out_jsonl, report_json,
+            )
 
     # Compile to aligned 1GiB Parquet using existing dataset_compiler
     # v3_wsd_builder emits a uniform 9-column schema on every row, so --pre-scan false
@@ -1078,7 +1173,8 @@ def main() -> None:
     p.add_argument("--download-workers", type=int, default=32, help="Concurrent HTTP download workers per wave (shards x range slices)")
     p.add_argument("--rust-threads", type=int, default=24, help="Rayon threads for v3_wsd_builder")
     p.add_argument("--sort-concurrency", type=int, default=4, help="Parallel 64-bucket in-memory sorts (keep <=4 for 50GB RAM)")
-    p.add_argument("--headroom", type=float, default=1.03, help="Collection safety margin over quota for cross-shard dedup")
+    p.add_argument("--headroom", type=float, default=1.12, help="Collection safety margin over quota for cross-shard/cross-stage dedup")
+    p.add_argument("--max-backfill-rounds", type=int, default=2, help="Maximum post-dedup backfill rounds for components with remaining upstream shards")
     p.add_argument("--delete-raw-after-clean", action="store_true", help="Delete raw downloaded shard after verified .jsonl.zst creation")
     p.add_argument("--keep-jsonl", action="store_true", help="Keep intermediate uncompressed .jsonl after Parquet verification")
     p.add_argument("--hf-endpoint", default="https://hf-mirror.com", help="Primary HuggingFace mirror/endpoint (default: https://hf-mirror.com)")
@@ -1146,6 +1242,11 @@ def main() -> None:
             export_fp128=decay_fp if stage == "decay" else None,
             exclude_fp128=decay_fp if stage == "stable" and decay_fp.exists() else None,
             keep_jsonl=args.keep_jsonl,
+            endpoints=endpoints,
+            dl_workers=args.download_workers,
+            headroom=args.headroom,
+            delete_raw=args.delete_raw_after_clean,
+            max_backfill_rounds=args.max_backfill_rounds,
         )
         reports[stage] = rep
 

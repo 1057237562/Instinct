@@ -59,5 +59,5 @@ def test_ui_computes_metrics_from_file(tmp_path):
     app.selectbox(key='pass_k_values').select('1,2,10')
     next(button for button in app.button if button.label == '计算 pass@K').click().run()
     assert not app.exception
-    assert {metric.label: metric.value for metric in app.metric} == {'pass@1': '50.00%', 'pass@2': '100.00%'}
+    assert {metric.label: metric.value for metric in app.tabs[2].metric} == {'pass@1': '50.00%', 'pass@2': '100.00%'}
     assert any('样本不足' in warning.value for warning in app.warning)
