@@ -19,6 +19,7 @@ import numpy as np
 from trainer.sharded_xz_reader import (
     ShardedXZReader,
     is_http_url,
+    prune_consumed_xz_shards,
 )
 
 
@@ -164,6 +165,24 @@ class ShardedXZPretrain:
         if self._active_reader is not None:
             self._active_reader.close()
             self._active_reader = None
+
+    def prune_consumed_shards(
+        self,
+        persisted_shard_idx: int,
+        *,
+        step: Optional[int] = None,
+        quiet: bool = False,
+    ) -> tuple[list[str], int]:
+        """Delete local source ``.bin.xz`` shards strictly below ``persisted_shard_idx``."""
+        if self.relay_base_url is not None or self.source is None:
+            return [], 0
+        return prune_consumed_xz_shards(
+            self.source,
+            self.manifest,
+            persisted_shard_idx,
+            step=step,
+            quiet=quiet,
+        )
 
     def batches(self, epoch: int, cursor: Any = None) -> Iterator[tuple[dict[str, int], tuple[np.ndarray, ...]]]:
         """Yield ``(after_cursor_meta, batch_tuple)`` for ``train_cublas.py``.

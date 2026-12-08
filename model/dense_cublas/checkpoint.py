@@ -219,7 +219,7 @@ def save(path,*args,**kwargs):
     write(path,snapshot(*args,**kwargs))
 
 
-def _write_training(resume, weights, adapter, arrays, report):
+def _write_training(resume, weights, adapter, arrays, report, on_complete=None):
     started = perf_counter()
     if weights is not None:
         info = json.loads(str(arrays['__metadata__']))
@@ -248,6 +248,8 @@ def _write_training(resume, weights, adapter, arrays, report):
     if report:
         print(f'[Native Checkpoint] step={report} background write completed in '
               f'{perf_counter() - started:.2f}s', flush=True)
+    if on_complete is not None:
+        on_complete()
 
 
 class AsyncCheckpointer:
@@ -267,7 +269,8 @@ class AsyncCheckpointer:
         if self.executor:self.pending=self.executor.submit(write,path,arrays)
         else:write(path,arrays)
     def save_training(self, resume, model, optimizer, progress, rng,
-                      extra_models=None, extra_optimizers=None, *, weights=None, adapter=None):
+                      extra_models=None, extra_optimizers=None, *, weights=None, adapter=None,
+                      on_complete=None):
         self.flush()
         started = perf_counter()
         arrays = snapshot(model, optimizer, progress, rng, extra_models, extra_optimizers, _slab_holder=self._slab)
@@ -276,9 +279,9 @@ class AsyncCheckpointer:
             size = sum(array.nbytes for array in arrays.values()) / 2**30
             print(f'[Native Checkpoint] step={step} staged {size:.2f} GiB in '
                   f'{perf_counter() - started:.2f}s; writing in background', flush=True)
-            self.pending = self.executor.submit(_write_training, resume, weights, adapter, arrays, step)
+            self.pending = self.executor.submit(_write_training, resume, weights, adapter, arrays, step, on_complete)
         else:
-            _write_training(resume, weights, adapter, arrays, None)
+            _write_training(resume, weights, adapter, arrays, None, on_complete)
 
     def __exit__(self,*exc):
         try:self.flush()

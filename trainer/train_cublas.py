@@ -41,7 +41,7 @@ def parser():
     p.add_argument('--kv_cache_dtype',choices=['fp32','bf16','fp16','fp8_e4m3','fp8_e5m2'],default='fp32')
     p.add_argument('--fp8',choices=['auto','0','1'],default='auto')
     p.add_argument('--fp8_filter',choices=['auto','eligible'],default='eligible')
-    p.add_argument('--compute_profile',choices=['tensorwise','v2_mxfp8','v2_mxfp8_sft'],default='tensorwise',
+    p.add_argument('--compute_profile',choices=['tensorwise','v2_mxfp8','v2_mxfp8_sft','v2_mxfp8_16k'],default='tensorwise',
                    help='Native compute policy; v2_mxfp8 enables the validated SM120 V2 production path')
     p.add_argument('--muon_mantissa',type=int,choices=[0,1],default=0)
     p.add_argument('--muon_momentum_dtype',choices=['fp32','bf16'],default='fp32')
@@ -79,6 +79,8 @@ def parser():
     p.add_argument('--relay_bearer_token','--bearer-token',dest='relay_bearer_token',default=None,help='Optional Authorization Bearer token for --relay_base_url')
     p.add_argument('--xz_cache_dir','--cache-dir',dest='xz_cache_dir',default=None,help='Ring-buffer cache dir for .bin.xz shards (default: /dev/shm on Linux)')
     p.add_argument('--xz_prefetch_shards','--prefetch-shards',dest='xz_prefetch_shards',type=int,default=2,help='Upcoming .bin.xz shards to prefetch (ring holds 1 + N)')
+    p.add_argument('--delete_consumed_xz_shards','--delete-consumed-xz-shards',dest='delete_consumed_xz_shards',action='store_true',
+                   help='Delete local source .bin.xz shards strictly below the latest persisted resume checkpoint cursor (single-epoch, single-GPU only; preserves manifest.json)')
     p.add_argument('--from_weight',default='auto');p.add_argument('--from_student_weight',default=None);p.add_argument('--from_teacher_weight',default=None)
     p.add_argument('--from_resume',type=int,default=0);p.add_argument('--resume_path')
     p.add_argument('--legacy_batch_size',type=int);p.add_argument('--legacy_accumulation_steps',type=int)
@@ -94,6 +96,8 @@ def parser():
                    help='Async CUDA pool retention threshold in MiB, not a memory cap; omitted preserves the driver setting')
     p.add_argument('--selective_cache_mib',type=int)
     p.add_argument('--selective_cache_by_seq',default='',help='Optional per-bucket saved-output MiB, e.g. 3072:768,4096:1024')
+    p.add_argument('--ckpt5_hybrid_layers',type=int,default=None,
+                   help='Number of early layers using hybrid ckpt4 ReplayCache under --use_grad_checkpoint 5 (default: L//4 when L>=16 else 0)')
     p.add_argument('--workspace_mib',type=int,default=32);p.add_argument('--candidates',type=int,default=8)
     p.add_argument('--tune',action='store_true');p.add_argument('--overlap_dw',action='store_true');p.add_argument('--dw_sm_target',type=int,default=0)
     p.add_argument('--beta',type=float,default=.1);p.add_argument('--alpha',type=float,default=.5);p.add_argument('--temperature',type=float,default=1.)
@@ -137,6 +141,12 @@ def read_config(args):
     if args.muon_workspace_mb<=0 or args.muon_batch_size<1:raise ValueError('invalid Muon chunk limits')
     if request.model['use_grad_checkpoint'] in (3,4,5) and (args.fuse_projections or args.train_type=='lora'):
         raise ValueError('native ckpt3/4/5 require separate Dense projections without LoRA')
+    if getattr(args,'ckpt5_hybrid_layers',None) is not None:
+        if request.model['use_grad_checkpoint']!=5:
+            raise ValueError('--ckpt5_hybrid_layers requires --use_grad_checkpoint 5')
+        n_layers=request.model['num_hidden_layers']
+        if type(args.ckpt5_hybrid_layers) is not int or not 0<=args.ckpt5_hybrid_layers<=n_layers:
+            raise ValueError(f'--ckpt5_hybrid_layers must be between 0 and {n_layers}')
     if args.length_bucket<0:raise ValueError('length_bucket must be nonnegative')
     if args.copy_prefetch and args.train_type in ('ppo','grpo','agent'):raise ValueError('copy_prefetch expects supervised token batches')
     if args.cuda_graph and (args.train_type not in ('pretrain','full_sft','lora') or args.copy_prefetch):raise ValueError('CUDA Graph supports supervised CE; use its fixed input uploads without copy_prefetch')
@@ -298,6 +308,8 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
     if xz_source:
         if args.train_type!='pretrain':
             raise ValueError('sharded .bin.xz format is currently supported for pretrain only')
+        if getattr(args,'delete_consumed_xz_shards',False) and args.epochs>1:
+            raise ValueError('--delete_consumed_xz_shards requires --epochs 1')
         from model.dense_cublas.xz_data import ShardedXZPretrain
         data=ShardedXZPretrain(
             None if relay_base_url is not None else args.data_path,
@@ -340,6 +352,8 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
     with backend_context as backend, ProcessGroup(backend,args.distributed_backend) as group, loader_context as loader, checkpoint.AsyncCheckpointer(args.async_checkpoint) as saver:
         if xz_source:
             data.rank,data.world_size=group.rank,group.world
+            if getattr(args,'delete_consumed_xz_shards',False) and group.world>1:
+                raise ValueError('--delete_consumed_xz_shards currently requires world_size == 1')
         if merge_packed_pairs and (not streaming or args.compute_profile!='v2_mxfp8'
                                    or group.world!=1 or args.accumulation_steps%2):
             raise ValueError('paired microbatches require single-GPU native MXFP8 Parquet and even accumulation')
@@ -372,6 +386,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         e=Engine(backend,fp8=fp8,seed=args.seed+group.rank,fp8_filter=args.fp8_filter)
         model=Model(e,config,args.param_dtype,dtype,args.kv_cache_dtype,args.seed,muon_mantissa=args.muon_mantissa,embed_cpu_offload=args.embed_cpu_offload)
         model.fuse_projections=args.fuse_projections;model.loss_chunk_size=args.loss_chunk_size
+        model.ckpt5_hybrid_layers=getattr(args,'ckpt5_hybrid_layers',None)
         if args.loss_chunk_size<0:raise ValueError('loss_chunk_size must be nonnegative')
         if args.train_type=='lora':model.add_lora(args.lora_rank)
         name=args.lora_name or args.save_weight or args.train_type
@@ -498,7 +513,8 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         else:
             backend.profile_warmup=training_profile.prewarm(model,optimizer,profile)
         if observer:observer.start(args,backend,model,optimizer,data,progress,rng=rng)
-        print(f'Backend=cuBLASLt/Triton | mode={args.train_type} | profile={args.compute_profile} | FP8={fp8} | parameters={sum(p.size for p in model.parameters(False)):,}',flush=True)
+        ckpt_note=f' | ckpt5_hybrid={model.ckpt5_hybrid_count()}/{config["num_hidden_layers"]}' if config.get('use_grad_checkpoint')==5 else ''
+        print(f'Backend=cuBLASLt/Triton | mode={args.train_type} | profile={args.compute_profile} | FP8={fp8}{ckpt_note} | parameters={sum(p.size for p in model.parameters(False)):,}',flush=True)
         initial_steps=progress['steps']
         started=time.perf_counter();last_loss=None;stop_requested=False
         report_started=started;report_tokens=0
@@ -517,11 +533,19 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                 stop_requested=True
                 print('Pause requested; finishing the accumulated optimizer update before saving native resume state.',flush=True)
             signal.signal(signal.SIGINT,request_stop)
-        def save_all(include_weights=True):
+        def save_all(include_weights=True, *, epoch_completed=False):
             rank_weights = weights if (include_weights and group.rank == 0) else None
             adapter = weights.with_name(weights.stem+'_adapter.npz') if rank_weights and args.train_type == 'lora' else None
+            on_complete = None
+            if (xz_source and getattr(args, 'delete_consumed_xz_shards', False)
+                    and group.world == 1 and args.epochs == 1 and data.source is not None):
+                saved_step = int(progress['steps'])
+                cutoff = len(data.manifest.shards) if epoch_completed else int(progress['xz_cursor'][0])
+                if cutoff > 0:
+                    on_complete = lambda c=cutoff, s=saved_step: data.prune_consumed_shards(c, step=s)
             saver.save_training(resume, model, optimizer, progress, rng, extra_models,
-                                extra_optimizers, weights=rank_weights, adapter=adapter)
+                                extra_optimizers, weights=rank_weights, adapter=adapter,
+                                on_complete=on_complete)
         prefetch=DevicePrefetch(e,args.batch_size*(2 if args.train_type=='dpo' or merge_packed_pairs else 1),args.max_seq_len,args.copy_prefetch,fields=3 if args.packed_attention else 2)
         next_save=(progress['steps']//args.save_interval+1)*args.save_interval
         step_graph=None
@@ -673,7 +697,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                 progress.update(epoch=epoch+1,cursor=0,order=None)
                 if xz_source:progress['xz_cursor']=[0,0]
                 elif streaming:progress['parquet_cursor']=dict(group=0,batch=0)
-                save_all()
+                save_all(epoch_completed=(epoch+1>=args.epochs))
         finally:
             prefetch.close()
             saver.flush()

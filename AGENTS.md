@@ -30,6 +30,23 @@ hardware and precision; partial JSON reports do not establish a completed run.
   trainer arguments or shipped presets also require WebUI/relay parity checks
   described below; do not copy defaults into a second catalog.
 
+## Recorded badcases (do not repeat)
+
+Keep this section near the top of `AGENTS.md` so prompt truncation never hides it.
+
+### 1. 2026-12-08 — PowerShell 5.1 quote stripping over `ssh.exe` triggered AutoDL `shutdown` during live Stage 1 pretraining
+- **What happened**: A read-only inspection ran `ssh ... $cmd` from Windows PowerShell 5.1 where `$cmd` contained `ps -ef | grep -E "python|train_cublas|v3_|shutdown|supervisor|launch|run_"`. PowerShell 5.1 does **not** escape embedded `"` when building the Win32 command line for native `.exe` binaries (`ssh.exe`). The inner double quotes were stripped before reaching remote `bash`, turning the regex into an unquoted pipeline: `ps -ef | grep -E python | train_cublas | v3_ | shutdown | ...`. On AutoDL containers, `/usr/bin/shutdown` takes effect **immediately** even with zero arguments (no `+1 min` systemd grace window), powering off the container and killing the live V3 1B Stage 1 training process without saving unsaved steps.
+- **Mandatory rules for remote SSH from Windows PowerShell 5.1**:
+  1. **Never pass embedded double quotes, regex pipes (`|`), `;`, `$()`, backticks, or multi-line shell scripts in a raw PowerShell variable argument to `ssh.exe`** (or any other native `.exe`).
+  2. **Filter locally for read-only inspection**: run minimal, pipe-free remote commands (e.g., `ps -ef`, `cat <path>`, `ls -lh <dir>`, `df -h <path>`) and filter output locally with PowerShell `Select-String` or Python.
+  3. **Never include destructive command names** (`shutdown`, `poweroff`, `reboot`, `halt`, `kill`, `pkill`, `killall`, `rm`) inside remote `grep`/`awk`/`sed` patterns on a live training host; match locally instead.
+  4. **When a multi-step remote command is genuinely required**, encode the UTF-8 LF script as ASCII base64 (`[A-Za-z0-9+/=]`, zero shell metacharacters) and run it via Python `subprocess.run(["ssh", ..., f"printf %s {b64} | base64 -d | bash"])` — and always log/check `$LASTEXITCODE` / return code without swallowing stderr in `try/finally`.
+  5. **Treat AutoDL `/usr/bin/shutdown` as instant hard power-off** with zero grace period and no trainer pause/save hook.
+
+### 2. 2026-12-08 — Unescaped `->` and missing space before `%*` in Windows `.bat` launchers
+- **What happened**: `start_upload_v3_xz_remote.bat` had `echo -> root@connect.westc.seetacloud.com:11015` (unescaped `>` created a stray empty `root@connect.westc.seetacloud.com` file via NTFS alternate data stream redirection) and `--workers 16%*` (concatenated `--workers 16--stage decay` whenever CLI flags were passed).
+- **Mandatory rule**: In `.bat` `echo` lines, always escape `>`, `<`, `|`, and `&` with `^` (`-^>`). Always put a space before `%*` (`--flag value %*`). Smoke-test new/edited `.bat` files with `cmd /c "echo.| <script>.bat --help"` and verify no stray files were created.
+
 ## Project layout
 
 Four categories; root entry points (`eval_llm.py`, `eval_*.py`, `run_recurrsive.py`,

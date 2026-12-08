@@ -866,3 +866,140 @@ assert 'torch' not in sys.modules
     res = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
 
+
+def test_prune_consumed_xz_shards_preserves_manifest_fingerprint_and_resume(tmp_path: Path):
+    from model.dense_cublas.xz_data import ShardedXZPretrain
+
+    out_dir, _, manifest = _make_test_shards(tmp_path, n_tokens=1500, tokens_per_shard=300)
+    assert len(manifest["shards"]) == 5
+
+    loader = ShardedXZPretrain(
+        out_dir,
+        seq_len=32,
+        batch_size=2,
+        cache_dir=tmp_path / "cache_before",
+        prefetch_shards=1,
+        packed_attention=True,
+    )
+    orig_fp = loader.fingerprint
+    with loader:
+        full = list(loader.batches(0))
+
+    # Pick a persisted cursor inside shard 2
+    cut = next(i for i, (m, _) in enumerate(full) if m["shard_idx"] == 2)
+    saved_cursor = [full[cut][0]["shard_idx"], full[cut][0]["token_offset"]]
+
+    # Cutoff <= 0 is a no-op
+    assert loader.prune_consumed_shards(0, quiet=True) == ([], 0)
+
+    deleted, freed = loader.prune_consumed_shards(saved_cursor[0], step=123, quiet=True)
+    assert deleted == ["shard_0000.bin.xz", "shard_0001.bin.xz"]
+    assert freed > 0
+    assert (out_dir / "manifest.json").is_file()
+    assert not (out_dir / "shard_0000.bin.xz").exists()
+    assert not (out_dir / "shard_0001.bin.xz").exists()
+    for idx in (2, 3, 4):
+        assert (out_dir / f"shard_{idx:04d}.bin.xz").is_file()
+
+    # Re-probing after deletion preserves exact fingerprint and resumes identically
+    resumed_loader = ShardedXZPretrain(
+        out_dir,
+        seq_len=32,
+        batch_size=2,
+        cache_dir=tmp_path / "cache_after",
+        prefetch_shards=1,
+        packed_attention=True,
+    )
+    assert resumed_loader.fingerprint == orig_fp
+    with resumed_loader:
+        resumed = list(resumed_loader.batches(0, saved_cursor))
+    expected_tail = full[cut + 1 :]
+    assert len(resumed) == len(expected_tail)
+    for (m_exp, b_exp), (m_got, b_got) in zip(expected_tail, resumed):
+        assert (m_got["shard_idx"], m_got["token_offset"]) == (m_exp["shard_idx"], m_exp["token_offset"])
+        for a_e, a_g in zip(b_exp, b_got):
+            np.testing.assert_array_equal(a_g, a_e)
+
+    # Idempotent re-prune does nothing; end-of-epoch cutoff cleans remaining shards but keeps manifest.json
+    assert resumed_loader.prune_consumed_shards(2, quiet=True) == ([], 0)
+    deleted_rest, freed_rest = resumed_loader.prune_consumed_shards(len(manifest["shards"]), quiet=True)
+    assert deleted_rest == ["shard_0002.bin.xz", "shard_0003.bin.xz", "shard_0004.bin.xz"]
+    assert freed_rest > 0
+    assert (out_dir / "manifest.json").is_file()
+
+
+def test_async_checkpointer_on_complete_ordering_and_failure_safety(tmp_path: Path, monkeypatch):
+    from model.dense_cublas import checkpoint as ckpt_mod
+
+    events: list[str] = []
+
+    def fake_snapshot(*args, **kwargs):
+        return {"__metadata__": np.asarray(json.dumps({"progress": {"steps": 16}}))}
+
+    def fake_write(path, arrays):
+        events.append(f"write:{Path(path).name}")
+
+    monkeypatch.setattr(ckpt_mod, "snapshot", fake_snapshot)
+    monkeypatch.setattr(ckpt_mod, "write", fake_write)
+
+    for enabled in (False, True):
+        events.clear()
+        with ckpt_mod.AsyncCheckpointer(enabled=enabled) as saver:
+            saver.save_training(
+                tmp_path / "resume.npz",
+                None,
+                None,
+                {"steps": 16},
+                None,
+                weights=tmp_path / "weights.npz",
+                on_complete=lambda: events.append("prune"),
+            )
+            saver.flush()
+        assert events == ["write:weights.npz", "write:resume.npz", "prune"]
+
+    # If resume write fails, on_complete must NOT run
+    def failing_write(path, arrays):
+        events.append(f"write:{Path(path).name}")
+        if Path(path).name == "resume.npz":
+            raise OSError("disk full")
+
+    monkeypatch.setattr(ckpt_mod, "write", failing_write)
+    events.clear()
+    with pytest.raises(OSError, match="disk full"):
+        with ckpt_mod.AsyncCheckpointer(enabled=True) as saver:
+            saver.save_training(
+                tmp_path / "resume.npz",
+                None,
+                None,
+                {"steps": 16},
+                None,
+                on_complete=lambda: events.append("prune"),
+            )
+            saver.flush()
+    assert events == ["write:resume.npz"]
+
+
+def test_train_cublas_delete_consumed_xz_shards_flag_and_multi_epoch_guard(tmp_path: Path):
+    import trainer.train_cublas as tc
+
+    assert tc.parser().parse_args([]).delete_consumed_xz_shards is False
+    assert tc.parser().parse_args(["--delete_consumed_xz_shards"]).delete_consumed_xz_shards is True
+    assert tc.parser().parse_args(["--delete-consumed-xz-shards"]).delete_consumed_xz_shards is True
+
+    out_dir, _, _ = _make_test_shards(tmp_path, n_tokens=600, tokens_per_shard=300)
+    args = tc.parser().parse_args([
+        "--train_type", "pretrain",
+        "--data_path", str(out_dir),
+        "--tokenizer_path", "./model_v3",
+        "--epochs", "2",
+        "--max_seq_len", "32",
+        "--batch_size", "2",
+        "--hidden_size", "64",
+        "--num_hidden_layers", "1",
+        "--from_weight", "none",
+        "--delete_consumed_xz_shards",
+    ])
+    with pytest.raises(ValueError, match="requires --epochs 1"):
+        tc.train(args)
+
+

@@ -16,6 +16,10 @@ checkpoints/
 *.onnx
 *.bin
 
+# ===== 外部预训练模型（OPD 教师模型 / Reward Model，只入库顶层 README.md） =====
+models/**
+!models/README.md
+
 # ===== 数据集（大文件，从 ModelScope / HuggingFace 单独下载）=====
 # dataset/ 只入库 README 等说明文件（Python 代码放在 scripts/data_loader/ 和 scripts/data_builder/），数据本体全部忽略（黑名单改为白名单）
 dataset/**

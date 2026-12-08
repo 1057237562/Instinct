@@ -1,4 +1,4 @@
-use crate::quality::shuffle_key_128;
+use crate::quality::{shuffle_key_128, token_length_bucket};
 use anyhow::{bail, Context, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,12 @@ pub struct AssembleReport {
     pub component_rows: BTreeMap<String, u64>,
     pub component_tokens: BTreeMap<String, u64>,
     pub domain_tokens: BTreeMap<String, u64>,
+    #[serde(default)]
+    pub domain_length_buckets: BTreeMap<String, BTreeMap<String, u64>>,
+    #[serde(default)]
+    pub domain_length_bucket_tokens: BTreeMap<String, BTreeMap<String, u64>>,
+    #[serde(default)]
+    pub component_length_buckets: BTreeMap<String, BTreeMap<String, u64>>,
     pub quota_deficits: BTreeMap<String, u64>,
     pub mixing_audit_passed: bool,
     pub mixing_max_domain_error: f64,
@@ -65,6 +71,12 @@ struct AssembleState {
     comp_rows: BTreeMap<String, u64>,
     comp_tokens: BTreeMap<String, u64>,
     domain_tokens: BTreeMap<String, u64>,
+    #[serde(default)]
+    domain_length_buckets: BTreeMap<String, BTreeMap<String, u64>>,
+    #[serde(default)]
+    domain_length_bucket_tokens: BTreeMap<String, BTreeMap<String, u64>>,
+    #[serde(default)]
+    component_length_buckets: BTreeMap<String, BTreeMap<String, u64>>,
     quota_deficits: BTreeMap<String, u64>,
     dup_skipped: u64,
     cross_excluded: u64,
@@ -276,7 +288,7 @@ fn load_fp128_set(path: &Path) -> Result<HashSet<u128>> {
     Ok(set)
 }
 
-fn save_fp128_set(path: &Path, set: &HashSet<u128>) -> Result<()> {
+pub(crate) fn save_fp128_set(path: &Path, set: &HashSet<u128>) -> Result<()> {
     if let Some(p) = path.parent() {
         fs::create_dir_all(p)?;
     }
@@ -342,6 +354,9 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
         let mut comp_rows: BTreeMap<String, u64> = BTreeMap::new();
         let mut comp_tokens: BTreeMap<String, u64> = BTreeMap::new();
         let mut domain_tokens: BTreeMap<String, u64> = BTreeMap::new();
+        let mut domain_length_buckets: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
+        let mut domain_length_bucket_tokens: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
+        let mut component_length_buckets: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
         let mut stage_domain_rows: BTreeMap<String, u64> = BTreeMap::new();
         let mut quota_deficits: BTreeMap<String, u64> = BTreeMap::new();
         let mut dup_skipped = 0u64;
@@ -410,6 +425,22 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
 
                     c_tok += tok;
                     c_row += 1;
+                    let lb = token_length_bucket(tok);
+                    *domain_length_buckets
+                        .entry(comp.domain.clone())
+                        .or_default()
+                        .entry(lb.to_string())
+                        .or_insert(0) += 1;
+                    *domain_length_bucket_tokens
+                        .entry(comp.domain.clone())
+                        .or_default()
+                        .entry(lb.to_string())
+                        .or_insert(0) += tok;
+                    *component_length_buckets
+                        .entry(comp.component_id.clone())
+                        .or_default()
+                        .entry(lb.to_string())
+                        .or_insert(0) += 1;
                     total_rows += 1;
                     total_tokens += tok;
                     total_bytes_expected += (line_bytes.len() + 1) as u64;
@@ -456,6 +487,9 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
             comp_rows,
             comp_tokens,
             domain_tokens,
+            domain_length_buckets,
+            domain_length_bucket_tokens,
+            component_length_buckets,
             quota_deficits,
             dup_skipped,
             cross_excluded,
@@ -710,6 +744,9 @@ pub fn run_assemble(manifest_path: &Path) -> Result<AssembleReport> {
         component_rows: state.comp_rows,
         component_tokens: state.comp_tokens,
         domain_tokens: state.domain_tokens,
+        domain_length_buckets: state.domain_length_buckets,
+        domain_length_bucket_tokens: state.domain_length_bucket_tokens,
+        component_length_buckets: state.component_length_buckets,
         quota_deficits: state.quota_deficits,
         mixing_audit_passed: mixing_passed,
         mixing_max_domain_error: max_err,
@@ -847,6 +884,9 @@ mod tests {
             comp_rows: rep_ref.component_rows.clone(),
             comp_tokens: rep_ref.component_tokens.clone(),
             domain_tokens: rep_ref.domain_tokens.clone(),
+            domain_length_buckets: rep_ref.domain_length_buckets.clone(),
+            domain_length_bucket_tokens: rep_ref.domain_length_bucket_tokens.clone(),
+            component_length_buckets: rep_ref.component_length_buckets.clone(),
             quota_deficits: rep_ref.quota_deficits.clone(),
             dup_skipped: rep_ref.duplicate_rows_skipped,
             cross_excluded: rep_ref.cross_stage_excluded_rows,
@@ -931,6 +971,9 @@ mod tests {
             comp_rows: rep_ref.component_rows.clone(),
             comp_tokens: rep_ref.component_tokens.clone(),
             domain_tokens: rep_ref.domain_tokens.clone(),
+            domain_length_buckets: rep_ref.domain_length_buckets.clone(),
+            domain_length_bucket_tokens: rep_ref.domain_length_bucket_tokens.clone(),
+            component_length_buckets: rep_ref.component_length_buckets.clone(),
             quota_deficits: rep_ref.quota_deficits.clone(),
             dup_skipped: rep_ref.duplicate_rows_skipped,
             cross_excluded: rep_ref.cross_stage_excluded_rows,
@@ -1084,7 +1127,80 @@ mod tests {
         assert_eq!(rep.total_rows, 5);
         assert_eq!(rep.cross_stage_excluded_rows, 3);
         assert_eq!(rep.duplicate_rows_skipped, 2);
+        assert_eq!(
+            rep.domain_length_buckets
+                .get("code")
+                .and_then(|m| m.get("0-4k"))
+                .copied(),
+            Some(5)
+        );
+        assert_eq!(
+            rep.domain_length_bucket_tokens
+                .get("code")
+                .and_then(|m| m.get("0-4k"))
+                .copied(),
+            Some(500)
+        );
+        assert_eq!(
+            rep.component_length_buckets
+                .get("c_stable")
+                .and_then(|m| m.get("0-4k"))
+                .copied(),
+            Some(5)
+        );
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_assemble_tracks_16k_length_buckets() {
+        let dir = make_temp_dir("len_buckets");
+        let shard = dir.join("comp.jsonl.zst");
+        {
+            let f = File::create(&shard).unwrap();
+            let mut enc = zstd::stream::write::Encoder::new(f, 1).unwrap();
+            for (i, tok) in [2000u64, 4096, 6000, 12000, 16384, 18000].into_iter().enumerate() {
+                let dig = Sha256::digest(format!("lb:{i}").as_bytes());
+                let id_u128 = u128::from_be_bytes(dig[0..16].try_into().unwrap());
+                writeln!(
+                    enc,
+                    "{{\"text\":\"row {i}\",\"token_count\":{tok},\"domain\":\"code_comp\",\"text_id\":\"{id_u128:032x}\"}}"
+                )
+                .unwrap();
+            }
+            enc.finish().unwrap();
+        }
+        let mp = dir.join("manifest.json");
+        fs::write(
+            &mp,
+            serde_json::to_vec_pretty(&serde_json::json!({
+                "stage_name": "decay_lb",
+                "seed": 42u64,
+                "output_jsonl": dir.join("out.jsonl"),
+                "bucket_dir": dir.join("b"),
+                "report_json": dir.join("rep.json"),
+                "export_fp128": null,
+                "exclude_fp128": null,
+                "sort_concurrency": 2usize,
+                "components": [{
+                    "component_id": "s2:comp:rstar",
+                    "domain": "code_comp",
+                    "quota": 100000u64,
+                    "shard_zsts": [shard],
+                }],
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let rep = run_assemble(&mp).unwrap();
+        let rows = rep.domain_length_buckets.get("code_comp").unwrap();
+        assert_eq!(rows.get("0-4k").copied(), Some(2));
+        assert_eq!(rows.get("4k-8k").copied(), Some(1));
+        assert_eq!(rows.get("8k-16k").copied(), Some(2));
+        assert_eq!(rows.get(">16k").copied(), Some(1));
+        let toks = rep.domain_length_bucket_tokens.get("code_comp").unwrap();
+        assert_eq!(toks.get("0-4k").copied(), Some(6096));
+        assert_eq!(toks.get("8k-16k").copied(), Some(28384));
         let _ = fs::remove_dir_all(&dir);
     }
 }

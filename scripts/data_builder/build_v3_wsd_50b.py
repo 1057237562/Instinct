@@ -38,15 +38,74 @@ RAW_DIR = WORK / "raw"
 CLEAN_DIR = WORK / "clean"
 STAGING_DIR = WORK / "staging"
 PAUSE_FILE = WORK / ".pause_request"
+DEFAULT_OCR_QUESTIONS = STAGING_DIR / "ocr_hydrate" / "ocr_questions.jsonl"
 
 V3_BUILDER_EXE = ROOT / "scripts/data_builder/v3_wsd_builder/target/release/v3_wsd_builder.exe"
 COMPILER_EXE = ROOT / "dataset_compiler/target/release/dataset_compiler.exe"
 USER_AGENT = "Instinct-V3-WSD-Builder/1.0"
+LENGTH_BUCKET_ORDER = ("0-4k", "4k-8k", "8k-16k", ">16k")
 
 
 LOG_PATH = WORK / "build.log"
+_LOG_TO_FILE = True
 _ACTIVE_METER_LOCK = threading.Lock()
 _ACTIVE_METER: "WaveSpeedMeter | None" = None
+
+
+def _resolve_repo_path(path: Path | str) -> Path:
+    p = Path(path)
+    return p if p.is_absolute() else (ROOT / p)
+
+
+def stage_dirs(plan: dict, stage: str) -> dict[str, Path]:
+    """Return isolated working directories for ``stage``, falling back to legacy globals."""
+    st_cfg = (plan.get("stages") or {}).get(stage) or {}
+    work_dir = _resolve_repo_path(st_cfg["work_dir"]) if st_cfg.get("work_dir") else WORK
+    raw_dir = _resolve_repo_path(st_cfg["raw_dir"]) if st_cfg.get("raw_dir") else RAW_DIR
+    clean_dir = _resolve_repo_path(st_cfg["clean_dir"]) if st_cfg.get("clean_dir") else CLEAN_DIR
+    staging_dir = _resolve_repo_path(st_cfg["staging_dir"]) if st_cfg.get("staging_dir") else STAGING_DIR
+    return {
+        "work_dir": work_dir,
+        "raw_dir": raw_dir,
+        "clean_dir": clean_dir,
+        "staging_dir": staging_dir,
+        "log_path": (work_dir / "build.log") if st_cfg.get("work_dir") else LOG_PATH,
+    }
+
+
+def stage_max_tokens(plan: dict, stage: str, comp: dict | None = None) -> int:
+    """Resolve effective whole-document ``max_tokens`` for a stage or component."""
+    st_cfg = (plan.get("stages") or {}).get(stage) or {}
+    by_stage = plan.get("max_tokens_by_stage") or {}
+    for cand in (
+        comp.get("max_tokens") if comp else None,
+        st_cfg.get("max_tokens"),
+        by_stage.get(stage),
+        plan.get("max_tokens"),
+    ):
+        if cand is not None:
+            val = int(cand)
+            if val <= 0:
+                raise ValueError(f"Invalid max_tokens={val} for stage={stage!r}")
+            return val
+    raise ValueError(f"Plan is missing max_tokens for stage={stage!r}")
+
+
+def resolve_summary_path(plan: dict, stages_to_run: list[str]) -> Path:
+    """Return versioned summary JSON path without ever clobbering the legacy 50B summary."""
+    stages_cfg = plan.get("stages") or {}
+    if len(stages_to_run) == 1:
+        custom = (stages_cfg.get(stages_to_run[0]) or {}).get("summary_json")
+        if custom:
+            return _resolve_repo_path(custom)
+    for st in stages_to_run:
+        custom = (stages_cfg.get(st) or {}).get("summary_json")
+        if custom:
+            return _resolve_repo_path(custom)
+    if int(plan.get("schema_version") or 1) >= 2:
+        name = re.sub(r"[^A-Za-z0-9._-]+", "_", str(plan.get("name") or "v3_wsd_v2"))
+        return ROOT / f"dataset/{name}.summary.json"
+    return ROOT / "dataset/pretrain_v3_wsd_50b.summary.json"
 
 
 def _fmt_bytes(n: float) -> str:
@@ -196,12 +255,13 @@ def log(msg: str) -> None:
         if _ACTIVE_METER is not None:
             _ACTIVE_METER.clear_line_unlocked()
         print(line, flush=True)
-    try:
-        LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with LOG_PATH.open("a", encoding="utf-8") as f:
-            f.write(line + "\n")
-    except OSError:
-        pass
+    if _LOG_TO_FILE:
+        try:
+            LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with LOG_PATH.open("a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        except OSError:
+            pass
 
 
 def slug(comp_id: str) -> str:
@@ -700,8 +760,8 @@ def download_shard_resumable(
     return dest
 
 
-def load_component_progress(comp: dict) -> tuple[dict[str, dict], int]:
-    cdir = CLEAN_DIR / slug(comp["id"])
+def load_component_progress(comp: dict, clean_dir: Path | None = None) -> tuple[dict[str, dict], int]:
+    cdir = (clean_dir or CLEAN_DIR) / slug(comp["id"])
     done: dict[str, dict] = {}
     total_tokens = 0
     if not cdir.exists():
@@ -718,10 +778,135 @@ def load_component_progress(comp: dict) -> tuple[dict[str, dict], int]:
     return done, total_tokens
 
 
+def aggregate_stage_filter_audit(
+    plan: dict,
+    stage: str,
+    clean_dir: Path | None = None,
+) -> dict:
+    """Aggregate per-shard `.stats.json` filter, hygiene, and length-bucket metrics for a stage."""
+    base_clean = clean_dir if clean_dir is not None else stage_dirs(plan, stage)["clean_dir"]
+    comps = [c for c in plan.get("components", []) if c.get("stage") == stage]
+
+    pinned_revisions: dict[str, dict] = {}
+    comp_summaries: dict[str, dict] = {}
+    rej_total: dict[str, int] = {}
+    lb_by_domain: dict[str, dict[str, int]] = {}
+    lbt_by_domain: dict[str, dict[str, int]] = {}
+    total_shards = 0
+    total_in = 0
+    total_kept = 0
+    total_toks = 0
+    total_hydrated = 0
+    code_comp_in = 0
+
+    def _ordered_buckets(raw: dict[str, int]) -> dict[str, int]:
+        out = {k: int(raw.get(k, 0)) for k in LENGTH_BUCKET_ORDER}
+        for k in sorted(raw):
+            if k not in out:
+                out[k] = int(raw[k])
+        return out
+
+    for comp in comps:
+        cid = comp["id"]
+        domain = comp["domain"]
+        pinned_revisions[cid] = {
+            "repo": comp["repo"],
+            "revision": comp["revision"],
+            "adapter": comp["adapter"],
+            "domain": domain,
+            "license": comp.get("license", ""),
+            "quota": int(comp["quota"]),
+            "max_tokens": stage_max_tokens(plan, stage, comp),
+            **({"weight_bps": int(comp["weight_bps"])} if "weight_bps" in comp else {}),
+        }
+        c_in = 0
+        c_kept = 0
+        c_toks = 0
+        c_hyd = 0
+        c_shards = 0
+        c_rej: dict[str, int] = {}
+        c_lb: dict[str, int] = {}
+        c_lbt: dict[str, int] = {}
+        cdir = base_clean / slug(cid)
+        if cdir.exists():
+            for sf in sorted(cdir.glob("*.stats.json")):
+                try:
+                    st = json.loads(sf.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                c_shards += 1
+                c_in += int(st.get("input_rows") or 0)
+                c_kept += int(st.get("kept_rows") or 0)
+                c_toks += int(st.get("kept_tokens") or 0)
+                c_hyd += int(st.get("hydrated_rows") or 0)
+                for rk, rv in (st.get("rejections") or {}).items():
+                    iv = int(rv)
+                    c_rej[rk] = c_rej.get(rk, 0) + iv
+                    rej_total[rk] = rej_total.get(rk, 0) + iv
+                for bk, bv in (st.get("length_buckets") or {}).items():
+                    iv = int(bv)
+                    c_lb[bk] = c_lb.get(bk, 0) + iv
+                    dom_m = lb_by_domain.setdefault(domain, {})
+                    dom_m[bk] = dom_m.get(bk, 0) + iv
+                for bk, bv in (st.get("length_bucket_tokens") or {}).items():
+                    iv = int(bv)
+                    c_lbt[bk] = c_lbt.get(bk, 0) + iv
+                    dom_m = lbt_by_domain.setdefault(domain, {})
+                    dom_m[bk] = dom_m.get(bk, 0) + iv
+
+        total_shards += c_shards
+        total_in += c_in
+        total_kept += c_kept
+        total_toks += c_toks
+        total_hydrated += c_hyd
+        if domain == "code_comp":
+            code_comp_in += c_in
+        comp_summaries[cid] = {
+            "repo": comp["repo"],
+            "revision": comp["revision"],
+            "domain": domain,
+            "adapter": comp["adapter"],
+            "shards_processed": c_shards,
+            "input_rows": c_in,
+            "kept_rows": c_kept,
+            "kept_tokens": c_toks,
+            "hydrated_rows": c_hyd,
+            "rejections": dict(sorted(c_rej.items())),
+            "length_buckets": _ordered_buckets(c_lb),
+            "length_bucket_tokens": _ordered_buckets(c_lbt),
+        }
+
+    cot_loop_drops = sum(v for k, v in rej_total.items() if k.startswith("cot_loop_"))
+    cot_loop_rate = round(cot_loop_drops / code_comp_in, 6) if code_comp_in > 0 else 0.0
+    return {
+        "stage": stage,
+        "stage_max_tokens": stage_max_tokens(plan, stage),
+        "shards_processed": total_shards,
+        "input_rows": total_in,
+        "kept_rows": total_kept,
+        "kept_tokens": total_toks,
+        "hydrated_rows": total_hydrated,
+        "cot_loop_drops": cot_loop_drops,
+        "cot_loop_drop_rate_on_code_comp": cot_loop_rate,
+        "benchmark_13gram_overlap_drops": int(rej_total.get("benchmark_13gram_overlap", 0)),
+        "foreign_identity_claim_drops": int(rej_total.get("foreign_identity_claim", 0)),
+        "placeholder_question_drops": int(rej_total.get("placeholder_question", 0)),
+        "failed_verification_drops": int(rej_total.get("failed_verification", 0)),
+        "rejections_total": dict(sorted(rej_total.items())),
+        "length_buckets_by_domain": {d: _ordered_buckets(m) for d, m in sorted(lb_by_domain.items())},
+        "length_bucket_tokens_by_domain": {d: _ordered_buckets(m) for d, m in sorted(lbt_by_domain.items())},
+        "pinned_revisions": pinned_revisions,
+        "components": comp_summaries,
+    }
+
+
 def run_cmd(cmd: list[str], desc: str) -> None:
     log(f"[run] {desc}: {' '.join(cmd)}")
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with LOG_PATH.open("a", encoding="utf-8") as lf:
+    lf = None
+    if _LOG_TO_FILE:
+        LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        lf = LOG_PATH.open("a", encoding="utf-8")
+    try:
         proc = subprocess.Popen(
             cmd,
             cwd=str(ROOT),
@@ -736,9 +921,13 @@ def run_cmd(cmd: list[str], desc: str) -> None:
         for line in proc.stdout:
             sys.stdout.write(line)
             sys.stdout.flush()
-            lf.write(line)
-            lf.flush()
+            if lf is not None:
+                lf.write(line)
+                lf.flush()
         rc = proc.wait()
+    finally:
+        if lf is not None:
+            lf.close()
     if rc != 0:
         raise RuntimeError(f"{desc} failed with exit code {rc}")
 
@@ -746,6 +935,7 @@ def run_cmd(cmd: list[str], desc: str) -> None:
 _EST_V3_TOK_PER_BYTE = {
     "ultradata_l2": 0.28,
     "ultradata_l3": 0.20,
+    "ultradata_math_l3": 0.28,
     "stackv2_edu": 0.20,
     "finemath": 0.30,
     "megamath": 0.25,
@@ -754,6 +944,7 @@ _EST_V3_TOK_PER_BYTE = {
     "opencodereasoning": 0.08,
     "opencodereasoning_2": 0.045,
     "codeforces_cots": 0.01,
+    "rstar_coder": 0.14,
     "kodcode_v1": 0.08,
 }
 
@@ -766,6 +957,7 @@ def _estimate_wave_shards(
     remaining_shards: list[dict],
     cursor: int,
     dl_workers: int,
+    max_tokens: int = 4096,
 ) -> int:
     avail = len(remaining_shards) - cursor
     if avail <= 0:
@@ -778,6 +970,12 @@ def _estimate_wave_shards(
     tpb = _EST_V3_TOK_PER_BYTE.get(comp["adapter"], 0.20)
     if comp["adapter"] == "ultradata_l2" and float(comp.get("min_quality", 0.0)) >= 6.0:
         tpb *= 0.55
+    if max_tokens >= 16384 and comp["adapter"] in (
+        "opencodereasoning",
+        "opencodereasoning_2",
+        "codeforces_cots",
+    ):
+        tpb *= 3.5
     first_sz = max(1_000_000, int(remaining_shards[cursor].get("size") or 500_000_000))
     est_tok = max(1_000_000, int(first_sz * tpb))
     need_shards = max(1, (deficit + est_tok - 1) // est_tok)
@@ -817,20 +1015,35 @@ def acquire_stage(
     delete_raw: bool,
     dry_run: bool,
     extra_targets: dict[str, int] | None = None,
+    *,
+    ocr_questions: Path | None = None,
+    cot_loop_threshold: float | None = None,
 ) -> dict[str, list[Path]]:
+    dirs = stage_dirs(plan, stage)
+    work_dir = dirs["work_dir"]
+    raw_dir = dirs["raw_dir"]
+    clean_dir = dirs["clean_dir"]
     comps = [c for c in plan["components"] if c["stage"] == stage]
     selected_zsts: dict[str, list[Path]] = {}
+    st_max_tok = stage_max_tokens(plan, stage)
+    log(
+        f"[stage:{stage}] max_tokens={st_max_tok} | work_dir={work_dir} | "
+        f"clean_dir={clean_dir} | output={_resolve_repo_path(plan['stages'][stage]['output_parquet'])}"
+    )
 
     for comp in comps:
         cid = comp["id"]
+        comp_max_tok = stage_max_tokens(plan, stage, comp)
         quota = effective_quotas[cid]
         target_with_headroom = int(quota * headroom)
         if extra_targets and cid in extra_targets:
             target_with_headroom = max(target_with_headroom, int(extra_targets[cid]))
-        done_map, collected = load_component_progress(comp)
+        done_map, collected = load_component_progress(comp, clean_dir=clean_dir)
         log(
             f"[stage:{stage}] Component {cid:22s} | collected={collected/1e9:.4f}B / "
-            f"quota={quota/1e9:.4f}B (target={target_with_headroom/1e9:.4f}B, done_shards={len(done_map)}/{len(comp['shards'])})"
+            f"quota={quota/1e9:.4f}B (target={target_with_headroom/1e9:.4f}B, "
+            f"max_tok={comp_max_tok}, rev={comp['revision'][:10]}, "
+            f"done_shards={len(done_map)}/{len(comp['shards'])})"
         )
 
         if dry_run:
@@ -844,13 +1057,22 @@ def acquire_stage(
         while collected < target_with_headroom and cursor < len(remaining_shards):
             check_pause()
             deficit = target_with_headroom - collected
-            wave_n = _estimate_wave_shards(comp, deficit, len(done_map), collected, remaining_shards, cursor, dl_workers)
+            wave_n = _estimate_wave_shards(
+                comp,
+                deficit,
+                len(done_map),
+                collected,
+                remaining_shards,
+                cursor,
+                dl_workers,
+                max_tokens=comp_max_tok,
+            )
 
             wave = remaining_shards[cursor : cursor + wave_n]
             cursor += wave_n
             wave_idx += 1
             wave_bytes = sum(int(s["size"]) for s in wave)
-            raw_paths = [(s, RAW_DIR / slug(cid) / shard_local_name(s["path"])) for s in wave]
+            raw_paths = [(s, raw_dir / slug(cid) / shard_local_name(s["path"])) for s in wave]
             pending_shards = sum(
                 1 for s, raw_p in raw_paths
                 if not (raw_p.exists() and raw_p.stat().st_size == int(s["size"]))
@@ -897,11 +1119,11 @@ def acquire_stage(
 
             # Build Rust process-batch job manifest
             jobs = []
-            cdir = CLEAN_DIR / slug(cid)
+            cdir = clean_dir / slug(cid)
             cdir.mkdir(parents=True, exist_ok=True)
             for s, raw_p in raw_paths:
                 stem = shard_clean_stem(s["path"])
-                jobs.append({
+                job = {
                     "input_path": str(raw_p),
                     "output_zst": str(cdir / f"{stem}.jsonl.zst"),
                     "stats_json": str(cdir / f"{stem}.stats.json"),
@@ -915,27 +1137,31 @@ def acquire_stage(
                     "upstream_path": s["path"],
                     "license": comp["license"],
                     "min_tokens": int(comp["min_tokens"]),
-                    "max_tokens": int(plan["max_tokens"]),
+                    "max_tokens": comp_max_tok,
                     "min_quality": float(comp["min_quality"]),
-                })
+                }
+                if cot_loop_threshold is not None and comp["domain"] == "code_comp":
+                    job["cot_loop_global_threshold"] = float(cot_loop_threshold)
+                jobs.append(job)
 
-            batch_file = WORK / f"_batch_{slug(cid)}_{wave_idx}.json"
+            work_dir.mkdir(parents=True, exist_ok=True)
+            batch_file = work_dir / f"_batch_{slug(cid)}_{wave_idx}.json"
             batch_file.write_text(json.dumps(jobs, indent=2), encoding="utf-8")
-            run_cmd(
-                [
-                    str(V3_BUILDER_EXE),
-                    "--threads",
-                    str(rust_threads),
-                    "process-batch",
-                    "--jobs-json",
-                    str(batch_file),
-                    "--tokenizer",
-                    str(ROOT / plan["tokenizer_path"]),
-                    "--holdouts",
-                    str(ROOT / plan["holdouts_path"]),
-                ],
-                f"Rust process-batch {cid} wave {wave_idx}",
-            )
+            proc_cmd = [
+                str(V3_BUILDER_EXE),
+                "--threads",
+                str(rust_threads),
+                "process-batch",
+                "--jobs-json",
+                str(batch_file),
+                "--tokenizer",
+                str(_resolve_repo_path(plan["tokenizer_path"])),
+                "--holdouts",
+                str(_resolve_repo_path(plan["holdouts_path"])),
+            ]
+            if comp["adapter"] == "opencodereasoning_2" and ocr_questions is not None and ocr_questions.exists():
+                proc_cmd.extend(["--ocr-questions", str(ocr_questions)])
+            run_cmd(proc_cmd, f"Rust process-batch {cid} wave {wave_idx}")
             batch_file.unlink(missing_ok=True)
 
             # Update progress & optionally delete raw files after verified clean output
@@ -999,18 +1225,22 @@ def _run_stage_assemble(
             "quota": int(effective_quotas[cid]),
             "shard_zsts": [str(p) for p in selected_zsts[cid]],
         })
+    dirs = stage_dirs(plan, stage)
+    staging_dir = dirs["staging_dir"]
+    st_cfg = plan["stages"][stage]
+    stage_label = str(st_cfg.get("version_prefix") or f"pretrain_v3_wsd_{stage}")
     manifest = {
-        "stage_name": f"pretrain_v3_wsd_{stage}",
-        "seed": int(plan["stages"][stage]["shuffle_seed"]),
+        "stage_name": stage_label,
+        "seed": int(st_cfg["shuffle_seed"]),
         "output_jsonl": str(out_jsonl),
-        "bucket_dir": str(STAGING_DIR / f"buckets_{stage}"),
+        "bucket_dir": str(staging_dir / f"buckets_{stage}"),
         "report_json": str(report_json),
         "export_fp128": str(export_fp128) if export_fp128 else None,
         "exclude_fp128": str(exclude_fp128) if exclude_fp128 else None,
         "sort_concurrency": sort_concurrency,
         "components": comps_manifest,
     }
-    manifest_path = STAGING_DIR / f"assemble_{stage}.manifest.json"
+    manifest_path = staging_dir / f"assemble_{stage}.manifest.json"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
@@ -1044,12 +1274,18 @@ def assemble_and_compile_stage(
     headroom: float = 1.12,
     delete_raw: bool = False,
     max_backfill_rounds: int = 2,
+    ocr_questions: Path | None = None,
+    cot_loop_threshold: float | None = None,
 ) -> dict:
+    dirs = stage_dirs(plan, stage)
+    work_dir = dirs["work_dir"]
+    clean_dir = dirs["clean_dir"]
+    staging_dir = dirs["staging_dir"]
     st_cfg = plan["stages"][stage]
-    out_jsonl = ROOT / st_cfg["output_jsonl"]
-    out_parquet = ROOT / st_cfg["output_parquet"]
+    out_jsonl = _resolve_repo_path(st_cfg["output_jsonl"])
+    out_parquet = _resolve_repo_path(st_cfg["output_parquet"])
     report_json = out_parquet.with_suffix(".report.json")
-    verify_flag = WORK / f"{stage}.verified.json"
+    verify_flag = work_dir / f"{stage}.verified.json"
 
     if out_parquet.exists() and verify_flag.exists():
         log(f"[skip] Stage {stage} already compiled and verified: {out_parquet}")
@@ -1074,7 +1310,7 @@ def assemble_and_compile_stage(
                 comp = comp_by_id.get(cid)
                 if comp is None:
                     continue
-                done_map, collected = load_component_progress(comp)
+                done_map, collected = load_component_progress(comp, clean_dir=clean_dir)
                 if len(done_map) >= len(comp["shards"]):
                     continue
                 extra_targets[cid] = collected + int(max(deficit_tok, 1) * 1.25)
@@ -1096,10 +1332,12 @@ def assemble_and_compile_stage(
                 delete_raw=delete_raw,
                 dry_run=False,
                 extra_targets=extra_targets,
+                ocr_questions=ocr_questions,
+                cot_loop_threshold=cot_loop_threshold,
             )
             out_jsonl.unlink(missing_ok=True)
             report_json.unlink(missing_ok=True)
-            bucket_dir = STAGING_DIR / f"buckets_{stage}"
+            bucket_dir = staging_dir / f"buckets_{stage}"
             if bucket_dir.exists():
                 shutil.rmtree(bucket_dir, ignore_errors=True)
             rep = _run_stage_assemble(
@@ -1146,11 +1384,34 @@ def assemble_and_compile_stage(
         f"dataset_compiler verify ({stage})",
     )
 
-    verify_flag.write_text(
+    # Enrich .report.json atomically with per-stage max_tokens, pinned revisions,
+    # decontamination/hygiene/loop filter stats, length-bucket histograms, and Parquet SHA-256
+    # BEFORE writing verify_flag so an interrupt during hashing never leaves an un-enriched report skipped.
+    rep = json.loads(report_json.read_text(encoding="utf-8"))
+    rep["max_tokens"] = stage_max_tokens(plan, stage)
+    rep["tokenizer_path"] = plan["tokenizer_path"]
+    rep["holdouts_path"] = plan["holdouts_path"]
+    if st_cfg.get("version_prefix"):
+        rep["version_prefix"] = st_cfg["version_prefix"]
+    if cot_loop_threshold is not None:
+        rep["cot_loop_global_threshold"] = float(cot_loop_threshold)
+    if out_parquet.exists():
+        rep["output_parquet"] = str(out_parquet)
+        rep["output_parquet_bytes"] = out_parquet.stat().st_size
+        rep["output_parquet_sha256"] = sha256_file(out_parquet)
+    rep["filter_audit"] = aggregate_stage_filter_audit(plan, stage, clean_dir=clean_dir)
+    rep_tmp = Path(str(report_json) + ".tmp")
+    rep_tmp.write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
+    _win_retry(lambda: os.replace(rep_tmp, report_json))
+
+    work_dir.mkdir(parents=True, exist_ok=True)
+    vf_tmp = Path(str(verify_flag) + ".tmp")
+    vf_tmp.write_text(
         json.dumps(
             {
                 "stage": stage,
                 "parquet": str(out_parquet),
+                "output_parquet_sha256": rep.get("output_parquet_sha256"),
                 "verified_rows_sampled": 10000,
                 "verified_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
             },
@@ -1159,16 +1420,19 @@ def assemble_and_compile_stage(
         + "\n",
         encoding="utf-8",
     )
+    _win_retry(lambda: os.replace(vf_tmp, verify_flag))
 
     if not keep_jsonl and out_jsonl.exists():
         log(f"[cleanup] Removing intermediate uncompressed JSONL {out_jsonl} (Parquet verified)")
         out_jsonl.unlink()
 
-    return json.loads(report_json.read_text(encoding="utf-8"))
+    return rep
 
 
 def main() -> None:
+    global LOG_PATH, _LOG_TO_FILE
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--plan", type=Path, default=PLAN_PATH, help="Plan JSON path (default: dataset/v3_wsd_50b/plan.json)")
     p.add_argument("--stage", choices=["both", "decay", "stable"], default="both")
     p.add_argument("--download-workers", type=int, default=32, help="Concurrent HTTP download workers per wave (shards x range slices)")
     p.add_argument("--rust-threads", type=int, default=24, help="Rayon threads for v3_wsd_builder")
@@ -1179,21 +1443,70 @@ def main() -> None:
     p.add_argument("--keep-jsonl", action="store_true", help="Keep intermediate uncompressed .jsonl after Parquet verification")
     p.add_argument("--hf-endpoint", default="https://hf-mirror.com", help="Primary HuggingFace mirror/endpoint (default: https://hf-mirror.com)")
     p.add_argument("--allow-hf-fallback", action="store_true", help="Fallback to https://huggingface.co if the primary endpoint fails")
+    p.add_argument(
+        "--ocr-questions",
+        type=Path,
+        default=None,
+        help="Optional JSONL question bank for inline OCR2 hydration (auto-uses ocr_questions.jsonl when present)",
+    )
+    p.add_argument(
+        "--exclude-fp128",
+        type=Path,
+        default=None,
+        help="Optional 128-bit fingerprint exclusion file (e.g. stable_fp128.bin exported from frozen Stable 40B)",
+    )
+    p.add_argument(
+        "--cot-loop-threshold",
+        type=float,
+        default=None,
+        help="Optional override for global unique 5-gram ratio floor on code_comp (default: calibrated 0.72 global + 0.70 window)",
+    )
     p.add_argument("--dry-run", action="store_true", help="Run preflight & print current progress without downloading")
     args = p.parse_args()
 
-    for req_p in (PLAN_PATH, V3_BUILDER_EXE, COMPILER_EXE, ROOT / "model_v3/tokenizer.json"):
+    plan_path = _resolve_repo_path(args.plan)
+    if not plan_path.exists():
+        raise FileNotFoundError(f"Plan file missing: {plan_path}")
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+
+    for req_p in (
+        V3_BUILDER_EXE,
+        COMPILER_EXE,
+        _resolve_repo_path(plan["tokenizer_path"]),
+        _resolve_repo_path(plan["holdouts_path"]),
+    ):
         if not req_p.exists():
             raise FileNotFoundError(f"Required asset missing: {req_p}")
 
-    plan = json.loads(PLAN_PATH.read_text(encoding="utf-8"))
+    ocr_questions: Path | None = None
+    if args.ocr_questions is not None:
+        ocr_questions = _resolve_repo_path(args.ocr_questions)
+        if not ocr_questions.exists():
+            raise FileNotFoundError(f"OCR question bank missing: {ocr_questions}")
+    elif DEFAULT_OCR_QUESTIONS.exists():
+        ocr_questions = DEFAULT_OCR_QUESTIONS
+
+    exclude_fp_override: Path | None = None
+    if args.exclude_fp128 is not None:
+        exclude_fp_override = _resolve_repo_path(args.exclude_fp128)
+        if not exclude_fp_override.exists():
+            raise FileNotFoundError(f"exclude_fp128 file missing: {exclude_fp_override}")
+
+    stages_to_run = ["decay", "stable"] if args.stage == "both" else [args.stage]
+    if len(stages_to_run) == 1:
+        LOG_PATH = stage_dirs(plan, stages_to_run[0])["log_path"]
+    _LOG_TO_FILE = not args.dry_run
+
     free_gb = shutil.disk_usage(ROOT).free / 1e9
     endpoints = [args.hf_endpoint.rstrip("/")]
     if args.allow_hf_fallback and "https://huggingface.co" not in endpoints:
         endpoints.append("https://huggingface.co")
+    max_tok_map = {st: stage_max_tokens(plan, st) for st in plan.get("stages", {})}
     log(
-        f"Instinct V3 50B WSD Builder | Free disk: {free_gb:.1f} GB | "
-        f"rust_threads={args.rust_threads} | dl_workers={args.download_workers} | endpoints={endpoints}"
+        f"Instinct V3 WSD Builder | plan={plan_path.name} | Free disk: {free_gb:.1f} GB | "
+        f"max_tokens={max_tok_map} | rust_threads={args.rust_threads} | dl_workers={args.download_workers} | "
+        f"endpoints={endpoints} | ocr_questions={ocr_questions or 'none'} | "
+        f"exclude_fp128={exclude_fp_override or 'auto'} | cot_loop_threshold={args.cot_loop_threshold or 'default(0.72/0.70)'}"
     )
     if free_gb < 350 and not args.dry_run:
         log("[WARNING] Less than 350 GB free disk space; ensure --delete-raw-after-clean is enabled.")
@@ -1204,21 +1517,20 @@ def main() -> None:
             str(V3_BUILDER_EXE),
             "self-test-holdouts",
             "--holdouts",
-            str(ROOT / plan["holdouts_path"]),
+            str(_resolve_repo_path(plan["holdouts_path"])),
         ],
         "Holdout 13-gram self-test (LCB v6 + HE+ + MBPP+ + GSM8K)",
     )
 
     effective_quotas = {c["id"]: int(c["quota"]) for c in plan["components"]}
-    decay_fp = STAGING_DIR / "decay_fp128.bin"
     reports = {}
 
-    # Always process Decay (10B) before Stable (40B) when running 'both' so decay_fp128.bin
+    # Always process Decay before Stable when running 'both' so decay_fp128.bin
     # guarantees 0 cross-stage duplicates during Stable assembly.
-    stages_to_run = ["decay", "stable"] if args.stage == "both" else [args.stage]
-
     for stage in stages_to_run:
-        log(f"================ STAGE: {stage.upper()} ================")
+        dirs = stage_dirs(plan, stage)
+        decay_fp = stage_dirs(plan, "decay")["staging_dir"] / "decay_fp128.bin"
+        log(f"================ STAGE: {stage.upper()} (max_tokens={stage_max_tokens(plan, stage)}) ================")
         zsts = acquire_stage(
             plan=plan,
             stage=stage,
@@ -1229,9 +1541,21 @@ def main() -> None:
             headroom=args.headroom,
             delete_raw=args.delete_raw_after_clean,
             dry_run=args.dry_run,
+            ocr_questions=ocr_questions,
+            cot_loop_threshold=args.cot_loop_threshold,
         )
         if args.dry_run:
+            audit = aggregate_stage_filter_audit(plan, stage, clean_dir=dirs["clean_dir"])
+            log(
+                f"[dry-run:{stage}] shards_processed={audit['shards_processed']} | "
+                f"kept_rows={audit['kept_rows']:,} | kept_tokens={audit['kept_tokens']/1e9:.4f}B | "
+                f"target_tokens={int(plan['stages'][stage]['target_tokens'])/1e9:.4f}B | "
+                f"summary_json={resolve_summary_path(plan, stages_to_run)}"
+            )
             continue
+        stage_exclude_fp = exclude_fp_override
+        if stage_exclude_fp is None and stage == "stable" and decay_fp.exists():
+            stage_exclude_fp = decay_fp
         rep = assemble_and_compile_stage(
             plan=plan,
             stage=stage,
@@ -1240,29 +1564,35 @@ def main() -> None:
             rust_threads=args.rust_threads,
             sort_concurrency=args.sort_concurrency,
             export_fp128=decay_fp if stage == "decay" else None,
-            exclude_fp128=decay_fp if stage == "stable" and decay_fp.exists() else None,
+            exclude_fp128=stage_exclude_fp,
             keep_jsonl=args.keep_jsonl,
             endpoints=endpoints,
             dl_workers=args.download_workers,
             headroom=args.headroom,
             delete_raw=args.delete_raw_after_clean,
             max_backfill_rounds=args.max_backfill_rounds,
+            ocr_questions=ocr_questions,
+            cot_loop_threshold=args.cot_loop_threshold,
         )
         reports[stage] = rep
 
     if not args.dry_run and reports:
-        summary_path = ROOT / "dataset/pretrain_v3_wsd_50b.summary.json"
+        summary_path = resolve_summary_path(plan, stages_to_run)
         summary = {
-            "name": "instinct_v3_wsd_50b",
+            "name": plan.get("name", "instinct_v3_wsd_50b"),
+            "plan_path": str(plan_path),
             "tokenizer": plan["tokenizer_path"],
             "max_tokens": plan["max_tokens"],
+            "max_tokens_by_stage": {st: stage_max_tokens(plan, st) for st in plan.get("stages", {})},
             "holdouts": plan["holdouts_path"],
             "completed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "stages": reports,
             "total_tokens": sum(int(r["total_tokens"]) for r in reports.values()),
             "total_rows": sum(int(r["total_rows"]) for r in reports.values()),
         }
-        summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        summary_tmp = Path(str(summary_path) + ".tmp")
+        summary_tmp.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        _win_retry(lambda: os.replace(summary_tmp, summary_path))
         log(f"[ALL DONE] Summary written to {summary_path} | Total V3 tokens: {summary['total_tokens']/1e9:.4f}B")
 
 

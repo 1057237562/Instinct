@@ -35,11 +35,45 @@ enum Cmd {
         tokenizer: PathBuf,
         #[arg(long)]
         holdouts: PathBuf,
+        /// Optional JSONL question bank (`dataset`, `split`, `index`, `question`) for inline OCR2 hydration
+        #[arg(long)]
+        ocr_questions: Option<PathBuf>,
+    },
+    /// Export deduplicated 128-bit little-endian text fingerprints from a frozen Parquet corpus
+    ExportFp128 {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
     },
     /// Deduplicate, enforce exact V3 token quotas, and globally shuffle a WSD stage
     Assemble {
         #[arg(long)]
         manifest: PathBuf,
+    },
+    /// Hydrate unhydrated placeholder `### Problem\n-\n\n` OCR `.jsonl.zst` shards in parallel
+    HydrateOcr {
+        #[arg(long)]
+        input_dir: PathBuf,
+        #[arg(long)]
+        output_dir: PathBuf,
+        #[arg(long)]
+        index_map: PathBuf,
+        #[arg(long)]
+        questions: PathBuf,
+        #[arg(long)]
+        tokenizer: PathBuf,
+        #[arg(long)]
+        holdouts: PathBuf,
+        #[arg(long, default_value_t = 64)]
+        min_tokens: usize,
+        #[arg(long, default_value_t = 4096)]
+        max_tokens: usize,
+        #[arg(long)]
+        exclude_ids: Option<PathBuf>,
+        /// Optional override for global unique 5-gram ratio floor on `code_comp` traces
+        #[arg(long)]
+        cot_loop_threshold: Option<f64>,
     },
 }
 
@@ -70,19 +104,34 @@ fn main() -> Result<()> {
             jobs_json,
             tokenizer,
             holdouts,
+            ocr_questions,
         } => {
             process::init_tokenizer_path(tokenizer);
+            let loaded_q = process::init_ocr_questions(ocr_questions.as_deref())?;
+            if loaded_q > 0 {
+                eprintln!("[process-batch] loaded {loaded_q} OCR hydration questions");
+            }
             let idx = decontam::DecontamIndex::from_file(&holdouts)?;
             let jobs: Vec<process::ShardJob> = serde_json::from_slice(&fs::read(&jobs_json)?)?;
             let stats = process::run_batch(&jobs, &idx)?;
             let tot_rows: u64 = stats.iter().map(|s| s.kept_rows).sum();
             let tot_toks: u64 = stats.iter().map(|s| s.kept_tokens).sum();
+            let tot_hyd: u64 = stats.iter().map(|s| s.hydrated_rows).sum();
             println!(
-                "[batch-done] shards={} kept_rows={} kept_tokens={} ({:.3}B)",
+                "[batch-done] shards={} kept_rows={} kept_tokens={} ({:.3}B) hydrated_rows={}",
                 stats.len(),
                 tot_rows,
                 tot_toks,
-                tot_toks as f64 / 1e9
+                tot_toks as f64 / 1e9,
+                tot_hyd
+            );
+        }
+        Cmd::ExportFp128 { input, output } => {
+            let count = process::export_fp128_from_parquet(&input, &output)?;
+            println!(
+                "[export-fp128-done] input={} output={} unique_fps={count}",
+                input.display(),
+                output.display()
             );
         }
         Cmd::Assemble { manifest } => {
@@ -98,6 +147,33 @@ fn main() -> Result<()> {
                 rep.mixing_max_domain_error,
                 rep.elapsed_secs
             );
+        }
+        Cmd::HydrateOcr {
+            input_dir,
+            output_dir,
+            index_map,
+            questions,
+            tokenizer,
+            holdouts,
+            min_tokens,
+            max_tokens,
+            exclude_ids,
+            cot_loop_threshold,
+        } => {
+            process::init_tokenizer_path(tokenizer);
+            let idx = decontam::DecontamIndex::from_file(&holdouts)?;
+            let summary = process::run_hydrate_ocr(
+                &input_dir,
+                &output_dir,
+                &index_map,
+                &questions,
+                &idx,
+                min_tokens,
+                max_tokens,
+                exclude_ids.as_deref(),
+                cot_loop_threshold,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&summary)?);
         }
     }
     Ok(())

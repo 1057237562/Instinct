@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 
-PROFILES=('tensorwise','v2_mxfp8','v2_mxfp8_sft')
+PROFILES=('tensorwise','v2_mxfp8','v2_mxfp8_sft','v2_mxfp8_16k')
 ROOT=Path(__file__).resolve().parents[2]
 
 
@@ -15,7 +15,7 @@ def settings(name):
     if name not in PROFILES:raise ValueError('unknown native compute profile: '+str(name))
     if name=='tensorwise':return {'backend':{},'compact_long_multiple':0}
     policy=json.loads((ROOT/'trainer/profiles/native_v2_mxfp8.json').read_text(encoding='utf-8'))
-    if name=='v2_mxfp8_sft':
+    if name in ('v2_mxfp8_sft','v2_mxfp8_16k'):
         policy['backend']['activation_token_capacities']=[16384]
         policy['compact_long_multiple']=0
     return policy
@@ -31,20 +31,23 @@ def validate(name,args,config):
         fuse_projections=False,cuda_graph=False,overlap_dw=False)
     if name=='v2_mxfp8_sft':
         required.update(train_type='full_sft',batch_size=1,max_seq_len=16384)
+    elif name=='v2_mxfp8_16k':
+        required.update(batch_size=1,max_seq_len=16384)
     bad=[key for key,value in required.items() if getattr(args,key,None)!=value]
     allowed_chunks=(1024,) if name=='v2_mxfp8_sft' else (0,1024,2048,4096)
     if getattr(args,'loss_chunk_size',None) not in allowed_chunks:bad.append('loss_chunk_size')
     if args.fp8=='0':bad.append('fp8')
-    expected_buckets=[16384] if name=='v2_mxfp8_sft' else [3072,4096]
+    expected_buckets=[16384] if name in ('v2_mxfp8_sft','v2_mxfp8_16k') else [3072,4096]
     if sorted({int(v) for v in args.sequence_buckets.split(',') if v})!=expected_buckets:bad.append('sequence_buckets')
     model=dict(hidden_size=1536,num_hidden_layers=32,intermediate_size=5504,
         num_attention_heads=16,num_key_value_heads=4,head_dim=96,dropout=0.,hidden_act='silu',
         model_architecture='standard',use_moe=False,flash_attn=True)
     bad.extend(key for key,value in model.items() if config.get(key)!=value)
-    allowed_ckpts=(4,) if name=='v2_mxfp8_sft' else (0,4,5)
+    allowed_ckpts=(4,) if name=='v2_mxfp8_sft' else ((4,5) if name=='v2_mxfp8_16k' else (0,4,5))
     if config.get('use_grad_checkpoint') not in allowed_ckpts:bad.append('use_grad_checkpoint')
     if config.get('early_exit_layers'):bad.append('early_exit_layers')
-    if config.get('max_position_embeddings',0)<4096:bad.append('max_position_embeddings')
+    min_pos=16384 if name=='v2_mxfp8_16k' else 4096
+    if config.get('max_position_embeddings',0)<min_pos:bad.append('max_position_embeddings')
     if bad:raise ValueError('v2_mxfp8 requires the native V2 packed BF16/Muon recipe; incompatible: '+', '.join(bad))
     return policy
 

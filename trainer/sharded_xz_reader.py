@@ -1154,6 +1154,61 @@ class ShardedXZReader:
         self.close()
 
 
+def prune_consumed_xz_shards(
+    source_dir: Optional[str | Path],
+    manifest: ShardManifest,
+    persisted_shard_idx: int,
+    *,
+    step: Optional[int] = None,
+    quiet: bool = False,
+) -> tuple[list[str], int]:
+    """Delete local source ``.bin.xz`` shards strictly below ``persisted_shard_idx``.
+
+    Call ONLY after a resume checkpoint storing ``persisted_shard_idx`` has been
+    atomically persisted (``os.replace`` completed) for a single-epoch,
+    single-rank run. ``manifest.json`` is never touched so ``xz_fingerprint``
+    remains valid for resume. Per-file ``OSError`` failures are logged and
+    skipped so cleanup never masks a completed checkpoint write.
+    """
+    if source_dir is None:
+        return [], 0
+    cutoff = int(persisted_shard_idx)
+    if cutoff <= 0:
+        return [], 0
+    raw_path = Path(source_dir)
+    root = (raw_path.parent if raw_path.is_file() else raw_path).resolve()
+    if not root.is_dir():
+        return [], 0
+
+    deleted: list[str] = []
+    freed_bytes = 0
+    for spec in manifest.shards:
+        if spec.index >= cutoff:
+            continue
+        if spec.filename == "manifest.json":
+            continue
+        candidate = root / spec.filename
+        try:
+            if candidate.parent.resolve() != root or candidate.is_symlink() or not candidate.is_file():
+                continue
+            size = candidate.stat().st_size
+            candidate.unlink(missing_ok=True)
+            deleted.append(spec.filename)
+            freed_bytes += size
+        except OSError as exc:
+            if not quiet:
+                print(f"[XZ Prune] warning: failed to remove {candidate}: {exc}", flush=True)
+
+    if deleted and not quiet:
+        step_prefix = f"step={step} " if step is not None else ""
+        print(
+            f"[XZ Prune] {step_prefix}deleted {len(deleted)} consumed shard(s) "
+            f"(< shard {cutoff}), freed {freed_bytes / (1024 ** 2):.1f} MiB",
+            flush=True,
+        )
+    return deleted, freed_bytes
+
+
 # ---------------------------------------------------------------------------
 # PyTorch IterableDataset Adapter (lazy torch import)
 # ---------------------------------------------------------------------------

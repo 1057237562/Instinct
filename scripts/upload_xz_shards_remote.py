@@ -34,6 +34,14 @@ STAGE_PRESETS = {
         "/root/autodl-tmp/dataset/pretrain_v3_wsd_stable_40b_xz",
     ),
     "decay": (
+        "dataset/pretrain_v3_wsd_decay_16k_v2_xz",
+        "/root/autodl-tmp/dataset/pretrain_v3_wsd_decay_16k_v2_xz",
+    ),
+    "decay_16k_v2": (
+        "dataset/pretrain_v3_wsd_decay_16k_v2_xz",
+        "/root/autodl-tmp/dataset/pretrain_v3_wsd_decay_16k_v2_xz",
+    ),
+    "decay_10b": (
         "dataset/pretrain_v3_wsd_decay_10b_xz",
         "/root/autodl-tmp/dataset/pretrain_v3_wsd_decay_10b_xz",
     ),
@@ -268,9 +276,9 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--stage",
-        choices=["stable", "decay"],
+        choices=list(STAGE_PRESETS.keys()),
         default="stable",
-        help="Preset WSD XZ stage to upload (default: stable)",
+        help="Preset WSD XZ stage to upload (default: stable; decay = decay_16k_v2 12B 16K; decay_10b = legacy 10B 4K)",
     )
     p.add_argument("--local-dir", default=None, help="Override local XZ shard directory")
     p.add_argument("--remote-dir", default=None, help="Override remote destination directory")
@@ -293,7 +301,13 @@ def main() -> int:
 
     manifest_path = local_dir / "manifest.json"
     if not manifest_path.is_file():
-        raise SystemExit(f"manifest.json not found under {local_dir}")
+        hint = ""
+        if args.stage in ("decay", "decay_16k_v2") and not args.local_dir:
+            hint = (
+                "\nBuild & pack it first with `start_build_v3_decay_16k_v2.bat` "
+                "(or pass `--stage decay_10b` to upload the legacy 10B 4K shards)."
+            )
+        raise SystemExit(f"manifest.json not found under {local_dir}{hint}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
     password = os.environ.get("INSTINCT_SSH_PW")

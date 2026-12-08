@@ -21,8 +21,13 @@
 ```text
 Instinct/
 ├─ model/                    # 入库 · 训练：InstinctConfig / 模型主干 / LoRA / 推理运行时 + tokenizer
+├─ model_v3/                 # 入库 · 训练：Instinct V3 24,576 词表 tokenizer
+├─ models/                   # 忽略(权重)/入库(README.md)：外部预训练模型平铺目录
+│  ├─ teachers/<org>/<name>/ #   OPD/KD 外部教师模型（如 openbmb/MiniCPM5-2B）+ download_manifest.json
+│  ├─ reward/<org>/<name>/   #   PPO/GRPO/Agent RL 外部 Reward Model
+│  └─ _archive/              #   退役/旧版外部模型归档
 ├─ trainer/                  # 入库 · 训练：全部 train_*.py 与共享训练基础设施
-│  ├─ train_*.py             #   pretrain / SFT / LoRA / DPO / PPO / GRPO / Agent RL / KD / tokenizer
+│  ├─ train_*.py             #   pretrain / SFT / LoRA / DPO / PPO / GRPO / Agent RL / KD / OPD / RLVR / tokenizer
 │  ├─ trainer_cli.py, trainer_utils.py, training_pipeline.py, streaming_pretrain.py,
 │  │  packing_transition.py, training_eta.py, training_profiler.py, rollout_engine.py,
 │  │  compile_cache.py       #   共享 CLI / 工具 / 流水线 / 流式加载 / ETA / 性能分析 / 编译缓存
@@ -138,6 +143,7 @@ Instinct/
 | 新增内容 | 放置位置 |
 |---|---|
 | 模型结构/推理运行时 | `model/`（并检查 `scripts/config_template_defaults.json` 与 `trainer/config_*.json`） |
+| 外部预训练模型（OPD 教师 / Reward） | `models/teachers/<org>/<name>/` 或 `models/reward/<org>/<name>/`（已忽略，勿写入 `.cache/`） |
 | 训练脚本、共享训练基础设施、模型配置 | `trainer/`（`train_*.py`、`trainer_*.py`、`config_*.json`；配方进 `recipes/`） |
 | 训练数据加载/格式/packing/缓存 | `scripts/data_loader/` |
 | 离线数据收集/构建/清洗/审计（Python） | `scripts/data_builder/` |

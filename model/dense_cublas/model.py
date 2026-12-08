@@ -105,6 +105,7 @@ class Model:
         self.params, self.adapters, self.training = {}, {}, True
         self.fuse_projections=False
         self.loss_chunk_size=0
+        self.ckpt5_hybrid_layers=None
         self.rng = np.random.default_rng(seed)
         c, h = self.config, self.config['hidden_size']
         self._parameter('model.embed_tokens.weight', (c['vocab_size'], h))
@@ -357,6 +358,15 @@ class Model:
         aux = (selected.mean(0)*scores.mean(0)).sum()*c['num_experts']*c['router_aux_loss_coef'] if self.training else e.full((1,),0.)
         return out.reshape(*x.shape).cast(x.dtype),aux
 
+    def ckpt5_hybrid_count(self):
+        n = self.config['num_hidden_layers']
+        value = self.ckpt5_hybrid_layers
+        if value is None:
+            return n // 4 if n >= 16 else 0
+        if type(value) is not int or not 0 <= value <= n:
+            raise ValueError(f'ckpt5_hybrid_layers must be an integer in [0, {n}]')
+        return value
+
     def block(self, x, i, mask=None, cache=None, new_cache=None, start=0, cache_key=None, packed=None, rotary=None):
         e,c,p = self.e,self.config,self.layer_prefixes[i]
         cache_key = str(i) if cache_key is None else cache_key
@@ -364,7 +374,7 @@ class Model:
         ps = [v for k,v in self.params.items() if k.startswith(p) and v.requires_grad]
         def attention(z): return self.attention(self.norm(z,p+'input_layernorm.weight'),i,mask,cache,new_cache,start,cache_key,packed,rotary)
         if not c['use_moe']:
-            hybrid_ckpt4 = c['num_hidden_layers'] // 4 if c['num_hidden_layers'] >= 16 else 0
+            hybrid_ckpt4 = self.ckpt5_hybrid_count()
             # Dense has no router auxiliary output. Do not pack an extra zero
             # into every checkpoint's activation, then copy/slice it back out.
             def dense_mlp(z): return self.ffn(self.norm(z,p+'post_attention_layernorm.weight'),p+'mlp.')
