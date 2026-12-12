@@ -251,6 +251,16 @@ def build_stage2_metadata(
             'Stage 2 requires native RoPE with inference_rope_scaling=False (no YaRN/LongRoPE scaling)'
         )
     if max_position_embeddings is not None:
+        orig_max_pos = raw_cfg.get('max_position_embeddings')
+        if orig_max_pos is not None and int(orig_max_pos) != int(max_position_embeddings):
+            print(
+                f"WARNING: --max-position-embeddings {int(max_position_embeddings)} overrides "
+                f"{config_path}'s max_position_embeddings={orig_max_pos}; launch train_cublas.py with a "
+                f"matching 16K config (e.g. trainer/config_instinct_v3_16k.json) or --max_position_embeddings "
+                f"{int(max_position_embeddings)} so validate_resume_config matches.",
+                file=sys.stderr,
+                flush=True,
+            )
         raw_cfg['max_position_embeddings'] = int(max_position_embeddings)
     raw_cfg['use_grad_checkpoint'] = int(use_grad_checkpoint)
     if use_grad_checkpoint == 4 and selective_cache_mib is not None:

@@ -91,7 +91,7 @@ class FrostBackward:
         if self.native_head96 and d!=96:raise ValueError('native head96 specialization requires D=96')
         key=(docs,seq,h,hk,d)
         if key not in self.plans:
-            if len(self.plans)>=64:raise RuntimeError('SM120 backward plan budget exceeded')
+            if len(self.plans)>=128:raise RuntimeError('SM120 backward plan budget exceeded')
             owner=self.template.compile((12,0),b=docs,qh=h,kvh=hk,sq=seq,skv=seq,d_qk=d,d_v=d)
             from cudnn.frost.compiled_cache import positional_entry
             entry=positional_entry(owner.entry)
@@ -121,7 +121,7 @@ class FrostBackward:
         grid=(triton.cdiv(seq*h*d,1024),docs)
         if alias:b.launch(gather_dy,grid,(dy,pdy,metadata[0],metadata[3]),SEQ=seq,H=h,D=d)
         else:b.launch(gather,grid,(q,k,v,out,dy,pq,pk,pv,po,pdy,metadata[0],metadata[3]),SEQ=seq,H=h,HK=hk,D=d)
-        workspace=b.empty((triton.cdiv(owner.workspace_bytes,4),),'fp32')
+        workspace=b.empty((max(1,triton.cdiv(owner.workspace_bytes,4)),),'fp32')
         # Match attention.cpp's float reciprocal of float sqrt exactly; the
         # forward LSE was computed using this rounded scale.
         scale=float(np.float32(1)/np.sqrt(np.float32(d)))

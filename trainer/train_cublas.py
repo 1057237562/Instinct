@@ -42,7 +42,7 @@ def parser():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--train_type',choices=TRAIN_TYPES,default='pretrain')
     p.add_argument('--config_path');p.add_argument('--teacher_config_path');p.add_argument('--tokenizer_path',default='./model')
-    for name in ('hidden_size','num_hidden_layers','use_moe','use_looped','use_grad_checkpoint','early_exit'):
+    for name in ('hidden_size','num_hidden_layers','use_moe','use_looped','use_grad_checkpoint','early_exit','max_position_embeddings'):
         p.add_argument('--'+name,type=int,default=None)
     p.add_argument('--dtype',choices=['fp32','bfloat16','float16'],default='bfloat16')
     p.add_argument('--param_dtype',choices=['fp32','bf16','fp16'],default='fp32')
@@ -58,7 +58,7 @@ def parser():
     p.add_argument('--muon_gemm_backend',choices=['triton','cublas'],default='triton')
     p.add_argument('--embed_cpu_offload',action='store_true')
     p.add_argument('--optimizer',choices=['adamw','adafactor','muon'],default='adamw')
-    p.add_argument('--learning_rate',type=float,default=None);p.add_argument('--weight_decay',type=float,default=.01)
+    p.add_argument('--learning_rate',type=float,default=None);p.add_argument('--weight_decay',type=float,default=.01,action=_TrackExplicitFloat)
     p.add_argument('--adam_beta1',type=float,default=.9,action=_TrackExplicitFloat)
     p.add_argument('--adam_beta2',type=float,default=.95,action=_TrackExplicitFloat)
     p.add_argument('--lr_schedule',choices=['cosine','constant','linear','sqrt','reciprocal'],default='cosine')
@@ -84,7 +84,7 @@ def parser():
     p.add_argument('--z_loss_coef',type=float,default=0.,help='Optional logit z-loss coefficient (e.g. 1e-4)')
     p.add_argument('--distributed_backend',choices=['auto','nccl','tcp'],default='auto')
     p.add_argument('--pin_memory',type=int,choices=[0,1],default=1)
-    p.add_argument('--grad_clip',type=float,default=1.);p.add_argument('--seed',type=int,default=42)
+    p.add_argument('--grad_clip',type=float,default=1.,action=_TrackExplicitFloat);p.add_argument('--seed',type=int,default=42)
     p.add_argument('--device',default=os.environ.get('LOCAL_RANK','0'));p.add_argument('--data_path');p.add_argument('--dataset_size',choices=['mini','normal'],default='mini')
     p.add_argument('--relay_base_url','--relay-base-url',dest='relay_base_url',default=None,help='Remote HTTP Range / data_relay base URL for .bin.xz shards')
     p.add_argument('--relay_bearer_token','--bearer-token',dest='relay_bearer_token',default=None,help='Optional Authorization Bearer token for --relay_base_url')
@@ -125,7 +125,7 @@ def parser():
 
 def read_config(args):
     raw=json.loads(Path(args.config_path).read_text(encoding='utf-8')) if args.config_path else {}
-    for key in ('hidden_size','num_hidden_layers','use_moe','use_grad_checkpoint'):
+    for key in ('hidden_size','num_hidden_layers','use_moe','use_grad_checkpoint','max_position_embeddings'):
         if getattr(args,key) is not None:raw[key]=getattr(args,key)
     if args.use_looped and raw.get('model_architecture') not in ('looped','looped_legacy'):raw['model_architecture']='looped_legacy'
     if any(k in raw for k in ('prelude_layers','loop_iters','coda_layers')) and raw.get('model_architecture','looped')=='looped':raw['model_architecture']='looped_legacy'
@@ -474,6 +474,16 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                     if tuple(opt.betas)!=new_betas:
                         print(f'[Native Resume] overriding optimizer betas {tuple(opt.betas)} -> {new_betas}',flush=True)
                         opt.betas=new_betas
+            if 'weight_decay' in explicit:
+                for opt in (optimizer,critic_optimizer):
+                    if opt is not None and float(opt.weight_decay)!=float(args.weight_decay):
+                        print(f'[Native Resume] overriding optimizer weight_decay {opt.weight_decay} -> {float(args.weight_decay)}',flush=True)
+                        opt.weight_decay=float(args.weight_decay)
+            if 'grad_clip' in explicit:
+                for opt in (optimizer,critic_optimizer):
+                    if opt is not None and float(opt.grad_clip)!=float(args.grad_clip):
+                        print(f'[Native Resume] overriding optimizer grad_clip {opt.grad_clip} -> {float(args.grad_clip)}',flush=True)
+                        opt.grad_clip=float(args.grad_clip)
             imported=checkpoint.metadata(resume).get('legacy_import')
             if imported:progress['legacy_import']=imported
             progress.get('data_options',{}).setdefault('packed_attention',False)
@@ -526,7 +536,15 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
             logger=swanlab.init(project=args.wandb_project,config=vars(args))
         total_batches=math.ceil(math.ceil(len(data)/group.world)/args.batch_size);total_steps=args.epochs*total_batches
         if streaming:
-            total_batches=math.ceil(data.plan['tokens']/(data.token_budget*.97))
+            if xz_source:
+                rows=data.plan.get('rows')
+                if rows is not None:
+                    total_batches=max(1,int(rows)//(args.batch_size*group.world))
+                else:
+                    stride=max(1,getattr(data,'stride',args.max_seq_len-1))
+                    total_batches=max(1,int(data.plan['tokens'])//(args.batch_size*stride*group.world))
+            else:
+                total_batches=math.ceil(data.plan['tokens']/(data.token_budget*.97))
             total_steps=args.epochs*total_batches
         native=getattr(backend,'native_attention',None)
         batch_capacity=args.batch_size*args.max_seq_len

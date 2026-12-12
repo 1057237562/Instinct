@@ -219,7 +219,7 @@ class CublasBackend(CudaBackend):
         for tensor,values in zip(tensors,arrays):
             self._check_tensor(tensor,check_context=False)
             values=np.ascontiguousarray(values)
-            dtype={'fp32':'float32','fp16':'float16','bf16':'uint16',
+            dtype={'fp32':'float32','fp16':'float16','bf16':'uint16','u16':'uint16',
                    'fp8e4nv':'uint8','fp8e5':'uint8','i32':'int32','i64':'int64'}[tensor.dtype]
             if values.shape!=tensor.shape or values.dtype!=np.dtype(dtype):
                 raise ValueError(f'upload requires shape {tensor.shape} and dtype {dtype}')
@@ -238,7 +238,7 @@ class CublasBackend(CudaBackend):
         self.synchronize();results=[]
         for tensor in tensors:
             self._check_tensor(tensor,check_context=False)
-            dtype={'fp32':'float32','fp16':'float16','bf16':'uint16',
+            dtype={'fp32':'float32','fp16':'float16','bf16':'uint16','u16':'uint16',
                    'fp8e4nv':'uint8','fp8e5':'uint8','i32':'int32','i64':'int64'}[tensor.dtype]
             array=np.empty(tensor.shape,dtype=dtype)
             self._dtoh(array.ctypes.data,tensor.storage,array.nbytes)
@@ -344,7 +344,7 @@ class CublasBackend(CudaBackend):
                     None if scale_b is None else scale_b.storage,
                     None if workspace is None else workspace.storage, size, stream)
         if key not in self._plans:
-            tune_mark = self.mark() if accumulate else None
+            tune_mark = self.mark() if (accumulate and hasattr(self,'mark')) else None
             tune_out = self.empty(out.shape, out.dtype) if accumulate else out
             tune_pointers = (a.storage, b.storage, tune_out.storage,
                              None if scale_a is None else scale_a.storage,

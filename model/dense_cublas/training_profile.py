@@ -17,6 +17,8 @@ def settings(name):
     policy=json.loads((ROOT/'trainer/profiles/native_v2_mxfp8.json').read_text(encoding='utf-8'))
     if name in ('v2_mxfp8_sft','v2_mxfp8_16k'):
         policy['backend']['activation_token_capacities']=[16384]
+        policy['backend']['attention_plan_limit']=320
+        policy['backend']['attention_frost_max_docs']=48
         policy['compact_long_multiple']=0
     return policy
 

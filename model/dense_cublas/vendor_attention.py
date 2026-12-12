@@ -114,8 +114,17 @@ class NativeAttention:
         local_lengths=(tuple(lengths),) if getattr(self.b,'attention_local_maxima',False) else ()
         geometry=(len(lengths),maximum,heads,kv_heads,dim,batch*seq,[])+local_lengths
         limit=getattr(self.b,'attention_workspace_limit_mib',1792)*2**20
-        workspaces=[self.plan(chunk,backward)[1] for backward in (False,True) for chunk in self.chunks(geometry,backward)]
-        if max(workspaces)>limit:
+        use_frost=self._frost_enabled(seq,len(lengths))
+        min_frost_seq=getattr(self.b,'attention_frost_min_plan_seq',0)
+        workspaces=[self.plan(chunk,False)[1] for chunk in self.chunks(geometry,False)]
+        if use_frost:
+            bwd_chunks=(self.chunks(geometry,True,max_docs=1)
+                        if getattr(self.b,'attention_frost_documentwise',False)
+                        else self.chunks(geometry,True))
+            workspaces.extend(self.plan(chunk,True)[1] for chunk in bwd_chunks if chunk[1]<min_frost_seq)
+        else:
+            workspaces.extend(self.plan(chunk,True)[1] for chunk in self.chunks(geometry,True))
+        if workspaces and max(workspaces)>limit:
             self.metrics['workspace_fallbacks']+=1
             self.metrics['prepare_seconds']+=time.perf_counter()-begin
             return
@@ -186,20 +195,31 @@ class NativeAttention:
         self.plans.move_to_end(key)
         return self.plans[key]
 
+    def _frost_enabled(self,seq,docs):
+        return (getattr(self.b,'attention_frost_backward',False)
+                and seq>=getattr(self.b,'attention_frost_min_seq',0)
+                and docs<=getattr(self.b,'attention_frost_max_docs',2**30))
+
     def run(self,plan,buffers,workspace,context,backward):
         if getattr(self.b,'attention_tune',False) and plan.value not in self.tuned:
             begin=time.perf_counter();candidates=self.lib.candidates(plan)
-            # Only outputs/workspace are overwritten. Inputs and compact saved
-            # LSE remain immutable; repeat executions are safe before capture.
-            from .tuning import race
-            def measure(candidate,repeats):
-                self.lib.select(plan,candidate['index'])
-                self.lib.run(plan,buffers,workspace)
-                return self.b.time_call(lambda:self.lib.run(plan,buffers,workspace),self.b.main_stream,repeats=repeats)
-            best=race(candidates,measure,warmup_ms=100,drift_limit=.05,retries=1)
-            self.lib.select(plan,best['index']);self.tuned[plan.value]=best['index']
-            self.metrics['plan_tuning'].append(dict(geometry=list(context[:6]),backward=backward,
-                selected=best['index'],candidates=candidates,seconds=time.perf_counter()-begin))
+            if not candidates:
+                self.tuned[plan.value]=-1
+                self.metrics['plan_tuning'].append(dict(geometry=list(context[:6]),backward=backward,
+                    selected=None,candidates=[],fallback_reason='no cuDNN candidates within tune workspace limit',
+                    seconds=time.perf_counter()-begin))
+            else:
+                # Only outputs/workspace are overwritten. Inputs and compact saved
+                # LSE remain immutable; repeat executions are safe before capture.
+                from .tuning import race
+                def measure(candidate,repeats):
+                    self.lib.select(plan,candidate['index'])
+                    self.lib.run(plan,buffers,workspace)
+                    return self.b.time_call(lambda:self.lib.run(plan,buffers,workspace),self.b.main_stream,repeats=repeats)
+                best=race(candidates,measure,warmup_ms=100,drift_limit=.05,retries=1)
+                self.lib.select(plan,best['index']);self.tuned[plan.value]=best['index']
+                self.metrics['plan_tuning'].append(dict(geometry=list(context[:6]),backward=backward,
+                    selected=best['index'],candidates=candidates,seconds=time.perf_counter()-begin))
         self.lib.run(plan,buffers,workspace)
 
     def warm_catalog(self,total,maximum,h,hk,d):
@@ -213,7 +233,13 @@ class NativeAttention:
         if not size or self.b._commands is not None:return
         geometries=[(docs,seq,h,hk,d,total) for docs in range(1,size+1)
                     for seq in range(quantum,maximum+1,quantum) if docs*seq<=total]
-        if 2*len(geometries)>getattr(self.b,'attention_plan_limit',32):return
+        warm_backward=not (
+            getattr(self.b,'attention_frost_backward',False)
+            and maximum>=getattr(self.b,'attention_frost_min_seq',0)
+            and quantum>=getattr(self.b,'attention_frost_min_plan_seq',3072)
+            and getattr(self.b,'attention_cost_model',False) not in (True,'separate')
+        )
+        if (2 if warm_backward else 1)*len(geometries)>getattr(self.b,'attention_plan_limit',32):return
         from .attention_cost import anchors,fit
         selected=anchors(geometries) if getattr(self.b,'attention_cost_model',False) else set()
         samples=[]
@@ -228,7 +254,7 @@ class NativeAttention:
                 context=(docs,seq,h,hk,d,total,metadata)
                 stats=self.b.empty((docs,h,seq),'fp32')
                 elapsed=[]
-                for backward in (False,True):
+                for backward in ((False,True) if warm_backward else (False,)):
                     plan,n=self.plan(context,backward)
                     work=self.b.empty((max(1,(n+3)//4),),'fp32')
                     self.run(plan,[q,k,v,out,stats,dy,dq,dk,dv,*metadata],work,context,backward)
@@ -237,8 +263,8 @@ class NativeAttention:
                         times=[self.b.time_call(lambda:self.lib.run(plan,buffers,work),self.b.main_stream,repeats=2) for _ in range(3)]
                         elapsed.append(float(np.median(times)))
                 if elapsed:samples.append(dict(docs=docs,sequence=seq,
-                    milliseconds=elapsed[0] if self.b.attention_cost_model in ('forward','separate') else sum(elapsed),
-                    forward_ms=elapsed[0],backward_ms=elapsed[1]))
+                    milliseconds=elapsed[0] if (not warm_backward or self.b.attention_cost_model in ('forward','separate')) else sum(elapsed),
+                    forward_ms=elapsed[0],backward_ms=elapsed[1] if len(elapsed)>1 else None))
                 if (getattr(self.b,'attention_frost_backward',False)
                     and maximum>=getattr(self.b,'attention_frost_min_seq',0)
                     and seq>=getattr(self.b,'attention_frost_min_plan_seq',3072)
@@ -293,9 +319,7 @@ class NativeAttention:
         self.backward_calls+=1
         docs,maximum,h,hk,d,total,metadata=context[:7]
         dq,dk,dv=[self.b.empty(x.shape,x.dtype,zero=True) for x in (q,k,v)]
-        use_frost=(getattr(self.b,'attention_frost_backward',False)
-            and q.shape[1]>=getattr(self.b,'attention_frost_min_seq',0)
-            and docs<=getattr(self.b,'attention_frost_max_docs',2**30))
+        use_frost=self._frost_enabled(q.shape[1],docs)
         documentwise=use_frost and getattr(self.b,'attention_frost_documentwise',False)
         groups=self.chunks(context,True,max_docs=1) if documentwise else self.chunks(context,True)
         for chunk in groups:

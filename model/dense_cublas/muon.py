@@ -24,7 +24,9 @@ def prepare(Table, U, scale, ROWS:tl.constexpr, COLS:tl.constexpr, MOM:tl.conste
     row=Table+matrix*4
     grad=tl.load(row+1).to(tl.pointer_type(tl.bfloat16))
     momentum=parameter_pointer(tl.load(row+2),MOM_DTYPE)
-    g=(tl.load(grad+i,valid,0).to(tl.float32)*scale).to(tl.bfloat16).to(tl.float32)
+    g=tl.load(grad+i,valid,0).to(tl.float32)*scale
+    if MOM_DTYPE=='bf16':
+        g=g.to(tl.bfloat16).to(tl.float32)
     old=tl.load(momentum+i,valid,0).to(tl.float32)
     updated=lerp(old,g,tl.full((),1.-MOM,tl.float32))
     tl.store(momentum+i,updated,valid)
@@ -43,7 +45,9 @@ def prepare_tiled(Table,U,scale,ROWS:tl.constexpr,COLS:tl.constexpr,MOM:tl.const
     row=Table+matrix*4
     grad=tl.load(row+1).to(tl.pointer_type(tl.bfloat16))
     momentum=parameter_pointer(tl.load(row+2),MOM_DTYPE)
-    g=(tl.load(grad+i,valid,0).to(tl.float32)*scale).to(tl.bfloat16).to(tl.float32)
+    g=tl.load(grad+i,valid,0).to(tl.float32)*scale
+    if MOM_DTYPE=='bf16':
+        g=g.to(tl.bfloat16).to(tl.float32)
     old=tl.load(momentum+i,valid,0).to(tl.float32)
     updated=lerp(old,g,tl.full((),1.-MOM,tl.float32))
     tl.store(momentum+i,updated,valid)

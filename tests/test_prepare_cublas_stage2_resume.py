@@ -829,3 +829,94 @@ def test_allow_incomplete_prunes_gradient_bf16_keys_and_runs_torch_triton_free(t
     assert grad_key not in dst_meta.get('bf16_keys', ())
     assert dst_meta['optimizers']['model']['accumulated'] == 0
     assert dst_meta['optimizers']['model']['present'] == []
+
+
+def test_shipped_v3_16k_config_matches_stage2_resume_and_cli_override(tmp_path: Path, capsys):
+    from model.dense_cublas.checkpoint import validate_resume_config
+    from model.dense_cublas.model import configuration
+    from scripts.prepare_cublas_stage2_resume import build_stage2_metadata
+    from trainer.train_cublas import parser, read_config
+
+    repo_root = Path(__file__).resolve().parents[1]
+    cfg_4k = json.loads((repo_root / 'trainer/config_instinct_v3.json').read_text(encoding='utf-8'))
+    cfg_16k_path = repo_root / 'trainer/config_instinct_v3_16k.json'
+    assert cfg_16k_path.is_file(), 'trainer/config_instinct_v3_16k.json must exist'
+    cfg_16k = json.loads(cfg_16k_path.read_text(encoding='utf-8'))
+
+    for key, val in cfg_4k.items():
+        if key == 'max_position_embeddings':
+            assert cfg_16k[key] == 16384
+        elif key == 'use_grad_checkpoint':
+            assert cfg_16k[key] == 5
+        else:
+            assert cfg_16k[key] == val, f'mismatch on {key}: {cfg_16k[key]!r} != {val!r}'
+    assert cfg_16k['rope_theta'] == 1_000_000.0
+    assert cfg_16k['rope_scaling'] is None
+    assert cfg_16k['inference_rope_scaling'] is False
+
+    base_argv = [
+        '--train_type', 'pretrain',
+        '--dtype', 'bfloat16', '--param_dtype', 'bf16',
+        '--fp8', '1', '--fp8_filter', 'auto',
+        '--compute_profile', 'v2_mxfp8_16k',
+        '--fused_ops', '--loss_chunk_size', '2048',
+        '--attention_backend', 'cudnn',
+        '--optimizer', 'muon', '--muon_mantissa', '1',
+        '--muon_momentum_dtype', 'fp32', '--muon_gemm_backend', 'cublas',
+        '--use_grad_checkpoint', '5',
+        '--allocator_backend', 'async',
+        '--batch_size', '1', '--max_seq_len', '16384',
+        '--sequence_buckets', '16384', '--accumulation_steps', '6',
+        '--learning_rate', '0.0002657', '--lr_schedule', 'sqrt', '--lr_min_ratio', '0.05',
+        '--adam_beta2', '0.95', '--z_loss_coef', '1e-4',
+        '--packing', '--packed_attention',
+    ]
+
+    # 1) Shipped 16K config parses cleanly and matches build_stage2_metadata with zero delta.
+    args_16k = parser().parse_args(['--config_path', str(cfg_16k_path), *base_argv])
+    model_cfg_16k = configuration(read_config(args_16k))
+    assert model_cfg_16k['max_position_embeddings'] == 16384
+
+    ds_dir = _make_fake_xz_dir(tmp_path, vocab_size=cfg_4k['vocab_size'])
+    fake_meta = {
+        'format': 'instinct-cublas-v1',
+        'config': configuration(cfg_4k),
+        'bf16_keys': ['optimizer/model/model.layers.0.self_attn.q_proj.weight/momentum'],
+        'optimizers': {
+            'model': {
+                'kind': 'muon', 'muon_mantissa': True, 'muon_momentum_dtype': 'bf16',
+                'betas': [0.9, 0.999], 'accumulated': 0, 'present': [],
+            }
+        },
+        'progress': {'epoch': 1, 'steps': 100},
+    }
+    fake_names = ['optimizer/model/model.layers.0.self_attn.q_proj.weight/momentum.npy', '__metadata__.npy']
+    s2_meta = build_stage2_metadata(
+        fake_meta, fake_names,
+        config_path=cfg_16k_path, dataset_dir=ds_dir,
+        seq_len=16384, batch_size=1, accumulation_steps=6, use_grad_checkpoint=5,
+        muon_momentum_dtype='fp32', adam_beta2=0.95,
+    )
+    assert validate_resume_config(s2_meta['config'], model_cfg_16k) is None
+
+    # 2) Passing 4K config WITHOUT --max_position_embeddings fails validation; WITH --max_position_embeddings 16384 succeeds.
+    with pytest.raises(ValueError, match='max_position_embeddings'):
+        read_config(parser().parse_args(['--config_path', str(repo_root / 'trainer/config_instinct_v3.json'), *base_argv]))
+
+    args_override = parser().parse_args([
+        '--config_path', str(repo_root / 'trainer/config_instinct_v3.json'),
+        '--max_position_embeddings', '16384',
+        *base_argv,
+    ])
+    model_cfg_override = configuration(read_config(args_override))
+    assert validate_resume_config(s2_meta['config'], model_cfg_override) is None
+
+    # 3) Overriding a 4K config in build_stage2_metadata emits a clear warning to stderr.
+    build_stage2_metadata(
+        fake_meta, fake_names,
+        config_path=repo_root / 'trainer/config_instinct_v3.json',
+        dataset_dir=ds_dir,
+        seq_len=16384, batch_size=1, accumulation_steps=6, use_grad_checkpoint=5,
+        max_position_embeddings=16384, muon_momentum_dtype='fp32', adam_beta2=0.95,
+    )
+    assert 'WARNING: --max-position-embeddings 16384 overrides' in capsys.readouterr().err

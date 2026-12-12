@@ -16,6 +16,7 @@
   "inference_rope_scaling": false,
   "rope_scaling": null,
   "use_moe": false,
+  "early_exit_layers": [],
   "use_grad_checkpoint": 4,
   "flash_attn": true
 }

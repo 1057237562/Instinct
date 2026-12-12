@@ -55,6 +55,10 @@ def logit_lens_explain(model, tokenizer, input_ids, attention_mask, top_k=5):
         print(f'  Layer {i:>2}{final}: {preds}')
     return outputs
 
+def _is_hf_model_dir(path):
+    return bool(path) and os.path.isdir(path) and os.path.isfile(os.path.join(path, 'config.json'))
+
+
 def init_model(args):
     from transformers import AutoTokenizer, AutoModelForCausalLM
     from model.model_instinct import InstinctConfig, InstinctForCausalLM
@@ -62,7 +66,7 @@ def init_model(args):
     from trainer.trainer_utils import get_model_params, validate_tokenizer_vocab_size
 
     tokenizer = AutoTokenizer.from_pretrained(args.load_from)
-    if getattr(args, 'checkpoint_path', None) or 'model' in args.load_from:
+    if getattr(args, 'checkpoint_path', None) or ('model' in args.load_from and not _is_hf_model_dir(args.load_from)):
         config_path = args.config_path
         if not config_path and getattr(args, 'checkpoint_path', None):
             sidecar = os.path.splitext(args.checkpoint_path)[0] + '.json'
@@ -272,7 +276,7 @@ def resolve_auto_prompt_style(args, prompt_style=None):
     load_from = str(getattr(args, 'load_from', '') or '')
     checkpoint_path = str(getattr(args, 'checkpoint_path', '') or '')
     weight = str(getattr(args, 'weight', '') or '')
-    is_raw = bool(checkpoint_path) or 'model' in load_from
+    is_raw = bool(checkpoint_path) or ('model' in load_from and not _is_hf_model_dir(load_from))
     name_hint = (os.path.basename(checkpoint_path) if checkpoint_path else weight).lower()
     if is_raw and 'pretrain' in name_hint:
         return 'base'

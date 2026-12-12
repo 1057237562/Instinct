@@ -43,8 +43,13 @@ def predict(coefficients,docs,sequence):
 def anchors(geometries):
     """Cover short/medium/long and single/multiple documents, at most nine."""
     choices={(g[0],g[1]) for g in geometries}
-    wanted=((1,512),(1,1536),(1,3072),(1,4096),(4,512),(4,1536),
-            (4,3072),(3,4096),(2,2048))
+    max_seq=max((g[1] for g in geometries),default=0)
+    if max_seq>4096:
+        wanted=((1,512),(1,2048),(1,8192),(1,16384),(2,2048),(2,8192),
+                (4,512),(4,2048),(4,4096))
+    else:
+        wanted=((1,512),(1,1536),(1,3072),(1,4096),(4,512),(4,1536),
+                (4,3072),(3,4096),(2,2048))
     return set(wanted)&choices
 
 

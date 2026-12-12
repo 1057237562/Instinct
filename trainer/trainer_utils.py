@@ -967,7 +967,28 @@ def build_optimizer(params, lr: float, optimizer: str = 'adamw', **kwargs) -> to
     else:
         _validate_optimizer_param_precision(named_params, lr)
     if name == 'adamw':
-        return torch.optim.AdamW(trainable_params, lr=lr, **kwargs)
+        adam_kwargs = dict(kwargs)
+        wd = float(adam_kwargs.get('weight_decay', 0.01))
+        has_names = any(bool(n) for n, _ in named_params)
+        if has_names and wd > 0.0:
+            decay_params, no_decay_params = [], []
+            for param_name, param in named_params:
+                lower = param_name.lower()
+                if param.ndim < 2 or 'embed_tokens' in lower or 'lm_head' in lower or 'norm' in lower:
+                    no_decay_params.append(param)
+                else:
+                    decay_params.append(param)
+            if decay_params and no_decay_params:
+                adam_kwargs.pop('weight_decay', None)
+                return torch.optim.AdamW(
+                    [
+                        {'params': decay_params, 'weight_decay': wd},
+                        {'params': no_decay_params, 'weight_decay': 0.0},
+                    ],
+                    lr=lr,
+                    **adam_kwargs,
+                )
+        return torch.optim.AdamW(trainable_params, lr=lr, **adam_kwargs)
     if name == 'adafactor':
         if 'relative_step' in inspect.signature(torch.optim.Adafactor.__init__).parameters:
             # 旧版 API（torch < 2.8）：关闭 relative_step / scale_parameter，使 lr 显式生效
@@ -979,6 +1000,9 @@ def build_optimizer(params, lr: float, optimizer: str = 'adamw', **kwargs) -> to
             defaults.update(kwargs)
         return torch.optim.Adafactor(trainable_params, **defaults)
     if name == 'muon':
+        muon_base_kwargs = dict(kwargs)
+        adam_betas = tuple(muon_base_kwargs.pop('adam_betas', (0.9, 0.95)))
+        adam_weight_decay = float(muon_base_kwargs.pop('adam_weight_decay', 0.0))
         matrix_params = [
             param for param_name, param in named_params
             if _is_muon_hidden_matrix(param_name, param)
@@ -988,13 +1012,13 @@ def build_optimizer(params, lr: float, optimizer: str = 'adamw', **kwargs) -> to
         if not matrix_params:
             if mantissa:
                 raise ValueError('Muon mantissa requires trainable hidden 2D parameters')
-            return torch.optim.AdamW(other_params, lr=lr)
+            return torch.optim.AdamW(other_params, lr=lr, betas=adam_betas, weight_decay=adam_weight_decay)
         muon_backend = os.environ.get('INSTINCT_MUON_BACKEND', 'batched').strip().lower()
         if muon_backend not in ('batched', 'native'):
             raise ValueError('INSTINCT_MUON_BACKEND must be batched or native')
         if muon_backend == 'batched':
             from trainer.batched_muon import BatchedMuon
-            muon_kwargs = dict(kwargs)
+            muon_kwargs = dict(muon_base_kwargs)
             muon_kwargs.setdefault('adjust_lr_fn', 'match_rms_adamw')
             muon_kwargs.setdefault('batch_size', int(os.environ.get('INSTINCT_MUON_BATCH_SIZE', '16')))
             from model.cuda_fastpath import blackwell_training_kernels
@@ -1028,12 +1052,12 @@ def build_optimizer(params, lr: float, optimizer: str = 'adamw', **kwargs) -> to
                 'NS graphs exclude LR, parameters and momentum.'
             )
         elif hasattr(torch.optim, 'Muon'):
-            muon_kwargs = dict(kwargs)
+            muon_kwargs = dict(muon_base_kwargs)
             if 'adjust_lr_fn' in inspect.signature(torch.optim.Muon.__init__).parameters:
                 muon_kwargs.setdefault('adjust_lr_fn', 'match_rms_adamw')
             muon_opt = torch.optim.Muon(matrix_params, lr=lr, **muon_kwargs)
         else:
-            muon_kwargs = dict(kwargs)
+            muon_kwargs = dict(muon_base_kwargs)
             muon_kwargs.setdefault('adjust_lr_fn', 'match_rms_adamw')
             muon_opt = MuonOptimizer(matrix_params, lr=lr, **muon_kwargs)
         if muon_backend == 'native':
@@ -1041,7 +1065,10 @@ def build_optimizer(params, lr: float, optimizer: str = 'adamw', **kwargs) -> to
             muon_opt.register_load_state_dict_pre_hook(reject_mantissa_state)
         if not other_params:
             return muon_opt
-        return CombinedOptimizer([muon_opt, torch.optim.AdamW(other_params, lr=lr)])
+        return CombinedOptimizer([
+            muon_opt,
+            torch.optim.AdamW(other_params, lr=lr, betas=adam_betas, weight_decay=adam_weight_decay),
+        ])
     raise ValueError(f"未知优化器: {optimizer}，可选: adamw / adafactor / muon")
 
 
@@ -1111,12 +1138,17 @@ def _write_checkpoint(base_path, snapshot, output_path=None, lora_save=False):
                 torch.save(value, handle)
 
     try:
+        export_dtype = (
+            torch.bfloat16
+            if any(t.is_floating_point() and t.dtype == torch.bfloat16 for t in snapshot['model'].values())
+            else torch.float16
+        )
         converted = {}
         weights = {}
         for key, tensor in snapshot['model'].items():
             if tensor.is_floating_point():
                 if id(tensor) not in converted:
-                    converted[id(tensor)] = tensor.half()
+                    converted[id(tensor)] = tensor.to(export_dtype)
                 tensor = converted[id(tensor)]
             weights[key] = tensor
         del converted
@@ -1125,11 +1157,15 @@ def _write_checkpoint(base_path, snapshot, output_path=None, lora_save=False):
         if output_path is not None and os.path.abspath(output_path) != os.path.abspath(checkpoint_weights):
             if lora_save:
                 output_weights = {
-                    key: tensor.half() for key, tensor in weights.items()
+                    key: (tensor.to(export_dtype) if tensor.is_floating_point() else tensor)
+                    for key, tensor in weights.items()
                     if '.lora.' in key or key.startswith('lora.')
                 }
             else:
-                output_weights = {key: tensor.half() for key, tensor in weights.items()}
+                output_weights = {
+                    key: (tensor.to(export_dtype) if tensor.is_floating_point() else tensor)
+                    for key, tensor in weights.items()
+                }
             stage(output_path, output_weights)
             del output_weights
         del weights

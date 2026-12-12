@@ -1303,38 +1303,65 @@ def assemble_and_compile_stage(
         comp_by_id = {c["id"]: c for c in plan["components"] if c["stage"] == stage}
         for bf_round in range(1, max(0, max_backfill_rounds) + 1):
             deficits = rep.get("quota_deficits") or {}
-            if not deficits or not endpoints:
+            if not deficits:
                 break
             extra_targets: dict[str, int] = {}
+            rolled_any = False
             for cid, deficit_tok in deficits.items():
                 comp = comp_by_id.get(cid)
-                if comp is None:
+                if comp is None or deficit_tok <= 0:
                     continue
                 done_map, collected = load_component_progress(comp, clean_dir=clean_dir)
-                if len(done_map) >= len(comp["shards"]):
+                if len(done_map) < len(comp["shards"]):
+                    extra_targets[cid] = max(
+                        extra_targets.get(cid, 0),
+                        collected + int(max(deficit_tok, 1) * 1.25),
+                    )
                     continue
-                extra_targets[cid] = collected + int(max(deficit_tok, 1) * 1.25)
-            if not extra_targets:
+                # Component shards are exhausted: roll post-dedup deficit along overflow_to chain.
+                target_id = comp.get("overflow_to")
+                visited = {cid}
+                while target_id and target_id not in visited and target_id in comp_by_id:
+                    visited.add(target_id)
+                    ov_comp = comp_by_id[target_id]
+                    ov_done, ov_collected = load_component_progress(ov_comp, clean_dir=clean_dir)
+                    if len(ov_done) < len(ov_comp["shards"]) or ov_collected >= effective_quotas[target_id] + deficit_tok:
+                        log(
+                            f"[backfill overflow] {cid} exhausted after dedup (deficit {deficit_tok/1e6:.1f}M) "
+                            f"-> rolling post-dedup quota into {target_id}"
+                        )
+                        effective_quotas[cid] = max(0, int(effective_quotas[cid]) - int(deficit_tok))
+                        effective_quotas[target_id] = int(effective_quotas[target_id]) + int(deficit_tok)
+                        rolled_any = True
+                        if len(ov_done) < len(ov_comp["shards"]):
+                            needed = max(int(effective_quotas[target_id] * headroom), ov_collected + int(deficit_tok * 1.25))
+                            extra_targets[target_id] = max(extra_targets.get(target_id, 0), needed)
+                        break
+                    target_id = ov_comp.get("overflow_to")
+            if not extra_targets and not rolled_any:
                 break
-            log(
-                f"[backfill round {bf_round}/{max_backfill_rounds}] {stage}: acquiring extra shards for "
-                f"{len(extra_targets)} deficit component(s): "
-                + ", ".join(f"{k}(-{deficits[k]/1e6:.1f}M)" for k in sorted(extra_targets))
-            )
-            selected_zsts = acquire_stage(
-                plan=plan,
-                stage=stage,
-                effective_quotas=effective_quotas,
-                endpoints=endpoints,
-                dl_workers=dl_workers,
-                rust_threads=rust_threads,
-                headroom=headroom,
-                delete_raw=delete_raw,
-                dry_run=False,
-                extra_targets=extra_targets,
-                ocr_questions=ocr_questions,
-                cot_loop_threshold=cot_loop_threshold,
-            )
+            if extra_targets and endpoints:
+                log(
+                    f"[backfill round {bf_round}/{max_backfill_rounds}] {stage}: acquiring extra shards for "
+                    f"{len(extra_targets)} deficit component(s): "
+                    + ", ".join(f"{k}(target={extra_targets[k]/1e9:.3f}B)" for k in sorted(extra_targets))
+                )
+                selected_zsts = acquire_stage(
+                    plan=plan,
+                    stage=stage,
+                    effective_quotas=effective_quotas,
+                    endpoints=endpoints,
+                    dl_workers=dl_workers,
+                    rust_threads=rust_threads,
+                    headroom=headroom,
+                    delete_raw=delete_raw,
+                    dry_run=False,
+                    extra_targets=extra_targets,
+                    ocr_questions=ocr_questions,
+                    cot_loop_threshold=cot_loop_threshold,
+                )
+            elif not rolled_any:
+                break
             out_jsonl.unlink(missing_ok=True)
             report_json.unlink(missing_ok=True)
             bucket_dir = staging_dir / f"buckets_{stage}"

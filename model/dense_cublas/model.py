@@ -547,7 +547,7 @@ class Model:
             if not isinstance(sequence_ids, Value): sequence_ids=e.array(np.asarray(sequence_ids,np.int64))
             if sequence_ids.shape != ids.shape: raise ValueError('sequence_ids shape differs from input IDs')
             from .packing import metadata
-            prepared=native_context if ids.shape[1]>c['max_position_embeddings'] else None
+            prepared=native_context if (ids.shape[1]>c['max_position_embeddings'] or ids.shape[1]>4096) else None
             attention_mask, positions, labels = metadata(e, sequence_ids, labels, attention_mask,native_context=prepared)
             if native is not None:attention_mask.data.native_attention_context=native_context
             packed = tuple(e.embedding(t, positions).reshape(-1, c['head_dim']) for t in rotary)

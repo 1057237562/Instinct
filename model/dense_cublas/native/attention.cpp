@@ -150,6 +150,8 @@ static int create_plan(int64_t b,int64_t s,int64_t h,int64_t hk,int64_t d,int ba
       if(tune)*workspace=std::max(*workspace,static_cast<uint64_t>(bytes));
       if(p->indices.size()>=static_cast<size_t>(tune?4:1))break;
     }
+    if(tune && p->indices.empty())throw std::runtime_error("no cuDNN SDPA candidate fits tune workspace limit");
+    if(p->selected<0 && !p->indices.empty())p->selected=p->indices[0];
     *result=p.release();return 0;
   }catch(const std::exception& e){error=e.what();return -1;}
 }

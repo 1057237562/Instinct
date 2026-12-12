@@ -387,24 +387,54 @@ def quick_val_eval(
     }
 
 
+def _load_state_dict_checked(model: InstinctForCausalLM, state_dict: dict, *, source: str) -> None:
+    cleaned = {(k[10:] if k.startswith("_orig_mod.") else k): v for k, v in state_dict.items()}
+    missing, unexpected = model.load_state_dict(cleaned, strict=False)
+    if getattr(model.config, "tie_word_embeddings", False) and missing == ["lm_head.weight"]:
+        model.tie_weights()
+        missing = []
+    if missing or unexpected:
+        raise ValueError(
+            f"Incompatible checkpoint {source}: missing={missing[:5]} ({len(missing)}), "
+            f"unexpected={unexpected[:5]} ({len(unexpected)})"
+        )
+
+
 def save_checkpoint(model, optimizer, step: int, save_dir: Path, ckpt_dir: Path, name: str, config_path: Path, meta: dict, rng_state=None, total_verified_saved: int = 0):
     save_dir.mkdir(parents=True, exist_ok=True)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     weights_path = save_dir / f"{name}_step{step:05d}.pth"
     latest_path = save_dir / f"{name}_latest.pth"
     resume_path = ckpt_dir / f"{name}_resume.pth"
-    state = {k: v.detach().to(torch.bfloat16).cpu() for k, v in model.state_dict().items()}
+    raw_sd = model.state_dict()
+    weights_state = {
+        k: (v.detach().to(torch.bfloat16).cpu() if v.is_floating_point() else v.detach().cpu())
+        for k, v in raw_sd.items()
+    }
+    # Preserve exact native parameter dtypes (FP32 embeddings/norms + BF16 hidden matrices)
+    # in full resume checkpoints so resumed training never truncates FP32 states to BF16.
+    resume_state = {k: v.detach().cpu().clone() for k, v in raw_sd.items()}
     tmp_w = weights_path.with_suffix(".tmp")
-    torch.save(state, tmp_w)
+    torch.save(weights_state, tmp_w)
     tmp_w.replace(weights_path)
     tmp_l = latest_path.with_suffix(".tmp")
-    torch.save(state, tmp_l)
+    torch.save(weights_state, tmp_l)
     tmp_l.replace(latest_path)
+    # Write matching .json config sidecars for eval_llm / post-training auto-discovery
+    if hasattr(model, "config") and hasattr(model.config, "to_dict"):
+        sidecar_cfg = dict(model.config.to_dict())
+        sidecar_cfg["use_grad_checkpoint"] = 0
+        sidecar_text = json.dumps(sidecar_cfg, indent=2, ensure_ascii=False) + "\n"
+        for target_pth in (weights_path, latest_path):
+            sidecar_path = target_pth.with_suffix(".json")
+            tmp_cfg = sidecar_path.with_suffix(".json.tmp")
+            tmp_cfg.write_text(sidecar_text, encoding="utf-8")
+            tmp_cfg.replace(sidecar_path)
     # Full resume state (weights + optimizer + rng + step cursor)
     resume_payload = {
         "step": step,
         "total_verified_saved": total_verified_saved,
-        "model": state,
+        "model": resume_state,
         "optimizer": optimizer.state_dict(),
         "rng_state": rng_state,
         "meta": meta,
@@ -552,6 +582,8 @@ def main():
     cfg_dict = json.loads(args.config_path.read_text(encoding="utf-8"))
     cfg_dict["use_grad_checkpoint"] = 2  # full layer checkpointing for low VRAM
     cfg_dict["dropout"] = 0.0
+    if int(cfg_dict.get("max_position_embeddings", 0)) < int(args.max_total_len):
+        cfg_dict["max_position_embeddings"] = int(args.max_total_len)
     lm_cfg = InstinctConfig(**cfg_dict)
     lm_cfg.use_grad_checkpoint = 2
 
@@ -562,8 +594,8 @@ def main():
     pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
     model = InstinctForCausalLM(lm_cfg)
     sd = torch.load(args.init_weights, map_location="cpu", weights_only=True)
-    missing, unexpected = model.load_state_dict(sd, strict=False)
-    print(f"[RLVR Init] Loaded {args.init_weights} (missing={len(missing)}, unexpected={len(unexpected)})", flush=True)
+    _load_state_dict_checked(model, sd, source=str(args.init_weights))
+    print(f"[RLVR Init] Loaded {args.init_weights} (strict parity verified)", flush=True)
     model = model.to(device="cuda")
     os.environ["INSTINCT_MUON_BACKEND"] = "batched"
     os.environ["INSTINCT_MUON_MANTISSA"] = "1"
@@ -611,7 +643,7 @@ def main():
     resume_path = args.ckpt_dir / f"{args.save_name}_resume.pth"
     if args.from_resume and resume_path.exists():
         ck = torch.load(resume_path, map_location="cpu", weights_only=False)
-        model.load_state_dict(ck["model"], strict=False)
+        _load_state_dict_checked(model, ck["model"], source=str(resume_path))
         refresh_fused_decode_projections(model)
         optimizer.load_state_dict(ck["optimizer"])
         start_step = int(ck["step"]) + 1

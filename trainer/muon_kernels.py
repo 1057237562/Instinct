@@ -67,6 +67,7 @@ def apply_update(params, update, *, decay, alpha):
     rows,cols=params[0].shape
     _apply[(triton.cdiv(rows*cols,1024),len(params))](tuple(params),update,rows,cols,
         *update.stride(),decay,alpha,1024,enable_fp_fusion=False)
+    torch.autograd.graph.increment_version(params)
 
 
 @triton.jit
