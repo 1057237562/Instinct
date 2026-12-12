@@ -155,7 +155,8 @@ def test_optimizer_updates_and_accumulation(kind):
     p=e.array(initial.numpy(),requires_grad=True,name='weight');ref=torch.nn.Parameter(initial.clone())
     opt=Optimizer(e,[p],kind,lr=.003,grad_clip=0.)
     cls={'adamw':torch.optim.AdamW,'adafactor':torch.optim.Adafactor,'muon':MuonFallback}[kind]
-    reference=cls([ref],lr=.003,weight_decay=.01)
+    extra={'betas':opt.betas} if kind=='adamw' else {}
+    reference=cls([ref],lr=.003,weight_decay=.01,**extra)
     for step in range(3):
         g=random((5,3),seed=step,scale=.2)
         ref.grad=g;reference.step();reference.zero_grad()

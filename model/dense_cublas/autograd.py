@@ -366,8 +366,8 @@ class Engine:
         dtype='preserve' if getattr(self.backend,'compact_gradients',False) else 'fp32'
         return self._node(output,(residual,x,weight),backward,dtype)
 
-    def linear_ce(self, x, weight, labels, chunk_size=256):
-        """Chunked projection + fused CE; never retain full T×V logits.
+    def linear_ce(self, x, weight, labels, chunk_size=256, z_loss_coef=0.0):
+        """Chunked projection + fused CE (+ optional logit z-loss); never retain full T×V logits.
 
         On direct high-precision cuBLASLt backends (e.g. BF16/FP32 lm_head),
         computes loss, dX, and beta=1.0 accumulated dW in a single pass per
@@ -375,6 +375,8 @@ class Engine:
         eliminating duplicate LM-head forward GEMMs and FP32 dlogits traffic.
         """
         from model.dense_triton.runtime import ITEMSIZE, Tensor
+        z_loss_coef=float(z_loss_coef)
+        if not math.isfinite(z_loss_coef) or z_loss_coef<0.:raise ValueError('z_loss_coef must be finite and nonnegative')
         shape=x.shape;flat=x.reshape(-1,shape[-1]);target=labels.reshape(-1)
         rows,dim,vocab=flat.shape[0],shape[-1],weight.shape[0]
         if target.size!=rows or chunk_size<1:raise ValueError('invalid linear CE shape/chunk')
@@ -427,6 +429,7 @@ class Engine:
                             ew.cross_entropy_scaled, (n,),
                             (logits, yy, ll, logits, denom.data, denom.data),
                             VOCAB=vocab, BLOCK=ce_block, STORE_GRAD=need_grad, HAS_G=False,
+                            Z_LOSS_COEF=z_loss_coef,
                         )
                         if not ok_l:
                             self.backend.launch(tk.strided_copy, (triton.cdiv(n, 256),), (ll, losses),
@@ -483,7 +486,8 @@ class Engine:
             dy=self.backend.empty((end-begin,vocab),x.dtype) if need_grad else losses
             self.backend.launch(ew.cross_entropy_scaled,(end-begin,),
                 (logits,yy.data,losses,dy,denom.data,g_ptr if g_ptr is not None else denom.data),
-                VOCAB=vocab,BLOCK=ce_block,STORE_GRAD=need_grad,HAS_G=g_ptr is not None)
+                VOCAB=vocab,BLOCK=ce_block,STORE_GRAD=need_grad,HAS_G=g_ptr is not None,
+                Z_LOSS_COEF=z_loss_coef)
             return losses,dy if need_grad else None,saved
         loss=self.full((1,),0.)
         with self.no_grad():
@@ -668,7 +672,9 @@ class Engine:
 
     def log_probs(self, logits, labels): return self.gather_last(self.softmax(logits, log=True), labels)
 
-    def ce(self, logits, labels, shift=False, sum_sequence_means=False):
+    def ce(self, logits, labels, shift=False, sum_sequence_means=False, z_loss_coef=0.0):
+        z_loss_coef=float(z_loss_coef)
+        if not math.isfinite(z_loss_coef) or z_loss_coef<0.:raise ValueError('z_loss_coef must be finite and nonnegative')
         rows,vocab=labels.size,logits.shape[-1]
         if logits.size!=rows*vocab:raise ValueError('CE labels/logits shape mismatch')
         seq=1
@@ -681,7 +687,7 @@ class Engine:
             raise ValueError('sequence means require shifted CE')
         ce_block=4096 if vocab>8192 else triton.next_power_of_2(vocab)
         options=dict(VOCAB=vocab,BLOCK=ce_block,SHIFT=shift,SEQ=seq,
-                     SEQUENCE_MEANS=sum_sequence_means)
+                     SEQUENCE_MEANS=sum_sequence_means,Z_LOSS_COEF=z_loss_coef)
         self.backend.launch(tk.cross_entropy_recompute,(rows,),
             (logits.data,labels.data,losses,counts,logits.data,losses,counts),BACKWARD=False,**options)
         if sum_sequence_means:

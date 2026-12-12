@@ -25,7 +25,7 @@ def validate(name,args,config):
     policy=settings(name)
     if name=='tensorwise':return policy
     required=dict(train_type='pretrain',dtype='bfloat16',param_dtype='bf16',optimizer='muon',
-        muon_mantissa=1,muon_momentum_dtype='bf16',muon_gemm_backend='cublas',
+        muon_mantissa=1,muon_gemm_backend='cublas',
         fp8_filter='auto',fused_ops=True,packing=True,packed_attention=True,
         attention_backend='cudnn',allocator_backend='async',batch_size=3,max_seq_len=4096,
         fuse_projections=False,cuda_graph=False,overlap_dw=False)
@@ -34,6 +34,8 @@ def validate(name,args,config):
     elif name=='v2_mxfp8_16k':
         required.update(batch_size=1,max_seq_len=16384)
     bad=[key for key,value in required.items() if getattr(args,key,None)!=value]
+    allowed_momentum=('bf16','fp32') if name=='v2_mxfp8_16k' else ('bf16',)
+    if getattr(args,'muon_momentum_dtype',None) not in allowed_momentum:bad.append('muon_momentum_dtype')
     allowed_chunks=(1024,) if name=='v2_mxfp8_sft' else (0,1024,2048,4096)
     if getattr(args,'loss_chunk_size',None) not in allowed_chunks:bad.append('loss_chunk_size')
     if args.fp8=='0':bad.append('fp8')
@@ -162,7 +164,7 @@ def paired_loss(model, batch):
             model.cache_precision_reference = reference
     if not hasattr(labels, 'engine'):
         labels = model.e.array(labels)
-    return model.e.ce(output.logits, labels, shift=True, sum_sequence_means=True)
+    return model.e.ce(output.logits, labels, shift=True, sum_sequence_means=True, z_loss_coef=getattr(model, 'z_loss_coef', 0.0))
 
 
 def prewarm_pairs(model, capacity):

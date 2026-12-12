@@ -142,7 +142,7 @@ class StepGraph:
                     if p not in present:continue
                     state=optimizer.state[p]
                     self.b.launch(adamw,(triton.cdiv(p.size,256),),(p.data,optimizer.gradients[p].data,state['m'].data,state['v'].data,self.steps.data,self.control.data,self.stats.data),
-                        INDEX=i,N=p.size,Decay=optimizer.weight_decay,B1=optimizer.betas[0],B2=optimizer.betas[1],Eps=optimizer.eps)
+                        INDEX=i,N=p.size,Decay=optimizer._param_weight_decay(p),B1=optimizer.betas[0],B2=optimizer.betas[1],Eps=optimizer.eps)
                 # Only used parameters advance, so preserve the eager optimizer's unused-parameter semantics.
                 used=self.e.array(np.asarray([int(p in present) for p in optimizer.parameters],np.int64))
                 self.b.launch(advance_steps,(triton.cdiv(used.size,256),),

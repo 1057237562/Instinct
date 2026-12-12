@@ -106,6 +106,7 @@ class Model:
         self.fuse_projections=False
         self.loss_chunk_size=0
         self.ckpt5_hybrid_layers=None
+        self.z_loss_coef=0.0
         self.rng = np.random.default_rng(seed)
         c, h = self.config, self.config['hidden_size']
         self._parameter('model.embed_tokens.weight', (c['vocab_size'], h))
@@ -582,7 +583,7 @@ class Model:
         fused=labels is not None and self.loss_chunk_size>0 and not return_logits and 'lm_head.weight' not in self.adapters
         logits=self.linear(hidden,'lm_head.weight') if return_logits or (labels is not None and not fused) else None
         head_in=(hidden[:,:-1].cast(self.activation_dtype) if self.muon_mantissa else hidden[:,:-1]) if fused else None
-        loss=e.linear_ce(head_in,self.params['lm_head.weight'],labels[:,1:],self.loss_chunk_size) if fused else (None if labels is None else e.ce(logits,labels,shift=True))
+        loss=e.linear_ce(head_in,self.params['lm_head.weight'],labels[:,1:],self.loss_chunk_size,z_loss_coef=self.z_loss_coef) if fused else (None if labels is None else e.ce(logits,labels,shift=True,z_loss_coef=self.z_loss_coef))
         if loss is not None and early: loss=loss+sum(early)*c['early_exit_loss_weight']/len(early)
         return Output(logits,hidden,aux,loss,new_cache,depth)
 

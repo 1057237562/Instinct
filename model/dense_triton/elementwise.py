@@ -187,8 +187,9 @@ def cross_entropy(LOGITS, LABELS, LOSSES, VALID, DLOGITS,
 def cross_entropy_scaled(LOGITS, LABELS, LOSSES, DLOGITS, DENOM, G,
                          VOCAB: tl.constexpr, BLOCK: tl.constexpr,
                          STORE_GRAD: tl.constexpr = True,
-                         HAS_G: tl.constexpr = False):
-    """Per-row CE and scaled dlogits written directly in DLOGITS's dtype (e.g. bf16).
+                         HAS_G: tl.constexpr = False,
+                         Z_LOSS_COEF: tl.constexpr = 0.0):
+    """Per-row CE (+ optional logit z-loss) and scaled dlogits written in DLOGITS's dtype.
 
     Safe to alias DLOGITS == LOGITS (in-place) when shapes and dtypes match:
     when VOCAB <= BLOCK all logits are held in registers before writing; when
@@ -204,12 +205,19 @@ def cross_entropy_scaled(LOGITS, LABELS, LOSSES, DLOGITS, DENOM, G,
         m = tl.max(x, 0)
         exp = tl.exp(x - m)
         total = tl.sum(exp, 0)
+        lse = m + tl.log(total)
         target = tl.sum(tl.where(col == label, x, 0.0), 0)
-        loss = tl.where(valid, m + tl.log(total) - target, 0.0)
-        tl.store(LOSSES + row, loss)
+        loss = lse - target
+        if Z_LOSS_COEF != 0.0:
+            loss = loss + Z_LOSS_COEF * lse * lse
+        tl.store(LOSSES + row, tl.where(valid, loss, 0.0))
         if STORE_GRAD:
             scale = (tl.load(G).to(tl.float32) if HAS_G else 1.0) / tl.maximum(tl.load(DENOM).to(tl.float32), 1.0)
-            grad = tl.where(valid, (exp / total - (col == label).to(tl.float32)) * scale, 0.0)
+            if Z_LOSS_COEF != 0.0:
+                prob = (exp / total) * (1.0 + 2.0 * Z_LOSS_COEF * lse)
+            else:
+                prob = exp / total
+            grad = tl.where(valid, (prob - (col == label).to(tl.float32)) * scale, 0.0)
             tl.store(DLOGITS + row * VOCAB + col, grad, col < VOCAB)
     else:
         m = tl.full((), -float("inf"), tl.float32)
@@ -224,15 +232,23 @@ def cross_entropy_scaled(LOGITS, LABELS, LOSSES, DLOGITS, DENOM, G,
             total = tl.where(total > 0.0, total * tl.exp(m - new_m), 0.0) + tl.sum(tl.exp(x - new_m), 0)
             m = new_m
             target += tl.sum(tl.where(mask & (offs == label), x, 0.0), 0)
-        loss = tl.where(valid, m + tl.log(total) - target, 0.0)
-        tl.store(LOSSES + row, loss)
+        lse = m + tl.log(total)
+        loss = lse - target
+        if Z_LOSS_COEF != 0.0:
+            loss = loss + Z_LOSS_COEF * lse * lse
+        tl.store(LOSSES + row, tl.where(valid, loss, 0.0))
         if STORE_GRAD:
             scale = (tl.load(G).to(tl.float32) if HAS_G else 1.0) / tl.maximum(tl.load(DENOM).to(tl.float32), 1.0)
+            p_scale = (1.0 + 2.0 * Z_LOSS_COEF * lse) / total if Z_LOSS_COEF != 0.0 else 1.0
             for start in range(0, VOCAB, BLOCK):
                 offs = start + col
                 mask = offs < VOCAB
                 x = tl.load(LOGITS + row * VOCAB + offs, mask, other=-float("inf")).to(tl.float32)
-                grad = tl.where(valid, (tl.exp(x - m) / total - (offs == label).to(tl.float32)) * scale, 0.0)
+                if Z_LOSS_COEF != 0.0:
+                    prob = tl.exp(x - m) * p_scale
+                else:
+                    prob = tl.exp(x - m) / total
+                grad = tl.where(valid, (prob - (offs == label).to(tl.float32)) * scale, 0.0)
                 tl.store(DLOGITS + row * VOCAB + offs, grad, mask)
 
 

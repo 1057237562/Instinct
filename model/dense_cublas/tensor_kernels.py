@@ -108,7 +108,8 @@ def sum_partials(X, OUT, N: tl.constexpr, BLOCK: tl.constexpr = 1024):
 def cross_entropy_recompute(Logits, Labels, Losses, Valid, DY, G, Denom,
                             VOCAB: tl.constexpr, BLOCK: tl.constexpr, BACKWARD: tl.constexpr,
                             SHIFT: tl.constexpr=False, SEQ: tl.constexpr=1,
-                            SEQUENCE_MEANS: tl.constexpr=False):
+                            SEQUENCE_MEANS: tl.constexpr=False,
+                            Z_LOSS_COEF: tl.constexpr=0.0):
     row=tl.program_id(0);col=tl.arange(0,BLOCK)
     source=row
     if SHIFT:source=(row//(SEQ-1))*SEQ+row%(SEQ-1)
@@ -119,14 +120,23 @@ def cross_entropy_recompute(Logits, Labels, Losses, Valid, DY, G, Denom,
         if BACKWARD:
             denominator=tl.load(Denom+row//(SEQ-1)) if SEQUENCE_MEANS else tl.load(Denom)
             scale=tl.load(G)/tl.maximum(denominator,1.)
-            grad=tl.where(valid,(exponent/total-(col==label).to(tl.float32))*scale,0.)
+            if Z_LOSS_COEF!=0.0:
+                lse=maximum+tl.log(total)
+                prob=(exponent/total)*(1.+2.*Z_LOSS_COEF*lse)
+            else:
+                prob=exponent/total
+            grad=tl.where(valid,(prob-(col==label).to(tl.float32))*scale,0.)
             tl.store(DY+source*VOCAB+col,grad,col<VOCAB)
             if SHIFT:
                 if row%(SEQ-1)==SEQ-2:
                     tl.store(DY+(source+1)*VOCAB+col,0.,col<VOCAB)
         else:
             target=tl.sum(tl.where(col==label,x,0.),0)
-            tl.store(Losses+row,tl.where(valid,maximum+tl.log(total)-target,0.))
+            lse=maximum+tl.log(total)
+            loss=lse-target
+            if Z_LOSS_COEF!=0.0:
+                loss=loss+Z_LOSS_COEF*lse*lse
+            tl.store(Losses+row,tl.where(valid,loss,0.))
             tl.store(Valid+row,valid.to(tl.float32))
     else:
         maximum=tl.full((), -float('inf'), tl.float32)
@@ -144,16 +154,25 @@ def cross_entropy_recompute(Logits, Labels, Losses, Valid, DY, G, Denom,
         if BACKWARD:
             denominator=tl.load(Denom+row//(SEQ-1)) if SEQUENCE_MEANS else tl.load(Denom)
             scale=tl.load(G)/tl.maximum(denominator,1.)
+            p_scale=(1.+2.*Z_LOSS_COEF*(maximum+tl.log(total)))/total if Z_LOSS_COEF!=0.0 else 1.
             for start in range(0, VOCAB, BLOCK):
                 offs=start+col;mask=offs<VOCAB
                 x=tl.load(Logits+source*VOCAB+offs,mask,-float('inf')).to(tl.float32)
-                grad=tl.where(valid,(tl.exp(x-maximum)/total-(offs==label).to(tl.float32))*scale,0.)
+                if Z_LOSS_COEF!=0.0:
+                    prob=tl.exp(x-maximum)*p_scale
+                else:
+                    prob=tl.exp(x-maximum)/total
+                grad=tl.where(valid,(prob-(offs==label).to(tl.float32))*scale,0.)
                 tl.store(DY+source*VOCAB+offs,grad,mask)
                 if SHIFT:
                     if row%(SEQ-1)==SEQ-2:
                         tl.store(DY+(source+1)*VOCAB+offs,0.,mask)
         else:
-            tl.store(Losses+row,tl.where(valid,maximum+tl.log(total)-target,0.))
+            lse=maximum+tl.log(total)
+            loss=lse-target
+            if Z_LOSS_COEF!=0.0:
+                loss=loss+Z_LOSS_COEF*lse*lse
+            tl.store(Losses+row,tl.where(valid,loss,0.))
             tl.store(Valid+row,valid.to(tl.float32))
 
 

@@ -307,6 +307,7 @@ def test_stage2_resume_handoff_matches_all_ladder_tiers(tmp_path):
         summary = prepare_stage2_resume(
             src, dst, config_path=cfg_path, dataset_dir=ds_dir,
             use_grad_checkpoint=ckpt, selective_cache_mib=cache_mib, loss_chunk_size=lc,
+            muon_momentum_dtype='bf16', adam_beta2=None,
         )
         assert summary['tensor_entries'] == len(tensors)
         assert summary['total_entries'] == len(tensors) + 1

@@ -33,6 +33,11 @@ def upload_parameter(engine,parameter,values):
     engine.backend.release_since(mark)
 
 
+def _no_weight_decay(parameter):
+    name=parameter.name or ''
+    return len(parameter.shape)<2 or 'embed_tokens' in name or 'lm_head' in name
+
+
 @triton.jit
 def adamw_update(P,G,M,V,lr,decay,b1,b2,bc1,bc2,epsilon,scale,N:tl.constexpr,BLOCK:tl.constexpr=256):
     i=tl.program_id(0)*BLOCK+tl.arange(0,BLOCK);valid=i<N
@@ -46,7 +51,7 @@ def adamw_update(P,G,M,V,lr,decay,b1,b2,bc1,bc2,epsilon,scale,N:tl.constexpr,BLO
 
 class Optimizer:
     def __init__(self,engine,parameters,kind='adamw',lr=5e-4,weight_decay=.01,grad_clip=1.,
-                 betas=(.9,.999),eps=1e-8,loss_scaling=False,momentum=.95,ns_steps=5,
+                 betas=(.9,.95),eps=1e-8,loss_scaling=False,momentum=.95,ns_steps=5,
                  muon_mantissa=False,muon_momentum_dtype='fp32',muon_batch_size=16,muon_workspace_mb=512,
                  embed_cpu_offload=False):
         if kind not in ('adamw','adafactor','muon'): raise ValueError('unknown optimizer')
@@ -104,6 +109,11 @@ class Optimizer:
         self.multi_tensor=MultiTensorPlan.create(self)
         from .muon import MuonPlan
         self.muon_plan=MuonPlan(self) if self.muon_mantissa else None
+
+    def _param_weight_decay(self,parameter,options=None):
+        if options is None:options=self.param_options.get(parameter.name,{})
+        if 'weight_decay' in options:return options['weight_decay']
+        return 0. if _no_weight_decay(parameter) else self.weight_decay
 
     def backward(self,loss):
         def consume(parameter,gradient):
@@ -169,7 +179,7 @@ class Optimizer:
                 local=e.backend.mark();state=self.state[p];state['step']+=1;t=state['step']
                 grad=self.gradients[p]
                 options=self.param_options.get(p.name,{})
-                decay=options.get('weight_decay',self.weight_decay)
+                decay=self._param_weight_decay(p,options) if 'm' in state else options.get('weight_decay',self.weight_decay)
                 rate_lr=options.get('lr',lr) if requested_lr is None else lr
                 if self.scheduler:
                     rate_lr=self.scheduler['_last_lr'][options.get('group',0)]
@@ -238,7 +248,7 @@ class Optimizer:
                 if p not in self.cpu_offload or p not in self.present:continue
                 state=self.state[p];state['step']+=1;t=state['step']
                 options=self.param_options.get(p.name,{})
-                decay=options.get('weight_decay',self.weight_decay)
+                decay=self._param_weight_decay(p,options)
                 rate_lr=options.get('lr',lr) if requested_lr is None else lr
                 if self.scheduler:
                     rate_lr=self.scheduler['_last_lr'][options.get('group',0)]

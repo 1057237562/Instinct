@@ -30,6 +30,14 @@ from model.dense_cublas.rollout import trajectory,reward,collate
 from model.dense_cublas.config import WebUIRequest,TRAIN_TYPES
 
 
+class _TrackExplicitFloat(argparse.Action):
+    def __call__(self,parser,namespace,values,option_string=None):
+        setattr(namespace,self.dest,values)
+        explicit=list(getattr(namespace,'_explicit_args',()))
+        if self.dest not in explicit:explicit.append(self.dest)
+        setattr(namespace,'_explicit_args',explicit)
+
+
 def parser():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--train_type',choices=TRAIN_TYPES,default='pretrain')
@@ -51,6 +59,8 @@ def parser():
     p.add_argument('--embed_cpu_offload',action='store_true')
     p.add_argument('--optimizer',choices=['adamw','adafactor','muon'],default='adamw')
     p.add_argument('--learning_rate',type=float,default=None);p.add_argument('--weight_decay',type=float,default=.01)
+    p.add_argument('--adam_beta1',type=float,default=.9,action=_TrackExplicitFloat)
+    p.add_argument('--adam_beta2',type=float,default=.95,action=_TrackExplicitFloat)
     p.add_argument('--lr_schedule',choices=['cosine','constant','linear','sqrt','reciprocal'],default='cosine')
     p.add_argument('--lr_min_ratio',type=float,default=.1)
     p.add_argument('--lr_decay_k',type=float,default=.4)
@@ -71,6 +81,7 @@ def parser():
     p.add_argument('--attention_backend',choices=['triton','cudnn','hybrid'],default='triton')
     p.add_argument('--attention_cudnn_min_seq',type=int,default=4096)
     p.add_argument('--loss_chunk_size',type=int,default=0)
+    p.add_argument('--z_loss_coef',type=float,default=0.,help='Optional logit z-loss coefficient (e.g. 1e-4)')
     p.add_argument('--distributed_backend',choices=['auto','nccl','tcp'],default='auto')
     p.add_argument('--pin_memory',type=int,choices=[0,1],default=1)
     p.add_argument('--grad_clip',type=float,default=1.);p.add_argument('--seed',type=int,default=42)
@@ -153,6 +164,12 @@ def read_config(args):
     if args.max_seq_len<2:raise ValueError('max_seq_len must allow at least one prediction target')
     if args.train_type in ('grpo','agent') and args.num_generations<2:raise ValueError('group RL requires num_generations >= 2')
     if args.temperature<=0 or not 0<=args.alpha<=1:raise ValueError('temperature must be positive and alpha in [0,1]')
+    adam_beta1=getattr(args,'adam_beta1',.9);adam_beta2=getattr(args,'adam_beta2',.95)
+    if not (math.isfinite(adam_beta1) and 0.<=adam_beta1<1.) or not (math.isfinite(adam_beta2) and 0.<=adam_beta2<1.):
+        raise ValueError('adam_beta1 and adam_beta2 must be finite and in [0, 1)')
+    z_loss_coef=getattr(args,'z_loss_coef',0.)
+    if not math.isfinite(z_loss_coef) or z_loss_coef<0.:
+        raise ValueError('z_loss_coef must be finite and nonnegative')
     from model.dense_cublas.training_profile import validate
     validate(args.compute_profile,args,request.model)
     return request.model
@@ -387,6 +404,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         model=Model(e,config,args.param_dtype,dtype,args.kv_cache_dtype,args.seed,muon_mantissa=args.muon_mantissa,embed_cpu_offload=args.embed_cpu_offload)
         model.fuse_projections=args.fuse_projections;model.loss_chunk_size=args.loss_chunk_size
         model.ckpt5_hybrid_layers=getattr(args,'ckpt5_hybrid_layers',None)
+        model.z_loss_coef=float(getattr(args,'z_loss_coef',0.))
         if args.loss_chunk_size<0:raise ValueError('loss_chunk_size must be nonnegative')
         if args.train_type=='lora':model.add_lora(args.lora_rank)
         name=args.lora_name or args.save_weight or args.train_type
@@ -413,11 +431,12 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         if args.train_type=='ppo':
             critic=Model(e,config,args.param_dtype,dtype,args.kv_cache_dtype,args.seed);copy_parameters(model,critic)
             critic._parameter('value_head.weight',(1,config['hidden_size']));critic._parameter('value_head.bias',(1,),zeros=True)
-        optimizer=Optimizer(e,model.parameters(),args.optimizer,lr,args.weight_decay,args.grad_clip,loss_scaling=dtype=='fp16',
+        betas=(float(getattr(args,'adam_beta1',.9)),float(getattr(args,'adam_beta2',.95)))
+        optimizer=Optimizer(e,model.parameters(),args.optimizer,lr,args.weight_decay,args.grad_clip,betas=betas,loss_scaling=dtype=='fp16',
                             muon_mantissa=args.muon_mantissa,muon_momentum_dtype=args.muon_momentum_dtype,
                             muon_batch_size=args.muon_batch_size,muon_workspace_mb=args.muon_workspace_mb,
                             embed_cpu_offload=args.embed_cpu_offload)
-        if critic:critic_optimizer=Optimizer(e,critic.parameters(),args.optimizer,args.critic_learning_rate,args.weight_decay,args.grad_clip,loss_scaling=dtype=='fp16')
+        if critic:critic_optimizer=Optimizer(e,critic.parameters(),args.optimizer,args.critic_learning_rate,args.weight_decay,args.grad_clip,betas=betas,loss_scaling=dtype=='fp16')
         optimizer.distributed=group
         if critic_optimizer:critic_optimizer.distributed=group
         extra_models={k:v for k,v in {'reference':reference,'teacher':teacher,'critic':critic}.items() if v is not None}
@@ -443,6 +462,18 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                 from model.dense_cublas.legacy_checkpoint import import_resume
                 import_resume(resume_source,resume,model,optimizer,data,args,extra_models,extra_optimizers)
             progress=checkpoint.load(resume,model,optimizer,rng,extra_models,extra_optimizers)
+            explicit=set(getattr(args,'_explicit_args',()))
+            if 'adam_beta1' in explicit or 'adam_beta2' in explicit:
+                for opt in (optimizer,critic_optimizer):
+                    if opt is None:continue
+                    loaded_b1,loaded_b2=opt.betas
+                    new_betas=(
+                        float(args.adam_beta1) if 'adam_beta1' in explicit else float(loaded_b1),
+                        float(args.adam_beta2) if 'adam_beta2' in explicit else float(loaded_b2),
+                    )
+                    if tuple(opt.betas)!=new_betas:
+                        print(f'[Native Resume] overriding optimizer betas {tuple(opt.betas)} -> {new_betas}',flush=True)
+                        opt.betas=new_betas
             imported=checkpoint.metadata(resume).get('legacy_import')
             if imported:progress['legacy_import']=imported
             progress.get('data_options',{}).setdefault('packed_attention',False)
