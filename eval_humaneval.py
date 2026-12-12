@@ -89,9 +89,8 @@ def generate(args, problems, on_sample=None):
     model, tokenizer = init_model(args)
     if args.device == 'cpu':
         model.float()
-    style = args.prompt_style
-    if style == 'auto':
-        style = 'base' if args.load_from == 'model' and 'pretrain' in args.weight else 'chat'
+    from eval_llm import resolve_auto_prompt_style
+    style = resolve_auto_prompt_style(args)
     jobs = []
     for index, (task_id, problem) in enumerate(problems.items()):
         if counts[task_id] == args.num_samples:

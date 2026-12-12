@@ -23,6 +23,16 @@ impl Drop for AbortOnDrop {
     fn drop(&mut self) { self.0.abort(); }
 }
 
+pub struct CreateTaskRequest<'a> {
+    pub name: &'a str,
+    pub script_name: &'a str,
+    pub script_bytes: &'a [u8],
+    pub output_dir: &'a str,
+    pub auto_upload: bool,
+    pub upload_mode: UploadMode,
+    pub autostart: bool,
+}
+
 pub struct Relay {
     pub config_path: PathBuf,
     pub data_dir: PathBuf,
@@ -68,14 +78,17 @@ impl Relay {
 
     pub async fn create_task(
         self: &Arc<Self>,
-        name: &str,
-        script_name: &str,
-        script_bytes: &[u8],
-        output_dir: &str,
-        auto_upload: bool,
-        upload_mode: UploadMode,
-        autostart: bool,
+        req: CreateTaskRequest<'_>,
     ) -> anyhow::Result<Task> {
+        let CreateTaskRequest {
+            name,
+            script_name,
+            script_bytes,
+            output_dir,
+            auto_upload,
+            upload_mode,
+            autostart,
+        } = req;
         let script_name = sanitize_filename(script_name)?;
         let ext = script_name
             .rsplit('.')

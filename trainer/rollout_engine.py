@@ -14,7 +14,7 @@ import torch.distributed as dist
 from abc import ABC, abstractmethod
 from contextlib import nullcontext
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import List, Optional
 from torch import Tensor
 from torch.nn.parallel import DistributedDataParallel
 from transformers import AutoTokenizer
@@ -183,14 +183,19 @@ class SGLangRolloutEngine(RolloutEngine):
                 unwrapped.save_pretrained(abs_path, state_dict=state_dict)
                 self.tokenizer.save_pretrained(abs_path)
                 resp = self.http.post(f"{self.base_url}/update_weights_from_disk", json={"model_path": abs_path}, timeout=self.timeout)
-                if resp.status_code != 200: print(f"[SGLANG WARNING] update_weights 失败: {resp.status_code}, {resp.text}")
+                if resp.status_code != 200:
+                    print(f"[SGLANG WARNING] update_weights 失败: {resp.status_code}, {resp.text}")
                 ok = resp.status_code == 200
             except Exception as e:
-                print(f"[SGLANG WARNING] update_weights 异常: {e}"); ok = False
+                print(f"[SGLANG WARNING] update_weights 异常: {e}")
+                ok = False
         if dist.is_initialized():
             ok_t = torch.tensor(int(ok), device=next(model.parameters()).device)
-            dist.broadcast(ok_t, src=0); dist.barrier(); ok = bool(ok_t.item())
-        if not ok: raise RuntimeError("SGLang update_policy failed")
+            dist.broadcast(ok_t, src=0)
+            dist.barrier()
+            ok = bool(ok_t.item())
+        if not ok:
+            raise RuntimeError("SGLang update_policy failed")
         return ok
     
     def flush_cache(self) -> bool:
@@ -201,7 +206,7 @@ class SGLangRolloutEngine(RolloutEngine):
         try:
             resp = self.http.get(f"{self.base_url}/health", timeout=5)
             return resp.status_code == 200
-        except:
+        except Exception:
             return False
 
 

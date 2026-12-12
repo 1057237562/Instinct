@@ -8,10 +8,14 @@ use std::sync::{Arc, Mutex};
 use anyhow::{bail, Context, Result};
 use arrow_array::RecordBatch;
 use arrow_schema::SchemaRef;
+use parquet::arrow::arrow_writer::{
+    compute_leaves, ArrowColumnChunk, ArrowColumnWriter, ArrowRowGroupWriterFactory,
+};
 use parquet::arrow::ArrowWriter;
 use parquet::basic::{BrotliLevel, Compression, GzipLevel, ZstdLevel};
 use parquet::file::metadata::KeyValue;
 use parquet::file::properties::{EnabledStatistics, WriterProperties};
+use parquet::file::writer::SerializedFileWriter;
 use parquet::schema::types::ColumnPath;
 use sha2::{Digest, Sha256};
 
@@ -211,8 +215,76 @@ pub struct SinkStats {
     pub sha256: String,
 }
 
+/// Pre-encoded, pre-compressed column chunks for one complete Parquet row group.
+pub struct EncodedRowGroup {
+    pub index: usize,
+    pub rows: u64,
+    pub chunks: Vec<ArrowColumnChunk>,
+}
+
+/// Stateful per-row-group encoder that runs on any worker thread, compressing
+/// pages as batches stream in so uncompressed RecordBatches are dropped early.
+pub struct RowGroupEncoder {
+    index: usize,
+    schema: SchemaRef,
+    writers: Vec<ArrowColumnWriter>,
+    rows: u64,
+}
+
+impl RowGroupEncoder {
+    pub fn new(
+        factory: &ArrowRowGroupWriterFactory,
+        schema: SchemaRef,
+        index: usize,
+    ) -> Result<Self> {
+        let writers = factory
+            .create_column_writers(index)
+            .context("cannot create parquet column writers")?;
+        Ok(Self {
+            index,
+            schema,
+            writers,
+            rows: 0,
+        })
+    }
+
+    pub fn write_batch(&mut self, batch: &RecordBatch) -> Result<()> {
+        if batch.num_rows() == 0 {
+            return Ok(());
+        }
+        let mut leaf_idx = 0usize;
+        for (field, array) in self.schema.fields().iter().zip(batch.columns()) {
+            let leaves = compute_leaves(field, array)
+                .with_context(|| format!("cannot compute parquet leaves for {}", field.name()))?;
+            for leaf in &leaves {
+                self.writers[leaf_idx]
+                    .write(leaf)
+                    .with_context(|| format!("cannot encode parquet column {}", field.name()))?;
+                leaf_idx += 1;
+            }
+        }
+        self.rows += batch.num_rows() as u64;
+        Ok(())
+    }
+
+    pub fn finish(self) -> Result<EncodedRowGroup> {
+        let chunks = self
+            .writers
+            .into_iter()
+            .map(|writer| writer.close().context("cannot close parquet column chunk"))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(EncodedRowGroup {
+            index: self.index,
+            rows: self.rows,
+            chunks,
+        })
+    }
+}
+
 pub struct ParquetSink {
-    writer: ArrowWriter<HashingWriter>,
+    writer: SerializedFileWriter<HashingWriter>,
+    factory: Arc<ArrowRowGroupWriterFactory>,
+    schema: SchemaRef,
     state: Arc<Mutex<HashState>>,
     rows: u64,
 }
@@ -237,33 +309,62 @@ impl ParquetSink {
             inner: BufWriter::with_capacity(WRITE_BUFFER_BYTES * 8, file),
             state: Arc::clone(&state),
         };
-        let writer = ArrowWriter::try_new(
+        let arrow_writer = ArrowWriter::try_new(
             hashing,
             Arc::clone(&schema),
             Some(options.properties(&schema, metadata)?),
         )
         .with_context(|| format!("cannot start a parquet writer for {}", path.display()))?;
+        let (writer, factory) = arrow_writer
+            .into_serialized_writer()
+            .context("cannot initialize serialized parquet writer")?;
         Ok(ParquetSink {
             writer,
+            factory: Arc::new(factory),
+            schema,
             state,
             rows: 0,
         })
     }
 
-    /// Close the current row group.  ``--align-chunk-bytes`` calls this at each
-    /// chunk boundary so a row group is exactly one streaming chunk.
-    pub fn flush_row_group(&mut self) -> Result<()> {
-        self.writer.flush().context("cannot close a row group")
+    /// Shared factory for encoding row groups in parallel across worker threads.
+    pub fn row_group_factory(&self) -> Arc<ArrowRowGroupWriterFactory> {
+        Arc::clone(&self.factory)
     }
 
-    pub fn write(&mut self, batch: &RecordBatch) -> Result<()> {
-        self.rows += batch.num_rows() as u64;
-        self.writer
-            .write(batch)
-            .context("cannot write a record batch")
+    pub fn schema(&self) -> SchemaRef {
+        Arc::clone(&self.schema)
     }
 
-    /// Rows handed to the writer so far; used for progress reporting.
+    /// Append footer key/value metadata before finalizing the file (enables
+    /// single-pass `--align-chunk-bytes` without a full pre-scan).
+    pub fn append_metadata(&mut self, metadata: &[(String, String)]) {
+        for (key, value) in metadata {
+            self.writer
+                .append_key_value_metadata(KeyValue::new(key.clone(), value.clone()));
+        }
+    }
+
+    /// Splice a pre-encoded, pre-compressed row group sequentially into the file.
+    pub fn append_encoded_row_group(&mut self, encoded: EncodedRowGroup) -> Result<()> {
+        if encoded.rows == 0 {
+            return Ok(());
+        }
+        let mut rg_writer = self
+            .writer
+            .next_row_group()
+            .context("cannot start parquet row group")?;
+        for chunk in encoded.chunks {
+            chunk
+                .append_to_row_group(&mut rg_writer)
+                .context("cannot append encoded column chunk")?;
+        }
+        rg_writer.close().context("cannot close parquet row group")?;
+        self.rows += encoded.rows;
+        Ok(())
+    }
+
+    /// Rows written to the file so far; used for progress reporting.
     pub fn rows_written(&self) -> u64 {
         self.rows
     }

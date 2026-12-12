@@ -13,7 +13,19 @@ from model.model_lora import apply_lora, merge_lora
 
 warnings.filterwarnings('ignore', category=UserWarning)
 
-def convert_torch2transformers_instinct(torch_path, transformers_path, dtype=torch.float16):
+def _resolve_tokenizer_path(config, tokenizer_path=None):
+    if tokenizer_path:
+        return tokenizer_path
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+    if getattr(config, 'vocab_size', 6400) == 24576:
+        v3_dir = os.path.join(repo_root, 'model_v3')
+        if os.path.isdir(v3_dir):
+            return v3_dir
+    return os.path.join(repo_root, 'model')
+
+
+def convert_torch2transformers_instinct(torch_path, transformers_path, dtype=torch.float16, tokenizer_path=None):
+    from trainer.trainer_utils import validate_tokenizer_vocab_size
     InstinctConfig.register_for_auto_class()
     InstinctForCausalLM.register_for_auto_class("AutoModelForCausalLM")
     lm_model = InstinctForCausalLM(lm_config)
@@ -23,8 +35,10 @@ def convert_torch2transformers_instinct(torch_path, transformers_path, dtype=tor
     lm_model = lm_model.to(dtype)  # 转换模型权重精度
     model_params = sum(p.numel() for p in lm_model.parameters() if p.requires_grad)
     print(f'模型参数: {model_params / 1e6} 百万 = {model_params / 1e9} B (Billion)')
+    tok_dir = _resolve_tokenizer_path(lm_config, tokenizer_path)
+    tokenizer = AutoTokenizer.from_pretrained(tok_dir)
+    validate_tokenizer_vocab_size(tokenizer, lm_config.vocab_size, source='exported model')
     lm_model.save_pretrained(transformers_path)
-    tokenizer = AutoTokenizer.from_pretrained('../model/')
     tokenizer.save_pretrained(transformers_path)
     # ======= transformers-5.0的兼容低版本写法 =======
     if int(transformers.__version__.split('.')[0]) >= 5:
@@ -39,7 +53,8 @@ def convert_torch2transformers_instinct(torch_path, transformers_path, dtype=tor
 
 
 # QwenForCausalLM/LlamaForCausalLM结构兼容生态
-def convert_torch2transformers(torch_path, transformers_path, dtype=torch.float16):
+def convert_torch2transformers(torch_path, transformers_path, dtype=torch.float16, tokenizer_path=None):
+    from trainer.trainer_utils import validate_tokenizer_vocab_size
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     state_dict = torch.load(torch_path, map_location=device)
     common_config = {
@@ -108,12 +123,14 @@ def convert_torch2transformers(torch_path, transformers_path, dtype=torch.float1
                 new_sd[f'{p}.down_proj'] = torch.stack([state_dict[f'{p}.{e}.down_proj.weight'] for e in range(lm_config.num_experts)])
             state_dict = new_sd
 
+    tok_dir = _resolve_tokenizer_path(lm_config, tokenizer_path)
+    tokenizer = AutoTokenizer.from_pretrained(tok_dir)
+    validate_tokenizer_vocab_size(tokenizer, lm_config.vocab_size, source='exported model')
     qwen_model.load_state_dict(state_dict, strict=True)
     qwen_model = qwen_model.to(dtype)  # 转换模型权重精度
     qwen_model.save_pretrained(transformers_path)
     model_params = sum(p.numel() for p in qwen_model.parameters() if p.requires_grad)
     print(f'模型参数: {model_params / 1e6} 百万 = {model_params / 1e9} B (Billion)')
-    tokenizer = AutoTokenizer.from_pretrained('../model/')
     tokenizer.save_pretrained(transformers_path)
 
     # ======= transformers-5.0的兼容低版本写法 =======

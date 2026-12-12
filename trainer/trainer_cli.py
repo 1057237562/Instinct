@@ -91,6 +91,7 @@ def build_trainer_parser(description: str, *, defaults: dict | None = None) -> a
                         help='本机 pretrain profile.json（实测验收或手动固定配置）')
     parser.add_argument('--autotune_trial', default=None, help=argparse.SUPPRESS)
     parser.add_argument("--save_dir", type=str, default="./out", help="模型保存目录")
+    parser.add_argument("--tokenizer_path", type=str, default="./model", help="分词器目录（V1/V2 默认 ./model，V3 传 ./model_v3）")
     parser.add_argument('--save_weight', default='pretrain', type=str, help="保存权重的前缀名")
     parser.add_argument("--epochs", type=int, default=2, help="训练轮数")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size")
@@ -232,7 +233,7 @@ def build_trainer_parser(description: str, *, defaults: dict | None = None) -> a
     parser.add_argument("--use_wandb", action="store_true", help="是否使用wandb")
     parser.add_argument("--wandb_project", type=str, default="Instinct-Pretrain", help="wandb项目名")
     parser.add_argument("--use_compile", default=0, type=int, choices=[0, 1], help="是否使用torch.compile加速（0=否，1=是）")
-    parser.add_argument("--use_grad_checkpoint", default=0, type=int, choices=[0, 1, 2], help="梯度检查点模式（0=关闭, 1=选择性重算注意力/FFN, 2=整层checkpoint）")
+    parser.add_argument("--use_grad_checkpoint", default=0, type=int, choices=[0, 1, 2, 3, 4], help="梯度检查点模式（0=关闭, 1=仅重算Attention核心, 2=整层, 3=Dense保留GEMM/融合Attention, 4=Dense预算selective：按桶保留Attention或KV及部分gate/up；3/4仅standard主干与残差）")
     parser.add_argument("--compile_mode", type=str, default="default", choices=["default", "reduce-overhead", "max-autotune", "max-autotune-no-cudagraphs"], help="torch.compile 模式（default=Triton 编译；reduce-overhead=叠加 CUDA graph，小模型首选；max-autotune=极限调优，编译极慢）")
     parser.add_argument(
         "--profile", type=str, default="off", choices=["off", "timing", "torch"],
@@ -275,16 +276,20 @@ def validate_moe_router_migration(args):
         )
 
 
+def broadcast_pause_flag(args, flag):
+    """Use rank zero's decision at the same update boundary on every rank."""
+    if not dist.is_initialized():
+        return flag
+    device = args.device if dist.get_backend() == 'nccl' else 'cpu'
+    status = torch.tensor(flag, device=device)
+    dist.broadcast(status, src=0)
+    return bool(status.item())
+
+
 def pause_requested(args) -> bool:
-    """检查是否存在暂停请求标记文件（--pause_file），存在则训练应在下个 step 边界暂停。
-
-    参数:
-        args: argparse 解析出的命令行参数对象（需含 pause_file）
-
-    返回:
-        标记文件存在返回 True，否则返回 False。
-    """
-    return os.path.exists(args.pause_file)
+    """Read the pause request on rank zero and share it with all ranks."""
+    requested = (not dist.is_initialized() or dist.get_rank() == 0) and os.path.exists(args.pause_file)
+    return broadcast_pause_flag(args, requested)
 
 
 def clear_pause_request(args) -> None:
@@ -484,3 +489,123 @@ def flush_remaining_grad(scaler, optimizer, params, grad_clip, last_step, start_
     """
     if last_step > start_step and last_step % accumulation_steps != 0:
         step_with_scaler(scaler, optimizer, params, grad_clip)
+
+
+def resolve_base_weight(args, ckp_data, *, ref_key: str = 'ref_model') -> tuple[str, bool]:
+    """Return ``(base_weight, ref_from_ckp)`` for policy/reference trainers."""
+    if ckp_data and ref_key in ckp_data:
+        return 'none', True
+    return args.from_weight, False
+
+
+def compile_model_for_training(model, lm_config, args):
+    """Apply ``torch.compile`` with the repository's compile policy."""
+    from model.compile_policy import training_compile_kwargs
+
+    compiled = torch.compile(
+        model,
+        **training_compile_kwargs(model, mode=args.compile_mode),
+        dynamic=getattr(lm_config, 'residual_type', 'standard') == 'attnres',
+    )
+    Logger(f"torch.compile enabled; cache={os.environ['TORCHINDUCTOR_CACHE_DIR']}")
+    return compiled
+
+
+def wrap_model_for_training(model, lm_config, args, local_rank: int, *, allow_compile: bool = True):
+    """Compile (when requested) and wrap a model in DDP if distributed."""
+    from torch.nn.parallel import DistributedDataParallel
+
+    if allow_compile and args.use_compile == 1:
+        model = compile_model_for_training(model, lm_config, args)
+    if dist.is_initialized():
+        model = DistributedDataParallel(model, device_ids=[local_rank])
+    return model
+
+
+def build_sft_packing_plan(args, lm_config, tokenizer, ckp_data):
+    """Create the shared ``SequencePackingPlan`` for SFT / LoRA / distillation."""
+    from scripts.data_loader.lm_dataset import SFTDataset
+    from trainer.packing_transition import SequencePackingPlan
+
+    def _make_dataset(packing, sample_indices=None):
+        max_len = (
+            min(lm_config.max_position_embeddings, args.bucket_max_seq_len)
+            if packing and args.sequence_packing_mode == 'bucket'
+            else args.max_seq_len
+        )
+        return SFTDataset(
+            args.data_path,
+            tokenizer,
+            max_length=max_len,
+            packing=packing,
+            packing_batch_size=args.packing_batch_size,
+            packing_mode=args.sequence_packing_mode,
+            seq_bucket=args.seq_bucket,
+            packing_num_proc=args.packing_num_proc,
+            bucket_gpu_memory_gb=args.bucket_gpu_memory_gb,
+            bucket_token_budget_override=getattr(args, 'bucket_token_budget', None),
+            sample_indices=sample_indices,
+        )
+
+    return SequencePackingPlan(args, ckp_data, _make_dataset)
+
+
+def build_packed_epoch_loader(packing_plan, data_config, args, epoch: int, skip: int):
+    """Build a packed/bucketed epoch DataLoader and its total step count."""
+    from torch.utils.data import DataLoader
+
+    train_ds, transition_batches, active_packing = packing_plan.epoch_data(
+        epoch, skip, args.batch_size,
+    )
+    packing_plan.update_checkpoint_config(data_config, epoch=epoch, active=active_packing)
+    if transition_batches is None:
+        batch_sampler = packing_plan.batch_sampler(
+            train_ds,
+            active_packing=active_packing,
+            epoch=epoch,
+            batch_size=args.batch_size,
+            skip_batches=skip,
+        )
+    else:
+        batch_sampler = transition_batches
+    loader = DataLoader(
+        train_ds,
+        batch_sampler=batch_sampler,
+        num_workers=packing_plan.loader_num_workers(),
+        pin_memory=True,
+    )
+    return loader, len(loader) + skip
+
+
+def build_epoch_loader(train_ds, train_sampler, args, epoch: int, skip: int, *, collate_fn=None):
+    """Build a shuffled/distributed epoch DataLoader supporting step skipping."""
+    from torch.utils.data import DataLoader
+    from trainer.trainer_utils import SkipBatchSampler
+
+    if train_sampler is not None:
+        train_sampler.set_epoch(epoch)
+    setup_seed(42 + epoch)
+    indices = torch.randperm(len(train_ds)).tolist()
+    batch_sampler = SkipBatchSampler(train_sampler or indices, args.batch_size, skip)
+    loader_kwargs = dict(
+        batch_sampler=batch_sampler,
+        num_workers=args.num_workers,
+        pin_memory=True,
+    )
+    if collate_fn is not None:
+        loader_kwargs['collate_fn'] = collate_fn
+    loader = DataLoader(train_ds, **loader_kwargs)
+    return loader, len(loader) + skip
+
+
+def finalize_training(profiler, wandb=None) -> None:
+    """Flush async checkpoints, emit final profiler stats, and tear down DDP."""
+    from trainer.trainer_utils import wait_for_checkpoint
+
+    wait_for_checkpoint()
+    final_profile_metrics = profiler.finish()
+    if final_profile_metrics and wandb:
+        wandb.log(final_profile_metrics)
+    if dist.is_initialized():
+        dist.barrier()
+        dist.destroy_process_group()

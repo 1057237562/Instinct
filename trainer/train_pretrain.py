@@ -19,33 +19,34 @@ import time
 import warnings
 import torch
 import torch.distributed as dist
-from torch.nn.parallel import DistributedDataParallel
 from torch.utils.data import DataLoader
 from scripts.data_loader.lm_dataset import PretrainDataset
 from trainer.trainer_utils import (
     Logger, is_main_process, lm_checkpoint,
     init_model, config_from_args, build_optimizer,
-    pause_save_checkpoint, restore_config_from_checkpoint, apply_torchao_fp8_training,
+    checkpoint_after_update, checkpoint_due, save_training_checkpoint,
+    restore_config_from_checkpoint, apply_torchao_fp8_training,
     prepare_lm_batch, release_compiled_cuda_memory,
-    configure_bucket_memory_budget,
+    configure_bucket_memory_budget, configure_training_cpu_threads,
 )
 from trainer.trainer_cli import (
     build_trainer_parser, setup_dist_and_seed, build_autocast_ctx, init_wandb_logger,
     set_cosine_lr, set_cosine_lr_progress, step_with_scaler, flush_remaining_grad,
-    PAUSE_EXIT_CODE, pause_requested, clear_pause_request,
     add_moe_router_migration_arg, validate_moe_router_migration,
+    wrap_model_for_training, build_packed_epoch_loader, finalize_training,
 )
 from trainer.packing_transition import packing_data_config, SequencePackingPlan
 from trainer.training_profiler import TrainingProfiler
+from trainer.training_eta import RecentThroughputETA
 from trainer.moe_monitor import collect_moe_routing_stats
 from trainer.streaming_pretrain import (
     ChunkedPackedEpochLoader,
     should_stream_pretrain,
     validate_streaming_budget,
     streaming_token_progress,
+    configure_streaming_workers,
 )
 from scripts.data_loader.streaming_chunks import build_chunk_plan
-from scripts.data_loader.sequence_bucket import packing_preprocess_workers
 from scripts.data_loader.source_format import canonical_source_key
 
 warnings.filterwarnings('ignore')
@@ -97,20 +98,6 @@ def _recompiled_resume_note(saved_data_config, streaming_plan, data_path):
     )
 
 
-def _pause_after_update(epoch, step, wandb):
-    """Save only after pending accumulated gradients have been applied."""
-    if not pause_requested(args):
-        return
-    clear_pause_request(args)
-    profiler.finish()
-    if is_main_process():
-        pause_save_checkpoint(args, lm_config, weight=args.save_weight, model=model,
-                              optimizer=optimizer, scaler=scaler, epoch=epoch,
-                              step=step, wandb=wandb, data_config=data_config)
-    Logger('[PAUSED] Training paused — resume checkpoint saved.')
-    sys.exit(PAUSE_EXIT_CODE)
-
-
 def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
                 wandb=None, packing_plan=None, token_schedule=None) -> int:
     """执行一个 epoch 的预训练循环。
@@ -126,8 +113,8 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
         每个 step 依次完成：余弦 LR 调度 → 前向（autocast）→ 反向（GradScaler）
         → 按 accumulation_steps 累积后裁剪梯度并更新参数 → 周期性打日志 / 存检查点。
     """
-    start_time = time.time()
-    start_tokens = int(data_config.get('streaming_processed_tokens', 0))
+    start_time = time.perf_counter()
+    eta_estimator = RecentThroughputETA()
     data_config['epoch_steps'] = int(iters)
     last_step = start_step
     for step, batch in enumerate(loader, start=start_step + 1):
@@ -179,7 +166,9 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
         with profiler.phase("backward"):
             scaler.scale(loss).backward()
 
-        if step % args.accumulation_steps == 0:
+        epoch_end = token_schedule is None and step == iters
+        optimizer_boundary = step % args.accumulation_steps == 0 or epoch_end
+        if optimizer_boundary:
             with profiler.phase("optimizer"):
                 step_with_scaler(scaler, optimizer, model.parameters(), args.grad_clip)
 
@@ -188,28 +177,43 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
             wandb.log(profile_metrics)
 
         if step % args.log_interval == 0 or (token_schedule is None and step == iters):
-            spend_time = time.time() - start_time
             current_loss = loss.item() * args.accumulation_steps
             current_aux_loss = aux_loss_for_log.item() if aux_loss_for_log is not None else 0.0
+            # Reading loss waits for this step's queued CUDA work. Sample the
+            # clock afterwards so progress and wall time refer to the same step.
+            spend_time = time.perf_counter() - start_time
             current_logits_loss = current_loss - current_aux_loss
             current_lr = optimizer.param_groups[-1]['lr']
-            eta_min = spend_time / max(step - start_step, 1) * (iters - step) / 60
             progress_text = f'({step}/{iters})'
             if token_schedule is not None:
                 epoch_tokens = int(token_schedule['total_tokens']) // args.epochs
                 epoch_done, eta_min = streaming_token_progress(
-                    completed, start_tokens, epoch_tokens, epoch, spend_time,
+                    completed, epoch_tokens, epoch, spend_time, estimator=eta_estimator,
                 )
+                eta_unit = 'tokens'
                 progress_text = (
                     f'({step}/~{iters}), tokens: {epoch_done}/{epoch_tokens}, '
                     f'chunk: {data_config.get("streaming_chunk_index", 0) + 1}/'
                     f'{data_config["streaming_chunks"]}'
                 )
+            else:
+                eta_min = eta_estimator.update(step, spend_time, iters)
+                eta_unit = 'steps'
             elapsed_min = spend_time / 60
+            eta_text = f'{eta_min:.1f}min' if eta_min is not None else 'estimating'
+            eta_metrics = {
+                'eta_window_seconds': eta_estimator.window_seconds,
+                f'eta_window_{eta_unit}': eta_estimator.window_progress,
+            }
+            if eta_estimator.rate is not None:
+                eta_metrics[f'eta_{eta_unit}_per_second'] = eta_estimator.rate
+            eta_details = ', '.join(f'{key}: {value:.3f}' for key, value in eta_metrics.items())
             loop_str = f', loop_steps: {loop_steps:.2f}' if loop_steps else ''
             bucket_text = f', {bucket_status}' if bucket_status else ''
-            Logger(f'Epoch:[{epoch + 1}/{args.epochs}]{progress_text}, loss: {current_loss:.4f}, logits_loss: {current_logits_loss:.4f}, aux_loss: {current_aux_loss:.4f}{loop_str}, lr: {current_lr:.8f}{bucket_text}, epoch_time: {eta_min:.1f}min, elapsed_time: {elapsed_min:.1f}min')
-            log_dict = {"loss": current_loss, "logits_loss": current_logits_loss, "aux_loss": current_aux_loss, "learning_rate": current_lr, "epoch_time": eta_min, "elapsed_time": elapsed_min}
+            Logger(f'Epoch:[{epoch + 1}/{args.epochs}]{progress_text}, loss: {current_loss:.4f}, logits_loss: {current_logits_loss:.4f}, aux_loss: {current_aux_loss:.4f}{loop_str}, lr: {current_lr:.8f}{bucket_text}, epoch_time: {eta_text}, elapsed_time: {elapsed_min:.1f}min, elapsed_seconds: {spend_time:.3f}, eta_basis: recent_{eta_unit}, {eta_details}')
+            log_dict = {"loss": current_loss, "logits_loss": current_logits_loss, "aux_loss": current_aux_loss, "learning_rate": current_lr, "elapsed_time": elapsed_min, "elapsed_seconds": spend_time, **eta_metrics}
+            if eta_min is not None:
+                log_dict["epoch_time"] = eta_min
             if loop_steps: log_dict["loop_steps"] = loop_steps
             if lm_config.use_moe:
                 routing_stats = collect_moe_routing_stats(model)
@@ -217,21 +221,6 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
                     Logger(routing_stats.format_line())
                     log_dict.update(routing_stats.metrics())
             if wandb: wandb.log(log_dict)
-
-        if (
-            step % args.save_interval == 0
-            or (token_schedule is None and step == iters)
-        ) and is_main_process():
-            model.eval()
-            moe_suffix = '_moe' if lm_config.use_moe else ''
-            ckp = f'{args.save_dir}/{args.save_weight}_{lm_config.hidden_size}{moe_suffix}.pth'
-            raw_model = model.module if isinstance(model, DistributedDataParallel) else model
-            raw_model = getattr(raw_model, '_orig_mod', raw_model)
-            state_dict = raw_model.state_dict()
-            torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)
-            lm_checkpoint(lm_config, weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, wandb=wandb, save_dir='./checkpoints', data_config=data_config)
-            model.train()
-            del state_dict
 
         del input_ids, labels, sequence_ids, loss, aux_loss_for_log
 
@@ -244,14 +233,25 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
                 f'epoch={epoch + 1}, completed buckets >{args.bucket_large_threshold} tokens'
             )
 
-        # Resume states do not contain pending gradients. Honor pause only at
-        # an optimizer boundary, leaving the request armed while accumulating.
-        if step % args.accumulation_steps == 0:
-            _pause_after_update(epoch, step, wandb)
+        # The resume format does not include pending accumulated gradients.
+        if optimizer_boundary:
+            checkpoint_after_update(
+                args, lm_config, profiler,
+                periodic=epoch_end or checkpoint_due(args, step, start_step),
+                weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler,
+                epoch=epoch, step=step, wandb=wandb, data_config=data_config,
+            )
 
-    flush_remaining_grad(scaler, optimizer, model.parameters(), args.grad_clip, last_step, start_step, args.accumulation_steps)
-    if last_step > start_step:
-        _pause_after_update(epoch, last_step, wandb)
+    # Streaming has no reliable step count. Flush at iterator exhaustion.
+    if token_schedule is not None or last_step < iters:
+        flush_remaining_grad(scaler, optimizer, model.parameters(), args.grad_clip,
+                             last_step, start_step, args.accumulation_steps)
+    if last_step > start_step and (token_schedule is not None or last_step < iters):
+        checkpoint_after_update(
+            args, lm_config, profiler, periodic=False,
+            weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler,
+            epoch=epoch, step=last_step, wandb=wandb, data_config=data_config,
+        )
     return last_step
 
 
@@ -281,32 +281,12 @@ if __name__ == "__main__":
     local_rank = setup_dist_and_seed(args)
 
     streaming_enabled = should_stream_pretrain(args)
-    if streaming_enabled and args.cache_build_mode == 'inline':
-        # Zero Python child processes in the complete data path. PyArrow may
-        # still use native threads, which do not re-import Python/DLL modules.
-        requested_packing_workers = args.packing_num_proc
-        requested_loader_workers = args.bucket_loader_workers
-        # Keep Arrow/Datasets in one Python process on Windows, but let the
-        # FastTokenizer's Rust/Rayon batch encoder use the requested CPU
-        # parallelism without importing another copy of PyTorch per worker.
-        tokenizer_threads = packing_preprocess_workers(requested_packing_workers)
-        os.environ['INSTINCT_TOKENIZER_THREADS'] = str(tokenizer_threads)
-        args.packing_num_proc = 1
-        args.bucket_loader_workers = 0
-        args.num_workers = 0
-        Logger(
-            '[Dataset Streaming] spawn-free inline mode: '
-            f'packing_num_proc={requested_packing_workers}->1, '
-            f'tokenizer_threads={tokenizer_threads}, '
-            f'bucket_loader_workers={requested_loader_workers}->0, '
-            'num_workers=0'
-        )
+    configure_streaming_workers(args, enabled=streaming_enabled)
 
     # 2. 配置目录、模型参数、检查ckp
     os.makedirs(args.save_dir, exist_ok=True)
     lm_config = config_from_args(args)
     ckp_data = lm_checkpoint(lm_config, weight=args.save_weight, save_dir='./checkpoints') if args.from_resume==1 else None
-    data_config = packing_data_config(args)
     lm_config = restore_config_from_checkpoint(lm_config, ckp_data)
 
     # 3. 设置混合精度
@@ -317,7 +297,8 @@ if __name__ == "__main__":
 
     # 5. 定义模型、数据、优化器
     model, tokenizer = init_model(
-        lm_config, 'none' if ckp_data else args.from_weight, device=args.device,
+        lm_config, 'none' if ckp_data else args.from_weight,
+        tokenizer_path=args.tokenizer_path, device=args.device,
         router_norm_topk_prob=args.moe_router_norm_topk_prob,
         router_top_k=args.moe_router_top_k,
     )
@@ -446,16 +427,8 @@ if __name__ == "__main__":
     model = apply_torchao_fp8_training(model, args)
 
     # 7. 编译和分布式包装
-    if args.use_compile == 1:
-        model = torch.compile(
-            model, mode=args.compile_mode,
-            dynamic=getattr(lm_config, 'residual_type', 'standard') == 'attnres',
-        )
-        Logger(f"torch.compile enabled; cache={os.environ['TORCHINDUCTOR_CACHE_DIR']}")
-    if dist.is_initialized():
-        model = DistributedDataParallel(model, device_ids=[local_rank])
+    model = wrap_model_for_training(model, lm_config, args, local_rank)
 
-    from trainer.trainer_utils import configure_training_cpu_threads
     configure_training_cpu_threads(args)
     profiler = TrainingProfiler(args, name="pretrain")
 
@@ -501,10 +474,10 @@ if __name__ == "__main__":
             # __len__ is only an ETA estimate because packing is local to each
             # window. Always persist the exact final cursor and model state.
             if is_main_process():
-                pause_save_checkpoint(
+                save_training_checkpoint(
                     args, lm_config, weight=args.save_weight, model=model,
                     optimizer=optimizer, scaler=scaler, epoch=epoch,
-                    step=last_step, wandb=wandb, data_config=data_config,
+                    step=last_step, wandb=wandb, data_config=data_config, wait=True,
                 )
                 Logger(
                     f'Epoch:[{epoch + 1}/{args.epochs}]({last_step}/{last_step}), '
@@ -513,26 +486,12 @@ if __name__ == "__main__":
                     'Streaming epoch complete (all chunks consumed).'
                 )
         else:
-            train_ds, transition_batches, active_packing = packing_plan.epoch_data(
-                epoch, skip, args.batch_size,
-            )
-            packing_plan.update_checkpoint_config(data_config, epoch=epoch, active=active_packing)
-            if transition_batches is None:
-                batch_sampler = packing_plan.batch_sampler(
-                    train_ds, active_packing=active_packing, epoch=epoch,
-                    batch_size=args.batch_size, skip_batches=skip,
-                )
-            else:
-                batch_sampler = transition_batches
-            loader = DataLoader(
-                train_ds, batch_sampler=batch_sampler,
-                num_workers=packing_plan.loader_num_workers(), pin_memory=True,
+            loader, total_iters = build_packed_epoch_loader(
+                packing_plan, data_config, args, epoch, skip,
             )
             if skip > 0:
                 Logger(f'Epoch [{epoch + 1}/{args.epochs}]: 跳过前{start_step}个step，从step {start_step + 1}开始')
-                train_epoch(epoch, loader, len(loader) + skip, start_step, wandb, packing_plan)
-            else:
-                train_epoch(epoch, loader, len(loader), 0, wandb, packing_plan)
+            train_epoch(epoch, loader, total_iters, skip, wandb, packing_plan)
         if (
             args.use_compile == 1
             and epoch + 1 < args.epochs
@@ -542,11 +501,4 @@ if __name__ == "__main__":
                 f'epoch={epoch + 1} complete, preparing next long-bucket phase'
             )
 
-    final_profile_metrics = profiler.finish()
-    if final_profile_metrics and wandb:
-        wandb.log(final_profile_metrics)
-
-    # 9. 清理分布进程
-    if dist.is_initialized():
-        dist.barrier()
-        dist.destroy_process_group()
+    finalize_training(profiler, wandb)

@@ -19,18 +19,18 @@ import warnings
 import torch
 import torch.nn.functional as F
 import torch.distributed as dist
-from torch.nn.parallel import DistributedDataParallel
 from torch.utils.data import DataLoader, DistributedSampler
 from scripts.data_loader.lm_dataset import DPODataset
 from trainer.trainer_utils import (
-    Logger, is_main_process, lm_checkpoint, pause_save_checkpoint,
-    setup_seed, init_model, SkipBatchSampler, config_from_args, build_optimizer,
+    Logger, lm_checkpoint, checkpoint_after_update, checkpoint_due,
+    init_model, config_from_args, build_optimizer,
     restore_config_from_checkpoint, apply_torchao_fp8_training,
 )
 from trainer.trainer_cli import (
     build_trainer_parser, setup_dist_and_seed, build_autocast_ctx,
-    init_wandb_logger, set_cosine_lr, step_with_scaler, flush_remaining_grad,
-    PAUSE_EXIT_CODE, pause_requested, clear_pause_request,
+    init_wandb_logger, set_cosine_lr, step_with_scaler,
+    resolve_base_weight, wrap_model_for_training, build_epoch_loader,
+    finalize_training,
 )
 from trainer.training_profiler import TrainingProfiler
 
@@ -100,10 +100,8 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, ref_model, lm_config
         → 周期性打日志 / 存检查点。
     """
     start_time = time.time()
-    last_step = start_step
 
     for step, batch in enumerate(loader, start=start_step + 1):
-        last_step = step
         profiler.begin_step(
             tokens=batch['x_chosen'].numel() + batch['x_rejected'].numel(),
             useful_tokens=int(batch['mask_chosen'].sum().item() + batch['mask_rejected'].sum().item()),
@@ -140,7 +138,8 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, ref_model, lm_config
         with profiler.phase("backward"):
             scaler.scale(loss).backward()
 
-        if step % args.accumulation_steps == 0:
+        optimizer_boundary = step % args.accumulation_steps == 0 or step == iters
+        if optimizer_boundary:
             with profiler.phase("optimizer"):
                 step_with_scaler(scaler, optimizer, model.parameters(), args.grad_clip)
 
@@ -160,30 +159,16 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, ref_model, lm_config
 
             if wandb: wandb.log({"loss": current_loss, "dpo_loss": current_dpo_loss, "aux_loss": current_aux_loss, "learning_rate": current_lr, "epoch_time": eta_min})
 
-        if (step % args.save_interval == 0 or step == iters) and is_main_process():
-            model.eval()
-            moe_suffix = '_moe' if lm_config.use_moe else ''
-            ckp = f'{args.save_dir}/{args.save_weight}_{lm_config.hidden_size}{moe_suffix}.pth'
-            raw_model = model.module if isinstance(model, DistributedDataParallel) else model
-            raw_model = getattr(raw_model, '_orig_mod', raw_model)
-            state_dict = raw_model.state_dict()
-            torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)
-            lm_checkpoint(lm_config, weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, wandb=wandb, save_dir='./checkpoints', ref_model=ref_model)
-            model.train()
-            del state_dict
-
         del x_chosen, x_rejected, y_chosen, y_rejected, mask_chosen, mask_rejected, x, y, mask
         del ref_outputs, ref_logits, ref_log_probs, outputs, logits, policy_log_probs, loss
 
-        if pause_requested(args):
-            clear_pause_request(args)
-            profiler.finish()
-            if is_main_process():
-                pause_save_checkpoint(args, lm_config, weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, wandb=wandb, ref_model=ref_model)
-            Logger('[PAUSED] Training paused — resume checkpoint saved.')
-            sys.exit(PAUSE_EXIT_CODE)
-
-    flush_remaining_grad(scaler, optimizer, model.parameters(), args.grad_clip, last_step, start_step, args.accumulation_steps)
+        if optimizer_boundary:
+            checkpoint_after_update(
+                args, lm_config, profiler, periodic=step == iters or checkpoint_due(args, step, start_step),
+                weight=args.save_weight, model=model, optimizer=optimizer,
+                epoch=epoch, step=step, wandb=wandb,
+                scaler=scaler, ref_model=ref_model,
+            )
 
 
 if __name__ == "__main__":
@@ -221,16 +206,11 @@ if __name__ == "__main__":
     wandb = init_wandb_logger(args, ckp_data, run_name=f"Instinct-DPO-Epoch-{args.epochs}-BatchSize-{args.batch_size}-LR-{args.learning_rate}")
 
     # 5. 定义模型和参考模型
-    if ckp_data and 'ref_model' in ckp_data:
-        base_weight = 'none'
-        ref_from_ckp = True
-    else:
-        base_weight = args.from_weight
-        ref_from_ckp = False
-    model, tokenizer = init_model(lm_config, base_weight, device=args.device)
+    base_weight, ref_from_ckp = resolve_base_weight(args, ckp_data)
+    model, tokenizer = init_model(lm_config, base_weight, tokenizer_path=args.tokenizer_path, device=args.device)
     Logger(f'策略模型总参数量：{sum(p.numel() for p in model.parameters()) / 1e6:.3f} M')
     # 初始化参考模型（ref_model冻结）
-    ref_model, _ = init_model(lm_config, base_weight, device=args.device)
+    ref_model, _ = init_model(lm_config, base_weight, tokenizer_path=args.tokenizer_path, device=args.device)
     ref_model.eval()
     ref_model.requires_grad_(False)
     Logger(f'参考模型总参数量：{sum(p.numel() for p in ref_model.parameters()) / 1e6:.3f} M')
@@ -254,35 +234,16 @@ if __name__ == "__main__":
     model = apply_torchao_fp8_training(model, args, label="policy")
 
     # 7. 编译和分布式包装
-    if args.use_compile == 1:
-        model = torch.compile(
-            model, mode=args.compile_mode,
-            dynamic=getattr(lm_config, 'residual_type', 'standard') == 'attnres',
-        )
-        Logger(f"torch.compile enabled; cache={os.environ['TORCHINDUCTOR_CACHE_DIR']}")
-    if dist.is_initialized():
-        model = DistributedDataParallel(model, device_ids=[local_rank])
+    model = wrap_model_for_training(model, lm_config, args, local_rank)
 
     profiler = TrainingProfiler(args, name="dpo")
 
     # 8. 开始训练
     for epoch in range(start_epoch, args.epochs):
-        train_sampler and train_sampler.set_epoch(epoch)
-        setup_seed(42 + epoch); indices = torch.randperm(len(train_ds)).tolist()
         skip = start_step if (epoch == start_epoch and start_step > 0) else 0
-        batch_sampler = SkipBatchSampler(train_sampler or indices, args.batch_size, skip)
-        loader = DataLoader(train_ds, batch_sampler=batch_sampler, num_workers=args.num_workers, pin_memory=True)
+        loader, total_iters = build_epoch_loader(train_ds, train_sampler, args, epoch, skip)
         if skip > 0:
             Logger(f'Epoch [{epoch + 1}/{args.epochs}]: 跳过前{start_step}个step，从step {start_step + 1}开始')
-            train_epoch(epoch, loader, len(loader) + skip, ref_model, lm_config, start_step, wandb, args.beta)
-        else:
-            train_epoch(epoch, loader, len(loader), ref_model, lm_config, 0, wandb, args.beta)
+        train_epoch(epoch, loader, total_iters, ref_model, lm_config, skip, wandb, args.beta)
 
-    final_profile_metrics = profiler.finish()
-    if final_profile_metrics and wandb:
-        wandb.log(final_profile_metrics)
-
-    # 9. 清理分布进程
-    if dist.is_initialized():
-        dist.barrier()
-        dist.destroy_process_group()
+    finalize_training(profiler, wandb)

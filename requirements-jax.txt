@@ -1,0 +1,16 @@
+# Pure JAX dependencies for Instinct (no Flax/Optax runtime bloat).
+#
+# 1) Local Windows / macOS / Linux CPU (for development & PyTorch numerical parity tests):
+#    pip install -r requirements-jax.txt
+#
+# 2) Cloud TPU VM (v4 / v5e / v5p / v6e):
+#    pip install "jax[tpu]>=0.4.35" -f https://storage.googleapis.com/jax-releases/libtpu_releases.html
+#    pip install pyarrow transformers tokenizers
+#
+# 3) Linux NVIDIA GPU (CUDA 12):
+#    pip install "jax[cuda12]>=0.4.35" pyarrow transformers tokenizers
+jax>=0.4.35
+ml_dtypes>=0.5.0
+numpy>=2.0.0
+pyarrow>=15.0.0
+transformers>=4.48.0

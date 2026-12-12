@@ -121,3 +121,111 @@ def generate_batches(args, model, tokenizer, jobs, batch_size, seed):
               f'generated_tokens={sum(row[2] for row in completed)} '
               f'tokens/s={sum(row[2] for row in completed) / elapsed:.1f} time={elapsed:.2f}s', flush=True)
         yield from completed
+
+
+def generate_batches_tokens(
+    model,
+    tokenizer,
+    prompts: list[str],
+    *,
+    max_new_tokens: int,
+    max_total_len: int,
+    temperature: float = 0.0,
+    top_p: float = 1.0,
+    top_k: int = 0,
+    batch_size: int = 16,
+    device: str = 'cuda',
+    clear_cache_after: bool = False,
+    on_batch_complete=None,
+) -> list[tuple[list[int], list[int], bool]]:
+    """Shared length-sorted, left-padded batched generation returning token IDs.
+
+    Supports an optional ``on_batch_complete(orig_indices, batch_items)`` callback
+    so RLVR can submit CPU WASI verification asynchronously while the GPU runs the
+    next decode batch.
+    """
+    import torch
+
+    model.eval()
+    prev_ckpt = getattr(model.config, 'use_grad_checkpoint', 0)
+    if hasattr(model.config, 'use_grad_checkpoint'):
+        model.config.use_grad_checkpoint = 0
+    results: list[tuple[list[int], list[int], bool] | None] = [None] * len(prompts)
+    eos_id = tokenizer.eos_token_id
+    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else eos_id
+
+    # Cache tokenization across repeated prompts (e.g. G=16 RLVR rollouts of same problem)
+    tok_cache: dict[str, list[int]] = {}
+    toks: list[list[int]] = []
+    for p in prompts:
+        ids = tok_cache.get(p)
+        if ids is None:
+            ids = tokenizer(p, add_special_tokens=False)['input_ids']
+            tok_cache[p] = ids
+        toks.append(ids)
+    order = sorted(range(len(prompts)), key=lambda i: len(toks[i]))
+
+    try:
+        with torch.inference_mode():
+            for start in range(0, len(order), batch_size):
+                idxs = order[start:start + batch_size]
+                seqs = [toks[i] for i in idxs]
+                max_w = max(len(s) for s in seqs)
+                bs = len(seqs)
+                if max_w >= max_total_len - 16:
+                    batch_out = []
+                    for orig_idx, s in zip(idxs, seqs):
+                        item = (s, [], True)
+                        results[orig_idx] = item
+                        batch_out.append(item)
+                    if on_batch_complete is not None:
+                        on_batch_complete(idxs, batch_out)
+                    continue
+                eff_new = min(max_new_tokens, max(16, max_total_len - max_w))
+                inp = torch.full((bs, max_w), pad_id, dtype=torch.long, device=device)
+                mask = torch.zeros((bs, max_w), dtype=torch.long, device=device)
+                for row_i, s in enumerate(seqs):
+                    inp[row_i, max_w - len(s):] = torch.tensor(s, dtype=torch.long)
+                    mask[row_i, max_w - len(s):] = 1
+                with torch.amp.autocast(device_type='cuda', dtype=torch.bfloat16, enabled=device.startswith('cuda')):
+                    out = model.generate(
+                        inputs=inp,
+                        attention_mask=mask,
+                        max_new_tokens=eff_new,
+                        do_sample=temperature > 0.0,
+                        temperature=max(temperature, 1e-5),
+                        top_p=top_p,
+                        top_k=top_k,
+                        pad_token_id=pad_id,
+                        eos_token_id=eos_id,
+                        use_cache=True,
+                    )
+                gen = out[:, max_w:].cpu().tolist()
+                batch_out = []
+                for row_i, orig_idx in enumerate(idxs):
+                    comp = gen[row_i]
+                    if eos_id is not None and eos_id in comp:
+                        comp = comp[:comp.index(eos_id) + 1]
+                        reached_cap = False
+                    else:
+                        while comp and comp[-1] == pad_id:
+                            comp.pop()
+                        reached_cap = len(comp) >= eff_new
+                    item = (seqs[row_i], comp, reached_cap)
+                    results[orig_idx] = item
+                    batch_out.append(item)
+                if on_batch_complete is not None:
+                    on_batch_complete(idxs, batch_out)
+    finally:
+        if hasattr(model.config, 'use_grad_checkpoint'):
+            model.config.use_grad_checkpoint = prev_ckpt
+        if clear_cache_after:
+            if hasattr(model, '_mxfp8_clear'):
+                model._mxfp8_clear()
+            if hasattr(model, '_decode_states_batched'):
+                model._decode_states_batched.clear()
+            if hasattr(model, '_decode_states'):
+                model._decode_states.clear()
+            torch.cuda.empty_cache()
+
+    return results

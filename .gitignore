@@ -16,6 +16,10 @@ checkpoints/
 *.onnx
 *.bin
 
+# ===== 外部预训练模型（OPD 教师模型 / Reward Model，只入库顶层 README.md） =====
+models/**
+!models/README.md
+
 # ===== 数据集（大文件，从 ModelScope / HuggingFace 单独下载）=====
 # dataset/ 只入库 README 等说明文件（Python 代码放在 scripts/data_loader/ 和 scripts/data_builder/），数据本体全部忽略（黑名单改为白名单）
 dataset/**
@@ -55,6 +59,9 @@ trainer/logs/
 
 # ===== Rust 编译产物（dataset_compiler 的 Cargo.lock 仍然入库） =====
 dataset_compiler/target/
+scripts/data_builder/l3_builder/target/
+scripts/data_builder/compcode_builder/target/
+scripts/data_builder/v3_wsd_builder/target/
 
 # ===== Profiler trace 产物（单文件可达 GB 级） =====
 profiler_traces/
@@ -75,9 +82,10 @@ data_relay/target/
 data_relay/config.toml
 data_relay/relay_data/
 data_relay/known_hosts.json
-/data_relay.exe
-/data_relay_delivery.exe
-/data_relay_manager.exe
+data_relay/bin/
 /relay_data/
 .relay_training/
 .relay_code_sync/
+
+# native cuBLASLt/attention build outputs (compiled locally)
+model/dense_cublas/native/build/

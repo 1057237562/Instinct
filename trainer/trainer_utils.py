@@ -11,6 +11,9 @@ import math
 import gc
 import inspect
 import importlib.metadata
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from copy import copy, deepcopy
 from dataclasses import replace
 import numpy as np
 import torch
@@ -48,10 +51,15 @@ def prepare_lm_batch(batch, device):
             sequence_ids = None
     else:
         raise ValueError(f"expected an LM batch with 2 or 3 tensors, got {len(batch)}")
-    input_ids = input_ids.to(device)
-    labels = labels.to(device)
+    # DataLoaders pin CPU inputs. Enqueue their copies on the current CUDA
+    # stream without waiting for the preceding training step after each tensor.
+    # Stream ordering keeps model reads after the copies. CPU destinations must
+    # remain blocking so callers can immediately inspect the returned tensors.
+    non_blocking = torch.device(device).type == 'cuda'
+    input_ids = input_ids.to(device, non_blocking=non_blocking)
+    labels = labels.to(device, non_blocking=non_blocking)
     if sequence_ids is not None:
-        sequence_ids = sequence_ids.to(device)
+        sequence_ids = sequence_ids.to(device, non_blocking=non_blocking)
     return input_ids, labels, sequence_ids
 
 def get_model_params(model: torch.nn.Module, config) -> None:
@@ -229,6 +237,8 @@ def apply_torchao_fp8_training(model: torch.nn.Module, args, *, label: str = "mo
             'Converted layer count is not executed FP8 GEMM coverage; verify the runtime trace.'
         )
     setattr(args, "fp8_training_active", active_recipe)
+    model._instinct_fp8_recipe = active_recipe
+    model._instinct_fp8_filter = filter_mode
     return model
 
 
@@ -792,50 +802,14 @@ def estimate_training_persistent_bytes(model: torch.nn.Module, args, *, extra_mo
 
 
 def _validated_bucket_memory_profile(model, args, extra_models=()):
-    """Select only the exact local topology/execution path measured in PLAN.md."""
-    if sys.platform != 'win32':
-        return None  # Linux must be calibrated independently of Windows/WDDM.
-    config = getattr(model, 'config', None)
-    if config is None or extra_models or (dist.is_initialized() and dist.get_world_size() > 1):
-        return None
-    topology = dict(hidden_size=512, num_hidden_layers=32, num_attention_heads=16,
-                    num_key_value_heads=4, head_dim=32, num_experts=8,
-                    num_experts_per_tok=2, moe_intermediate_size=1664, vocab_size=6400,
-                    use_grad_checkpoint=1, use_moe=True, norm_topk_prob=True,
-                    hidden_act='silu', dropout=0.0, tie_word_embeddings=True)
-    if any(getattr(config, key, None) != value for key, value in topology.items()):
-        return None
-    if (getattr(args, 'optimizer', '') != 'muon' or getattr(args, 'dtype', '') != 'bfloat16'
-            or getattr(args, 'param_dtype', 'fp32') != 'fp32'
-            or int(getattr(args, 'accumulation_steps', 1)) != 1
-            or int(getattr(args, 'use_compile', 0)) != 1
-            or getattr(args, 'compile_mode', '') != 'max-autotune-no-cudagraphs'
-            or not 1 <= int(getattr(args, 'bucket_max_seq_len', 0)) <= 4096
-            or getattr(config, 'model_architecture', 'standard') != 'standard'
-            or (getattr(args, 'fp8_training', 'off') != 'off'
-                and (getattr(args, 'fp8_training', '') != 'tensorwise'
-                     or getattr(args, 'fp8_filter', 'auto') != 'auto'))
-            or os.environ.get('INSTINCT_MOE_INNER_CHECKPOINT', '0') != '0'
-            or os.environ.get('INSTINCT_MOE_SELECTIVE_CHECKPOINT', '0') != '0'
-            or os.environ.get('INSTINCT_MOE_DIRECT_WEIGHTS', '0') != '0'
-            or os.environ.get('INSTINCT_MUON_BACKEND', 'batched') != 'batched'
-            or float(os.environ.get('INSTINCT_MUON_WORKSPACE_MB', '256')) > 256
-            or os.environ.get('INSTINCT_GROUPED_MM_BACKEND', 'auto') not in ('auto', 'triton')
-            or any(os.environ.get(name, 'auto') == '0' for name in (
-                'INSTINCT_MOE_FUSED_PACK', 'INSTINCT_MOE_FUSED_SWIGLU', 'INSTINCT_MOE_FUSED_ROUTING'))
-            or os.environ.get('INSTINCT_PACKED_ATTENTION_BACKEND', 'auto') == 'sdpa'
-            or os.environ.get('INSTINCT_CAUSAL_ATTENTION_BACKEND', 'auto') == 'sdpa'):
-        return None
-    params = list(model.parameters())
-    if (not params or any(p.dtype != torch.float32 or not p.requires_grad for p in params)
-            or sum(p.numel() for p in params) != 678726144):
-        return None
-    from model.cuda_fastpath import blackwell_training_kernels
-    if (not blackwell_training_kernels(params[0].device)
-            or torch.cuda.get_device_name(params[0].device) != 'NVIDIA GeForce RTX 5070 Ti'):
-        return None
-    from scripts.data_loader.sequence_bucket import V1_MOE_TRAINING_MEMORY_PROFILE
-    return V1_MOE_TRAINING_MEMORY_PROFILE
+    """No measured memory curve currently covers Attention-only mode 1.
+
+    The historical V1 MoE profile was measured with FFN checkpointing. Reusing
+    it after mode 1 stops replaying the FFN can overestimate the safe batch.
+    Keep the curve available for historical analysis, but never auto-select it
+    for the new execution path until it has been calibrated independently.
+    """
+    return None
 
 
 def configure_bucket_memory_budget(
@@ -1071,125 +1045,199 @@ def build_optimizer(params, lr: float, optimizer: str = 'adamw', **kwargs) -> to
     raise ValueError(f"未知优化器: {optimizer}，可选: adamw / adafactor / muon")
 
 
-def lm_checkpoint(lm_config, weight: str = 'full_sft', model=None, optimizer=None, epoch: int = 0, step: int = 0, wandb=None, save_dir: str = './checkpoints', **kwargs):
-    """保存或加载训练检查点。
+def _checkpoint_state(value):
+    raw_value = value.module if isinstance(value, DistributedDataParallel) else value
+    raw_value = getattr(raw_value, '_orig_mod', raw_value)
+    if isinstance(raw_value, torch.nn.Module):
+        return raw_value.state_dict(keep_vars=True)
+    return raw_value.state_dict()
 
-    参数:
-        lm_config: 模型配置（决定文件名中的 hidden_size / _moe 后缀）
-        weight: 权重前缀名
-        model: 传入时执行「保存」，为 None 时执行「加载」
-        optimizer / epoch / step / wandb: 随 resume 检查点一并保存的训练状态
-        save_dir: 检查点保存目录（默认 ./checkpoints）
-        **kwargs: 额外随检查点保存的状态（如 scaler / ref_model / teacher_model）
 
-    说明:
-        - 保存：原子写入权重 .pth、resume 检查点与 config JSON；
-        - 加载：读取 *_resume.pth，GPU 数量变化时自动按比例换算 step。
-    """
-    os.makedirs(save_dir, exist_ok=True)
-    moe_path = '_moe' if lm_config.use_moe else ''
-    ckp_path = f'{save_dir}/{weight}_{lm_config.hidden_size}{moe_path}.pth'
-    resume_path = f'{save_dir}/{weight}_{lm_config.hidden_size}{moe_path}_resume.pth'
+def _checkpoint_to_cpu(value, tensors):
+    # state_dict() can expose live tensors even when the model or optimizer is on CPU.
+    if isinstance(value, torch.Tensor):
+        key = id(value)
+        if key not in tensors:
+            # keep_vars=True lets tied parameters share one CPU copy.
+            tensors[key] = value.detach().to(device='cpu', copy=True)
+        return tensors[key]
+    if isinstance(value, dict):
+        result = copy(value)
+        for key, item in value.items():
+            result[key] = _checkpoint_to_cpu(item, tensors)
+        if hasattr(value, '_metadata'):
+            result._metadata = deepcopy(value._metadata)
+        return result
+    if isinstance(value, list):
+        return [_checkpoint_to_cpu(item, tensors) for item in value]
+    if type(value) is tuple:
+        return tuple(_checkpoint_to_cpu(item, tensors) for item in value)
+    return deepcopy(value)
 
-    if model is not None:
-        raw_model = model.module if isinstance(model, DistributedDataParallel) else model
-        raw_model = getattr(raw_model, '_orig_mod', raw_model)
-        raw_state_dict = raw_model.state_dict()
-        state_dict = {
-            k: (v.detach().half().cpu() if v.is_floating_point() else v.detach().cpu())
-            for k, v in raw_state_dict.items()
-        }
-        resume_state_dict = {k: v.detach().cpu() for k, v in raw_state_dict.items()}
-        ckp_tmp = ckp_path + '.tmp'
-        torch.save(state_dict, ckp_tmp)
-        os.replace(ckp_tmp, ckp_path)
-        wandb_id = None
-        if wandb:
-            if hasattr(wandb, 'get_run'):
-                run = wandb.get_run()
-                wandb_id = getattr(run, 'id', None) if run else None
+
+def _checkpoint_snapshot(lm_config, model, optimizer, epoch, step, wandb, extra):
+    run = wandb.get_run() if wandb and hasattr(wandb, 'get_run') else wandb
+    data = {
+        'model': dict(_checkpoint_state(model)),
+        'optimizer': optimizer.state_dict(),
+        'epoch': epoch,
+        'step': step,
+        'world_size': dist.get_world_size() if dist.is_initialized() else 1,
+        'wandb_id': getattr(run, 'id', None),
+        'config': lm_config.to_dict(),
+    }
+    for key, value in extra.items():
+        if value is not None:
+            data[key] = _checkpoint_state(value) if hasattr(value, 'state_dict') else value
+    return _checkpoint_to_cpu(data, {})
+
+
+def _write_checkpoint(base_path, snapshot, output_path=None, lora_save=False):
+    # Stage all files before publication. Replace the resume file last so a
+    # failed serialization never overwrites the last resumable checkpoint.
+    artifacts = []
+
+    def stage(path, value, *, json_file=False):
+        mode = 'w' if json_file else 'wb'
+        encoding = 'utf-8' if json_file else None
+        with tempfile.NamedTemporaryFile(
+            mode=mode, encoding=encoding, dir=os.path.dirname(path),
+            prefix=os.path.basename(path) + '.', suffix='.tmp', delete=False,
+        ) as handle:
+            artifacts.append((handle.name, path))
+            if json_file:
+                json.dump(value, handle, ensure_ascii=False, indent=2)
             else:
-                wandb_id = getattr(wandb, 'id', None)
+                torch.save(value, handle)
 
-        resume_data = {
-            'model': resume_state_dict,
-            'optimizer': optimizer.state_dict(),
-            'epoch': epoch,
-            'step': step,
-            'world_size': dist.get_world_size() if dist.is_initialized() else 1,
-            'wandb_id': wandb_id,
-            'config': lm_config.to_dict(),
-        }
-        for key, value in kwargs.items():
-            if value is not None:
-                if hasattr(value, 'state_dict'):
-                    raw_value = value.module if isinstance(value, DistributedDataParallel) else value
-                    raw_value = getattr(raw_value, '_orig_mod', raw_value)
-                    resume_data[key] = raw_value.state_dict()
-                else:
-                    resume_data[key] = value
+    try:
+        converted = {}
+        weights = {}
+        for key, tensor in snapshot['model'].items():
+            if tensor.is_floating_point():
+                if id(tensor) not in converted:
+                    converted[id(tensor)] = tensor.half()
+                tensor = converted[id(tensor)]
+            weights[key] = tensor
+        del converted
+        checkpoint_weights = base_path + '.pth'
+        stage(checkpoint_weights, weights)
+        if output_path is not None and os.path.abspath(output_path) != os.path.abspath(checkpoint_weights):
+            if lora_save:
+                output_weights = {
+                    key: tensor.half() for key, tensor in weights.items()
+                    if '.lora.' in key or key.startswith('lora.')
+                }
+            else:
+                output_weights = {key: tensor.half() for key, tensor in weights.items()}
+            stage(output_path, output_weights)
+            del output_weights
+        del weights
+        stage(base_path + '.json', snapshot['config'], json_file=True)
+        stage(base_path + '_resume.pth', snapshot)
+        for temporary, path in artifacts:
+            os.replace(temporary, path)
+    finally:
+        for temporary, _ in artifacts:
+            try:
+                os.remove(temporary)
+            except FileNotFoundError:
+                pass
 
-        resume_tmp = resume_path + '.tmp'
-        torch.save(resume_data, resume_tmp)
-        os.replace(resume_tmp, resume_path)
 
-        config_json_path = f'{save_dir}/{weight}_{lm_config.hidden_size}{moe_path}.json'
-        config_json_tmp = config_json_path + '.tmp'
-        with open(config_json_tmp, 'w', encoding='utf-8') as f:
-            json.dump(lm_config.to_dict(), f, ensure_ascii=False, indent=2)
-        os.replace(config_json_tmp, config_json_path)
+def _checkpoint_name(lm_config, weight):
+    moe_suffix = '_moe' if lm_config.use_moe else ''
+    return f'{weight}_{lm_config.hidden_size}{moe_suffix}'
 
-        del raw_state_dict, state_dict, resume_state_dict, resume_data
-        torch.cuda.empty_cache()
-    else:  # 加载模式
-        if os.path.exists(resume_path):
-            ckp_data = torch.load(resume_path, map_location='cpu')
-            saved_ws = ckp_data.get('world_size', 1)
-            current_ws = dist.get_world_size() if dist.is_initialized() else 1
-            if saved_ws != current_ws:
-                ckp_data['step'] = ckp_data['step'] * saved_ws // current_ws
-                data_config = ckp_data.get('data_config')
-                if data_config and data_config.get('epoch_steps'):
-                    data_config['epoch_steps'] = data_config['epoch_steps'] * saved_ws // current_ws
-                Logger(f'GPU数量变化({saved_ws}→{current_ws})，step已自动转换为{ckp_data["step"]}')
-            return ckp_data
+
+def lm_checkpoint(lm_config, weight: str = 'full_sft', model=None, optimizer=None, epoch: int = 0, step: int = 0, wandb=None, save_dir: str = './checkpoints', **kwargs):
+    """Load a resume checkpoint, or synchronously save one for direct callers."""
+    os.makedirs(save_dir, exist_ok=True)
+    base_path = os.path.join(save_dir, _checkpoint_name(lm_config, weight))
+    if model is not None:
+        snapshot = _checkpoint_snapshot(lm_config, model, optimizer, epoch, step, wandb, kwargs)
+        _write_checkpoint(base_path, snapshot)
+        return
+
+    resume_path = base_path + '_resume.pth'
+    if not os.path.exists(resume_path):
         return None
+    ckp_data = torch.load(resume_path, map_location='cpu')
+    saved_ws = ckp_data.get('world_size', 1)
+    current_ws = dist.get_world_size() if dist.is_initialized() else 1
+    if saved_ws != current_ws:
+        ckp_data['step'] = ckp_data['step'] * saved_ws // current_ws
+        data_config = ckp_data.get('data_config')
+        if data_config and data_config.get('epoch_steps'):
+            data_config['epoch_steps'] = data_config['epoch_steps'] * saved_ws // current_ws
+        Logger(f'GPU数量变化({saved_ws}→{current_ws})，step已自动转换为{ckp_data["step"]}')
+    return ckp_data
 
 
-def pause_save_checkpoint(args, lm_config, *, weight, model, optimizer, epoch, step, scaler=None, wandb=None, lora_save=False, **lm_ckpt_kwargs) -> None:
-    """暂停时保存检查点（与各训练脚本的周期保存语义完全一致）。
+_checkpoint_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='checkpoint')
+_pending_checkpoint = None
 
-    参数:
-        args: 训练参数（需含 save_dir，决定权重 .pth 的输出目录）
-        lm_config: 模型配置（决定文件名中的 hidden_size / _moe 后缀）
-        weight: 权重前缀名
-        model: 当前模型（传入 lm_checkpoint 保存 resume 检查点）
-        optimizer: 优化器
-        epoch / step: 当前训练位置
-        scaler: GradScaler（可为 None，PPO / GRPO / Agent 训练不传）
-        wandb: 日志对象（可为 None）
-        lora_save: 为 True 时仅保存 LoRA 分支权重（save_lora），不保存完整 state_dict
-        **lm_ckpt_kwargs: 额外随 resume 检查点保存的状态（如 ref_model / teacher_model / scheduler / critic_model 等）
 
-    说明:
-        - 先写 out/ 下的权重 .pth（fp16，或 LoRA 专用权重），再经 lm_checkpoint 原子写入 resume 检查点；
-        - 与周期保存语义一致：不冲刷梯度，由调用方以 is_main_process() 守护后再调用。
-    """
-    model.eval()
-    if lora_save:
-        from model.model_lora import save_lora
-        moe_suffix = '_moe' if lm_config.use_moe else ''
-        save_lora(model, f'{args.save_dir}/{weight}_{lm_config.hidden_size}{moe_suffix}.pth')
-    else:
-        moe_suffix = '_moe' if lm_config.use_moe else ''
-        ckp = f'{args.save_dir}/{weight}_{lm_config.hidden_size}{moe_suffix}.pth'
-        raw_model = model.module if isinstance(model, DistributedDataParallel) else model
-        raw_model = getattr(raw_model, '_orig_mod', raw_model)
-        state_dict = raw_model.state_dict()
-        torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)
-        del state_dict
-    lm_checkpoint(lm_config, weight=weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, wandb=wandb, save_dir='./checkpoints', **lm_ckpt_kwargs)
-    model.train()
+def wait_for_checkpoint():
+    """Wait for the submitted checkpoint and propagate its write error."""
+    global _pending_checkpoint
+    if _pending_checkpoint is not None:
+        future, _pending_checkpoint = _pending_checkpoint, None
+        future.result()
+
+
+def save_training_checkpoint(args, lm_config, *, weight, model, optimizer, epoch, step,
+                             scaler=None, wandb=None, lora_save=False, wait=False, **extra):
+    """Snapshot at the optimizer boundary, then write using one background worker."""
+    global _pending_checkpoint
+    # Bound host memory to one snapshot, even when disk is slower than training.
+    try:
+        wait_for_checkpoint()
+    except Exception as exc:
+        Logger(f'[Checkpoint] Previous save failed: {exc}. Saving epoch={epoch + 1}, step={step}.')
+    os.makedirs('./checkpoints', exist_ok=True)
+    name = _checkpoint_name(lm_config, weight)
+    snapshot = _checkpoint_snapshot(lm_config, model, optimizer, epoch, step, wandb,
+                                    dict(extra, scaler=scaler))
+    _pending_checkpoint = _checkpoint_executor.submit(
+        _write_checkpoint, os.path.abspath(f'./checkpoints/{name}'), snapshot,
+        os.path.abspath(os.path.join(args.save_dir, name + '.pth')), lora_save,
+    )
+    if wait:
+        wait_for_checkpoint()
+
+
+def pause_save_checkpoint(args, lm_config, **state):
+    """Publish the checkpoint for this pause before acknowledging the request."""
+    save_training_checkpoint(args, lm_config, wait=True, **state)
+
+
+def checkpoint_after_update(args, lm_config, profiler, *, periodic, **state):
+    from trainer.trainer_cli import (
+        PAUSE_EXIT_CODE, broadcast_pause_flag, clear_pause_request, pause_requested,
+    )
+
+    if pause_requested(args):
+        saved = False
+        if is_main_process():
+            try:
+                clear_pause_request(args)
+                pause_save_checkpoint(args, lm_config, **state)
+                saved = True
+            except Exception as exc:
+                Logger(f'[Checkpoint] Pause save failed: {exc}. Training will continue.')
+        if broadcast_pause_flag(args, saved):
+            profiler.finish()
+            Logger('[PAUSED] Training paused \u2014 resume checkpoint saved.')
+            sys.exit(PAUSE_EXIT_CODE)
+    if periodic and is_main_process():
+        save_training_checkpoint(args, lm_config, **state)
+
+
+def checkpoint_due(args, step, start_step):
+    """At an optimizer boundary, check whether this update crossed a save interval."""
+    previous_step = max(start_step, step - args.accumulation_steps)
+    return previous_step // args.save_interval < step // args.save_interval
 
 
 def configure_moe_training_router(config, *, norm_topk_prob=None, top_k=None):
@@ -1222,6 +1270,27 @@ def configure_moe_training_router(config, *, norm_topk_prob=None, top_k=None):
         )
 
 
+def validate_tokenizer_vocab_size(tokenizer, vocab_size, *, source: str = 'model') -> None:
+    """Reject tokenizer/model vocabulary mismatches before training or inference corrupts weights."""
+    if vocab_size is None or tokenizer is None or isinstance(tokenizer, (str, bytes)):
+        return
+    tok_vocab = None
+    raw = getattr(tokenizer, 'raw', None)
+    if raw is not None and hasattr(raw, 'get_vocab_size'):
+        tok_vocab = int(raw.get_vocab_size())
+    elif hasattr(tokenizer, 'vocab_size') or hasattr(tokenizer, 'get_vocab'):
+        if hasattr(tokenizer, '__len__'):
+            tok_vocab = int(len(tokenizer))
+        elif getattr(tokenizer, 'vocab_size', None) is not None:
+            tok_vocab = int(tokenizer.vocab_size)
+    if tok_vocab is not None and tok_vocab != int(vocab_size):
+        raise ValueError(
+            f"Tokenizer vocabulary size ({tok_vocab}) does not match {source} vocab_size ({int(vocab_size)}). "
+            "Pass the matching --tokenizer_path / --load_from (e.g. ./model_v3 for 24576-vocab V3 models, "
+            "./model for 6400-vocab V1/V2 models)."
+        )
+
+
 def init_model(lm_config, from_weight: str = 'pretrain', tokenizer_path: str = './model', save_dir: str = './out', device: str = 'cuda', *, router_norm_topk_prob=None, router_top_k=None) -> tuple:
     restored_config = restore_config_from_weight(lm_config, from_weight, save_dir=save_dir)
     if restored_config is not lm_config:
@@ -1242,6 +1311,7 @@ def init_model(lm_config, from_weight: str = 'pretrain', tokenizer_path: str = '
         from model.flash_attn_4 import resolve_flash_attn
         resolve_flash_attn()
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
+    validate_tokenizer_vocab_size(tokenizer, getattr(lm_config, 'vocab_size', None), source='model')
     architecture = getattr(lm_config, 'model_architecture', 'standard')
     _, model_cls = _architecture_classes(architecture)
     model = model_cls(lm_config)

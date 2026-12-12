@@ -1,5 +1,6 @@
 //! Reading Parquet back: the inspect path and the verification oracle.
 
+#[cfg(test)]
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::Path;
@@ -42,7 +43,7 @@ pub fn summarize(path: &Path) -> Result<ParquetSummary> {
     let bytes = file.metadata().map(|meta| meta.len()).unwrap_or(0);
     let builder = ParquetRecordBatchReaderBuilder::try_new(file)
         .with_context(|| format!("{} is not a readable parquet file", path.display()))?;
-    let metadata: &ParquetMetaData = &builder.metadata();
+    let metadata: &ParquetMetaData = builder.metadata();
     let mut row_group_rows = Vec::with_capacity(metadata.num_row_groups());
     let mut columns = Vec::with_capacity(metadata.num_row_groups());
     for index in 0..metadata.num_row_groups() {
@@ -208,6 +209,7 @@ pub fn canonical(value: &Value) -> Value {
 }
 
 /// Footer key-value metadata, used to read back the alignment contract.
+#[cfg(test)]
 pub fn footer_metadata(path: &Path) -> Result<BTreeMap<String, String>> {
     let file = File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
     let builder = ParquetRecordBatchReaderBuilder::try_new(file)

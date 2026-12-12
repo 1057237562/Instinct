@@ -211,7 +211,14 @@ fn build_column(column: &Column, index: usize, rows: &[Vec<Cell>]) -> Result<Arr
 fn build_scalar(scalar: ScalarType, index: usize, rows: &[Vec<Cell>]) -> ArrayRef {
     match scalar {
         ScalarType::Str => {
-            let mut builder = StringBuilder::new();
+            let est_bytes: usize = rows
+                .iter()
+                .map(|row| match &row[index] {
+                    Cell::Str(text) => text.len(),
+                    _ => 0,
+                })
+                .sum();
+            let mut builder = StringBuilder::with_capacity(rows.len(), est_bytes);
             for row in rows {
                 match &row[index] {
                     Cell::Str(text) => builder.append_value(text),
@@ -221,7 +228,7 @@ fn build_scalar(scalar: ScalarType, index: usize, rows: &[Vec<Cell>]) -> ArrayRe
             Arc::new(builder.finish())
         }
         ScalarType::Int => {
-            let mut builder = Int64Builder::new();
+            let mut builder = Int64Builder::with_capacity(rows.len());
             for row in rows {
                 match &row[index] {
                     Cell::Int(number) => builder.append_value(*number),
@@ -231,7 +238,7 @@ fn build_scalar(scalar: ScalarType, index: usize, rows: &[Vec<Cell>]) -> ArrayRe
             Arc::new(builder.finish())
         }
         ScalarType::Float => {
-            let mut builder = Float64Builder::new();
+            let mut builder = Float64Builder::with_capacity(rows.len());
             for row in rows {
                 match &row[index] {
                     Cell::Float(number) => builder.append_value(*number),
@@ -241,7 +248,7 @@ fn build_scalar(scalar: ScalarType, index: usize, rows: &[Vec<Cell>]) -> ArrayRe
             Arc::new(builder.finish())
         }
         ScalarType::Bool => {
-            let mut builder = BooleanBuilder::new();
+            let mut builder = BooleanBuilder::with_capacity(rows.len());
             for row in rows {
                 match &row[index] {
                     Cell::Bool(flag) => builder.append_value(*flag),

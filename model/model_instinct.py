@@ -26,9 +26,11 @@ from model.static_cache import (
     layer_specs,
     left_pad_starts,
 )
-from model.checkpointing import recompute_attention, checkpoint_ffn
+from model.checkpointing import (
+    recompute_attention, dense_checkpoint_options, validate_mfu_checkpoint_config,
+)
 from model.attention_mask import apply_attention_mask, prepare_sdpa_attention_bias
-from model.packed_attention import maybe_prepare_flex_mask
+from model.packed_attention import maybe_prepare_flex_mask, maybe_prepare_causal_flex_mask
 from model.sequence_packing import (
     merge_packed_attention_mask, positions_from_sequence_ids,
 )
@@ -126,6 +128,7 @@ class InstinctConfig(PretrainedConfig):
         self.attnres_block_size = int(kwargs.get("attnres_block_size", default_block_size))
         if self.attnres_block_size < 1:
             raise ValueError("attnres_block_size must be >= 1")
+        validate_mfu_checkpoint_config(self)
 
 # ═══════════════════════════════════════════════════════════════
 # Instinct Model
@@ -272,7 +275,11 @@ class Attention(nn.Module):
     def forward(self, x, position_embeddings, past_key_value=None, use_cache=False, attention_mask=None,
                 cache_positions=None):
         bsz, seq_len, _ = x.shape
-        xq, xk, xv = self.q_proj(x), self.k_proj(x), self.v_proj(x)
+        fused_qkv = None if self.training else getattr(self, '_fused_qkv_w', None)
+        if fused_qkv is not None:
+            xq, xk, xv = F.linear(x.to(fused_qkv.dtype), fused_qkv).split(self._fused_qkv_splits, dim=-1)
+        else:
+            xq, xk, xv = self.q_proj(x), self.k_proj(x), self.v_proj(x)
         xq = xq.view(bsz, seq_len, self.n_local_heads, self.head_dim)
         xk = xk.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
         xv = xv.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
@@ -280,11 +287,14 @@ class Attention(nn.Module):
         cos, sin = position_embeddings
         xq, xk = apply_rotary_pos_emb(xq, xk, cos, sin)
         static = isinstance(past_key_value, StaticKVCacheLayer)
+        decode_attention = None
         if static:
-            # Preallocated buffer: this step's slice is written in place and the
-            # whole buffer is attended through the mask the trunk built, so the
-            # shapes never change and the step stays capturable.
-            xk, xv = past_key_value.append(xk, xv, cache_positions)
+            cache_k, cache_v = past_key_value.append(xk, xv, cache_positions)
+            if not self.training:
+                decode_attention = past_key_value.decode_attention
+            # Prefill can use the prompt's own K/V tensors after storing them.
+            if decode_attention is None or seq_len == 1:
+                xk, xv = cache_k, cache_v
             past_kv = past_key_value if use_cache else None
         else:
             if past_key_value is not None:
@@ -294,7 +304,10 @@ class Attention(nn.Module):
                 xk = torch.cat([k_past, xk], dim=1)
                 xv = torch.cat([v_past, xv], dim=1)
             past_kv = make_cache(xk, xv, self.kv_cache_dtype) if use_cache else None
-        if self.flash and not self.training and static:
+        if decode_attention is not None and seq_len == 1:
+            output = decode_attention(xq, xk, xv, past_key_value.pad_starts,
+                                      cache_positions, past_key_value.finished).reshape(bsz, 1, -1)
+        elif self.flash and not self.training and static:
             # The mask carries causality already (see StaticKVCache.mask_for).
             output = flash_attention(xq, xk, xv, dropout_p=0.0,
                                      is_causal=False, attention_mask=attention_mask)
@@ -307,13 +320,20 @@ class Attention(nn.Module):
             output = output.reshape(bsz, seq_len, -1)
         elif (self.flash and (seq_len > 1)
                 and (not self.is_causal or past_key_value is None)):
-            # Packed masks stay on memory-efficient SDPA. Mode 1 checkpoints
-            # the FFN only on this fast path; recomputing attention here was
-            # slower and caused torch.compile to decompose SDPA into dense BMMs.
-            output = flash_attention(
-                xq, xk, xv, dropout_p=self.dropout if self.training else 0.0,
-                is_causal=self.is_causal, attention_mask=attention_mask,
-            )
+            if self.use_grad_checkpoint == 1 and self.training and past_key_value is None:
+                # Checkpoint only the parameter-free attention core. Keep QKV/O
+                # projections, norms and the FFN outside this boundary.
+                output = torch.utils.checkpoint.checkpoint(
+                    flash_attention, xq, xk, xv,
+                    dropout_p=self.dropout, is_causal=self.is_causal,
+                    attention_mask=attention_mask,
+                    use_reentrant=False, preserve_rng_state=True,
+                )
+            else:
+                output = flash_attention(
+                    xq, xk, xv, dropout_p=self.dropout if self.training else 0.0,
+                    is_causal=self.is_causal, attention_mask=attention_mask,
+                )
             output = output.reshape(bsz, seq_len, -1)
         else:
             if self.use_grad_checkpoint == 1 and self.training and past_key_value is None:
@@ -339,7 +359,11 @@ class FeedForward(nn.Module):
         self.act_fn = ACT2FN[config.hidden_act]
 
     def forward(self, x):
-        gate, up = self.gate_proj(x), self.up_proj(x)
+        fused_gu = None if self.training else getattr(self, '_fused_gate_up_w', None)
+        if fused_gu is not None:
+            gate, up = F.linear(x.to(fused_gu.dtype), fused_gu).split(self._fused_gate_up_split, dim=-1)
+        else:
+            gate, up = self.gate_proj(x), self.up_proj(x)
         if not self.training and getattr(self, '_inference_gate', None) is not None:
             return self.down_proj(self._inference_gate(gate, up))
         return self.down_proj(self.act_fn(gate) * up)
@@ -368,7 +392,9 @@ class MOEFeedForward(nn.Module):
             act_fn=self.act_fn,
             inference_backend=self._inference_backend,
             inference_stacks=self._inference_stacked,
-            checkpoint_mode=self.config.use_grad_checkpoint if self.training else 0,
+            # Mode 1 is Attention-only, including when expert inner-checkpoint
+            # experiment flags are present in the environment.
+            checkpoint_mode=0,
         )
         if self.training:
             load = F.one_hot(topk_idx, self.config.num_experts).float().mean(0)
@@ -417,21 +443,10 @@ class InstinctBlock(nn.Module):
         )
         hidden_states = hidden_states + residual
         normed = self.post_attention_layernorm(hidden_states)
-        if self.use_grad_checkpoint == 1 and self.training:
-            ffn_out, aux = checkpoint_ffn(self.mlp, normed)
-            if aux is not None:
-                self.mlp.aux_loss = aux   # returned graph node replaces the no_grad side-channel attribute
-            hidden_states = hidden_states + ffn_out
-        else:
-            hidden_states = hidden_states + self.mlp(normed)
+        hidden_states = hidden_states + self.mlp(normed)
         return hidden_states, present_key_value
 
     def _run_mlp(self, hidden_states):
-        if self.use_grad_checkpoint == 1 and self.training:
-            ffn_out, aux = checkpoint_ffn(self.mlp, hidden_states)
-            if aux is not None:
-                self.mlp.aux_loss = aux
-            return ffn_out
         return self.mlp(hidden_states)
 
     def _forward_mhc(self, hidden_states, position_embeddings, past_key_value=None,
@@ -540,10 +555,12 @@ class InstinctModel(nn.Module):
             if position_ids is None:
                 raise ValueError("a StaticKVCache needs explicit position_ids")
             start_pos = 0
-            # The cache owns the mask: it hides the buffer tail and, on a
-            # prompt, everything after each query. Building it here keeps every
-            # layer's SDPA the same shape on every step.
-            attention_mask = past_key_values.mask_for(position_ids)
+            if past_key_values.decode_attention is None or self.training:
+                attention_mask = past_key_values.mask_for(position_ids)
+            elif seq_length > 1:
+                attention_mask = past_key_values.mask_for(position_ids, key_length=seq_length)
+            else:
+                attention_mask = None  # the decode kernel reads the bounds on device
         else:
             if hasattr(past_key_values, 'layers'):
                 past_key_values = None  # legacy HF cache objects are not ours
@@ -582,6 +599,20 @@ class InstinctModel(nn.Module):
                     attention_mask = prepare_sdpa_attention_bias(
                         attention_mask, hidden_states, query_length=seq_length,
                     )
+        elif (self.training and self.residual_type == "standard"
+              and not use_cache and past_key_values[0] is None):
+            # A single-document batch has no sequence_ids. Prepare its V2
+            # causal Flex mask once, outside every checkpointed transformer
+            # layer, so attention and FP8 projections remain in one graph.
+            causal_mask = maybe_prepare_causal_flex_mask(
+                hidden_states, enabled=self.config.flash_attn,
+                attention_mask=attention_mask, dropout_p=self.config.dropout,
+                head_dim=self.config.head_dim,
+                num_attention_heads=self.config.num_attention_heads,
+                num_key_value_heads=self.config.num_key_value_heads,
+            )
+            if causal_mask is not None:
+                attention_mask = causal_mask
         position_embeddings = select_rope_cache(
             self.freqs_cos, self.freqs_sin,
             self.freqs_cos_short, self.freqs_sin_short,
@@ -594,12 +625,20 @@ class InstinctModel(nn.Module):
         return_intermediate = kwargs.pop("return_intermediate", False)
         exit_check_fn = kwargs.pop("exit_check_fn", None)
         layer_callback = kwargs.pop("layer_callback", None)
-        for layer, past_key_value in zip(self.layers, past_key_values):
+        mfu_checkpoint = self.config.use_grad_checkpoint in (3, 4) and self.training and torch.is_grad_enabled()
+        if mfu_checkpoint and (use_cache or any(past is not None for past in past_key_values)):
+            raise ValueError('Dense selective checkpoint training requires use_cache=False and no past_key_values')
+        checkpoint_options = (dense_checkpoint_options(self.config, hidden_states, attention_mask)
+                              if (self.config.use_grad_checkpoint == 2 and self.training) or mfu_checkpoint else {})
+        for layer_index, (layer, past_key_value) in enumerate(zip(self.layers, past_key_values)):
             layer_forward = layer
             if self.residual_type == "attnres":
                 layer_forward = (layer.forward_attnres_full if self.config.attnres_variant == "full"
                                  else layer.forward_attnres_block)
-            if self.config.use_grad_checkpoint == 2 and self.training:
+            if (self.config.use_grad_checkpoint == 2 and self.training) or mfu_checkpoint:
+                if self.config.use_grad_checkpoint == 4:
+                    checkpoint_options = dense_checkpoint_options(
+                        self.config, hidden_states, attention_mask, layer_index)
                 # Pass the module directly, not a closure over it: torch's non-reentrant
                 # checkpoint mis-differentiates parameterized closures composed over 2+
                 # layers (wrong grads in the first block). The MoE aux_loss attribute
@@ -607,7 +646,7 @@ class InstinctModel(nn.Module):
                 hidden_states, present = torch.utils.checkpoint.checkpoint(
                     layer_forward, hidden_states, position_embeddings, past_key_value,
                     use_cache, attention_mask,
-                    use_reentrant=False, preserve_rng_state=True)
+                    use_reentrant=False, preserve_rng_state=True, **checkpoint_options)
             else:
                 hidden_states, present = layer_forward(
                     hidden_states,
@@ -769,6 +808,15 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
         input_ids = kwargs.pop("input_ids", inputs).repeat(num_return_sequences, 1)
         attention_mask = attention_mask.repeat(num_return_sequences, 1) if attention_mask is not None else None
         initial_length = input_ids.shape[1]
+        max_positions = int(getattr(self.config, "max_position_embeddings", 0) or 0)
+        if max_positions > 0:
+            if initial_length > max_positions:
+                raise ValueError(
+                    f"Prompt length ({initial_length}) exceeds max_position_embeddings ({max_positions})"
+                )
+            max_new_tokens = max(0, min(int(max_new_tokens), max_positions - initial_length))
+        else:
+            max_new_tokens = max(0, int(max_new_tokens))
         input_storage = input_ids.new_empty((input_ids.shape[0], initial_length + max_new_tokens))
         input_storage[:, :initial_length].copy_(input_ids)
         input_ids = input_storage[:, :initial_length]
@@ -805,20 +853,23 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
         # makes every attention step scan thousands of untouched slots (the
         # WebUI permits 16K).  Start small and grow at a bucket boundary while
         # preserving the original output limit.
-        decode_headroom = max(1, int(getattr(
-            self, '_static_cache_decode_headroom', STATIC_CACHE_INITIAL_DECODE_TOKENS)))
-        planned_new_tokens = min(max_new_tokens, decode_headroom)
-        state = self._decode_state_for(input_ids, attention_mask, planned_new_tokens,
-                                      use_cache=use_cache, early_exit=early_exit, kwargs=kwargs)
-        if state is not None:
-            written = self._decode_with_static_cache(
-                state, input_storage, attention_storage, finished, max_new_tokens,
-                chunks, sample, forward_kwargs)
+        if max_new_tokens == 0:
+            written = 0
         else:
-            written = self._decode_with_growing_cache(
-                input_storage, initial_length, attention_storage, finished, chunks,
-                max_new_tokens, sample, forward_kwargs, use_cache=use_cache,
-                past_key_values=past_key_values)
+            decode_headroom = max(1, int(getattr(
+                self, '_static_cache_decode_headroom', STATIC_CACHE_INITIAL_DECODE_TOKENS)))
+            planned_new_tokens = min(max_new_tokens, decode_headroom)
+            state = self._decode_state_for(input_ids, attention_mask, planned_new_tokens,
+                                           use_cache=use_cache, early_exit=early_exit, kwargs=kwargs)
+            if state is not None:
+                written = self._decode_with_static_cache(
+                    state, input_storage, attention_storage, finished, max_new_tokens,
+                    chunks, sample, forward_kwargs)
+            else:
+                written = self._decode_with_growing_cache(
+                    input_storage, initial_length, attention_storage, finished, chunks,
+                    max_new_tokens, sample, forward_kwargs, use_cache=use_cache,
+                    past_key_values=past_key_values)
         input_ids = input_storage[:, :initial_length + written]
         if chunks.overshoot:
             input_ids = input_ids[:, :-chunks.overshoot]
@@ -887,18 +938,20 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
                   f'rather than {self.config.kv_cache_dtype}: a quantized buffer would have to be '
                   f'dequantized and re-quantized on every step.', flush=True)
         parameters = next(self.parameters())
-        state = DecodeState(capacity, layer_specs(self), parameters.dtype, input_ids.device, batch)
-        bytes_needed = sum(layer.key.numel() * layer.key.element_size() * 2 for layer in state.cache)
+        specs = layer_specs(self)
         if input_ids.device.type == 'cuda':
+            bytes_needed = 2 * batch * capacity * parameters.element_size() * sum(
+                heads * dim for heads, dim in specs)
             free, _ = torch.cuda.mem_get_info(input_ids.device)
             if bytes_needed > batch_capacity_guard(batch) * free:
-                del state
                 print(f'[Inference] static KV cache needs {bytes_needed / 2 ** 20:.0f} MiB of '
                       f'{free / 2 ** 20:.0f} MiB free for max_new_tokens={max_new_tokens}; '
                       f'using the growing cache.', flush=True)
                 if raise_on_memory:
                     raise _StaticCacheMemoryFull()
                 return None
+        state = DecodeState(capacity, specs, parameters.dtype, input_ids.device, batch,
+                            getattr(self, '_static_gqa_attention', None))
         # Keep the smallest state as the fast path for normal chat turns and one
         # larger state for a response that crossed a capacity boundary.  When a
         # response grows again, replace the larger state rather than evicting
@@ -913,16 +966,14 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
                                   max_new_tokens, chunks, sample, forward_kwargs):
         """Decode into a fixed-shape cache; returns the number of tokens written.
 
-        Token/EOS bookkeeping matches the growing-cache loop exactly, so the two
-        paths emit identical sequences. Every decode step has identical shapes
-        and no host-derived offset, which is what lets this step be captured as
-        one CUDA graph. Prefill keeps the prompt's shape and is not captured.
+        Token/EOS bookkeeping matches the growing-cache loop. The fixed shapes
+        and device-resident offsets let each bucket replay one CUDA graph.
+        Prefill uses the prompt's shape and runs outside the graph.
 
         A left-padded batch shares one physical cursor: every row's prompt ends
         at the same storage column, the step's slot is ``initial_length + step``
-        for the whole batch, and each row's pad prefix is dropped by the mask.
-        Finished rows keep stepping -- their forced-EOS tokens land in their own
-        slots, which no other row attends -- exactly like the growing loop.
+        for the whole batch, and each row's pad prefix is hidden. Finished rows
+        keep emitting EOS, and the length-aware kernel skips their KV reads.
         """
         initial_length = input_storage.shape[1] - max_new_tokens
         device = input_storage.device
@@ -930,6 +981,8 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
         prompt = input_storage[:, :initial_length]
         eos_token_id = sample['eos_token_id']
         cache = state.cache
+        if cache.finished is not None:
+            cache.finished.zero_()
         position_ids = torch.arange(initial_length, device=device).unsqueeze(0).expand(batch, -1)
         outputs = self.forward(prompt, None, cache, use_cache=True, position_ids=position_ids,
                                **forward_kwargs)
@@ -940,6 +993,10 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
         # stays valid for every later turn that reuses the state.
         step_ids, step_position = state.step_ids, state.step_position
         graph_eligible = self._decode_kwargs_capturable(forward_kwargs)
+        # LongRoPE can change the frequency table used by an entire prefill.
+        # Diagnostics also rely on the original forward boundaries.
+        copy_on_growth = (cache.decode_attention is not None and graph_eligible and not self.training
+                          and self.model.freqs_cos_short is None)
         for step in range(max_new_tokens):
             position = initial_length + step
             input_storage[:, position:position + 1].copy_(next_token)
@@ -949,10 +1006,8 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
             final_step = step + 1 == max_new_tokens
             if chunks.push(next_token, finished, final=final_step) or final_step:
                 break  # stop before the forward whose logits would be discarded
-            # The answer reached this cache's real capacity.  Allocate the next
-            # bucket and prefill it from the tokens already produced.  This is
-            # infrequent (at 512/1024/2048/...) and avoids paying the largest
-            # bucket's attention cost for every short answer.
+            # The answer reached this bucket's capacity. Copy the prefix to the
+            # next bucket when its cached representations can be reused.
             if position >= state.capacity:
                 context = input_storage[:, :position + 1]
                 try:
@@ -970,18 +1025,25 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
                     raise RuntimeError(
                         'static KV cache could not grow at capacity boundary; '
                         'reduce the context length or free GPU memory')
+                if copy_on_growth:
+                    state.cache.copy_prefix_from(cache, position)
                 cache = state.cache
                 step_ids, step_position = state.step_ids, state.step_position
-                position_ids = torch.arange(position + 1, device=device).unsqueeze(0).expand(batch, -1)
-                outputs = self.forward(
-                    context, None, cache, use_cache=True,
-                    position_ids=position_ids, **forward_kwargs)
-                next_token = _sample_next_token(
-                    outputs.logits[:, -1, :], context, finished, **sample)
-                continue
+                if cache.finished is not None:
+                    cache.finished.zero_()
+                if not copy_on_growth:
+                    position_ids = torch.arange(position + 1, device=device).unsqueeze(0).expand(batch, -1)
+                    outputs = self.forward(
+                        context, None, cache, use_cache=True,
+                        position_ids=position_ids, **forward_kwargs)
+                    next_token = _sample_next_token(
+                        outputs.logits[:, -1, :], context, finished, **sample)
+                    continue
 
             step_ids.copy_(next_token.view(batch, 1))
             step_position.fill_(position)
+            if cache.finished is not None and eos_token_id is not None and graph_eligible:
+                cache.finished.copy_(finished)
             # A graph recorded for plain decoding must never serve a call with
             # Python callbacks (logit lens / early-exit diagnostics).
             if state.graph is not None and graph_eligible:
@@ -1132,20 +1194,34 @@ def _sample_next_token(logits, input_ids, finished, *, temperature, top_p, top_k
                        repetition_penalty, eos_token_id):
     """Sample or take the argmax of ``logits``; shared by both decode loops."""
     logits = logits[:, -1, :] if logits.dim() == 3 else logits
-    if do_sample:
-        logits = logits / temperature
-    if repetition_penalty != 1.0:
-        seen = torch.zeros_like(logits, dtype=torch.bool).scatter_(1, input_ids, True)
-        penalized = torch.where(logits > 0, logits / repetition_penalty, logits * repetition_penalty)
-        logits = torch.where(seen, penalized, logits)
-    if do_sample and top_k > 0:
-        logits.masked_fill_(logits < torch.topk(logits, top_k)[0][..., -1, None], -float('inf'))
-    if do_sample and top_p < 1.0:
-        sorted_logits, sorted_indices = torch.sort(logits, descending=True)
-        mask = torch.cumsum(torch.softmax(sorted_logits, dim=-1), dim=-1) > top_p
-        mask[..., 1:], mask[..., 0] = mask[..., :-1].clone(), 0
-        logits.masked_fill_(mask.scatter(1, sorted_indices, mask), -float('inf'))
-    next_token = torch.multinomial(torch.softmax(logits, dim=-1), num_samples=1) if do_sample else torch.argmax(logits, dim=-1, keepdim=True)
+    if not do_sample and repetition_penalty == 1.0:
+        next_token = torch.argmax(logits, dim=-1, keepdim=True)
+    else:
+        if do_sample:
+            logits = logits / temperature
+        if repetition_penalty != 1.0:
+            seen = torch.zeros_like(logits, dtype=torch.bool).scatter_(1, input_ids, True)
+            penalized = torch.where(logits > 0, logits / repetition_penalty, logits * repetition_penalty)
+            logits = torch.where(seen, penalized, logits)
+        if not do_sample:
+            next_token = torch.argmax(logits, dim=-1, keepdim=True)
+        elif 0 < top_k < logits.shape[-1]:
+            # Fast path: narrow to top_k candidates BEFORE top_p sort (sorts K instead of V).
+            top_vals, top_idx = torch.topk(logits, top_k, dim=-1, sorted=(top_p < 1.0))
+            if top_p < 1.0:
+                probs = torch.softmax(top_vals, dim=-1)
+                mask = torch.cumsum(probs, dim=-1) > top_p
+                mask[..., 1:], mask[..., 0] = mask[..., :-1].clone(), False
+                top_vals = top_vals.masked_fill(mask, -float('inf'))
+            sampled = torch.multinomial(torch.softmax(top_vals, dim=-1), num_samples=1)
+            next_token = top_idx.gather(-1, sampled)
+        else:
+            if top_p < 1.0:
+                sorted_logits, sorted_indices = torch.sort(logits, descending=True)
+                mask = torch.cumsum(torch.softmax(sorted_logits, dim=-1), dim=-1) > top_p
+                mask[..., 1:], mask[..., 0] = mask[..., :-1].clone(), False
+                logits.masked_fill_(mask.scatter(1, sorted_indices, mask), -float('inf'))
+            next_token = torch.multinomial(torch.softmax(logits, dim=-1), num_samples=1)
     if eos_token_id is not None:
         next_token = torch.where(finished.unsqueeze(-1), next_token.new_full((next_token.shape[0], 1), eos_token_id), next_token)
     return next_token

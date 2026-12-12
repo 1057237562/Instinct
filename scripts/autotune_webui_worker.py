@@ -1,6 +1,5 @@
 """Detached CPU-only supervisor for WebUI autotuning and owned-tree cleanup."""
 import argparse
-import json
 import os
 from pathlib import Path
 import subprocess

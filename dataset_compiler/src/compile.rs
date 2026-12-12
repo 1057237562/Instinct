@@ -6,12 +6,14 @@
 //! that.  ``--pre-scan off`` trades that guarantee for one less read on
 //! corpora whose rows are known to be uniform.
 
+use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Context, Result};
+use crossbeam_channel::bounded;
 use rayon::prelude::*;
 use rayon::ThreadPool;
 use serde_json::Value;
@@ -22,7 +24,7 @@ use crate::report::{
     iso8601_now, normalize, ColumnSummary, InputSummary, OutputSummary, Report,
 };
 use crate::schema::{detect_preset, Preset, SchemaBuilder, SchemaPlan};
-use crate::write::{ParquetSink, SinkStats, WriterOptions};
+use crate::write::{EncodedRowGroup, ParquetSink, RowGroupEncoder, SinkStats, WriterOptions};
 
 /// Rows per record batch unless overridden.  Small enough that a correction
 /// stays cheap, large enough that per-batch Arrow allocation disappears.
@@ -65,9 +67,14 @@ impl Alignment {
         }
     }
 
+    /// Whether the row starting at `line_start` closes the current chunk before it.
+    fn would_close(&self, line_start: u64) -> bool {
+        self.rows > 0 && line_start >= self.next_boundary
+    }
+
     /// One data row, in file order, with the byte offset where it starts.
     fn observe(&mut self, line_start: u64) {
-        if self.rows > 0 && line_start >= self.next_boundary {
+        if self.would_close(line_start) {
             self.boundaries.push(self.rows);
             self.next_boundary = line_start + self.chunk_bytes;
         }
@@ -77,7 +84,9 @@ impl Alignment {
     /// Cumulative row count at the end of every chunk; the last entry is the
     /// total, matching the planner's chunk list.
     fn finish(mut self) -> Vec<u64> {
-        self.boundaries.push(self.rows);
+        if self.rows > 0 {
+            self.boundaries.push(self.rows);
+        }
         debug_assert!(
             self.boundaries.windows(2).all(|pair| pair[0] < pair[1]),
             "chunk boundaries must strictly increase"
@@ -175,11 +184,68 @@ impl ErrorTally {
     }
 }
 
-/// A row that is parsed but not yet converted, because the schema it must fit
-/// is still being inferred.
-enum Pending {
-    Value(Value),
-    Failed,
+/// One slice of rows `[start..end)` inside an immutable `LineChunk`.
+struct LineSlice {
+    chunk: Arc<LineChunk>,
+    start: usize,
+    end: usize,
+}
+
+/// One complete Parquet row group waiting to be parsed, Arrow-encoded, and compressed.
+struct RawRowGroup {
+    index: usize,
+    slices: Vec<LineSlice>,
+}
+
+/// Choose how many row groups to encode concurrently based on `--threads` and
+/// target row-group size so RAM stays bounded while keeping ZSTD saturated.
+fn resolve_rg_workers(threads: usize, options: &CompileOptions) -> usize {
+    let target_rg_bytes = options
+        .align_chunk_bytes
+        .unwrap_or(options.writer.row_group_bytes.max(1) as u64)
+        .max(1);
+    // Budget ~8 GiB of in-flight raw row groups (average live memory is ~half
+    // because chunks drop as each worker streams through them).
+    let mem_cap = ((8u64 * 1024 * 1024 * 1024) / target_rg_bytes).clamp(2, 16) as usize;
+    threads.min(mem_cap).max(1)
+}
+
+fn encode_raw_row_group(
+    rg: RawRowGroup,
+    plan: &SchemaPlan,
+    factory: &parquet::arrow::arrow_writer::ArrowRowGroupWriterFactory,
+    schema: arrow_schema::SchemaRef,
+    options: &CompileOptions,
+    errors: &ErrorTally,
+    batch_rows: usize,
+) -> Result<EncodedRowGroup> {
+    let mut encoder = RowGroupEncoder::new(factory, schema, rg.index)?;
+    let mut pending_cells: Vec<Vec<Cell>> = Vec::with_capacity(batch_rows);
+
+    for slice in rg.slices {
+        for index in slice.start..slice.end {
+            let cells = match parse_line(&slice.chunk, index).and_then(|value| convert_row(&value, plan)) {
+                Ok(cells) => cells,
+                Err(error) => {
+                    report_row_error(error, options, errors)?;
+                    vec![Cell::Null; plan.columns.len()]
+                }
+            };
+            pending_cells.push(cells);
+            if pending_cells.len() >= batch_rows {
+                let batch = build_batch(plan, &pending_cells)?;
+                encoder.write_batch(&batch)?;
+                pending_cells.clear();
+            }
+        }
+        // `slice` (and its Arc<LineChunk>) drops immediately once encoded.
+    }
+    if !pending_cells.is_empty() {
+        let batch = build_batch(plan, &pending_cells)?;
+        encoder.write_batch(&batch)?;
+        pending_cells.clear();
+    }
+    encoder.finish()
 }
 
 pub fn compile_file(input: &Path, output: &Path, options: &CompileOptions) -> Result<Report> {
@@ -212,8 +278,7 @@ pub fn compile_file(input: &Path, output: &Path, options: &CompileOptions) -> Re
     // The pre-scan reads the file once and the write pass reads it again, so
     // each pass gets its own reader.  Sampling shares one reader with the write
     // pass, because it stops inside the first window it will write.
-    let mut boundaries: Vec<u64> = Vec::new();
-    let (plan, buffered, mut stream) = if options.pre_scan {
+    let (plan, buffered_chunks, mut stream) = if options.pre_scan {
         // The scan sees every row the write pass will see, so its tally would
         // double count.  It exists only to make `--on-error fail` fatal early.
         let scan_errors = ErrorTally::default();
@@ -251,74 +316,266 @@ pub fn compile_file(input: &Path, output: &Path, options: &CompileOptions) -> Re
                 );
             }
         }
-        boundaries = scan_boundaries;
         let stream = spawn_reader(input, batch_rows, CHUNK_BYTES, threads.max(1), options.limit)?;
         (plan, Vec::new(), stream)
     } else {
-        if options.align_chunk_bytes.is_some() {
-            bail!("--align-chunk-bytes requires the full schema scan (--pre-scan true)");
-        }
+        let scan_errors = ErrorTally::default();
         let mut stream =
             spawn_reader(input, batch_rows, CHUNK_BYTES, threads.max(1), options.limit)?;
-        let (plan, buffered) = sample_schema(&pool, &mut stream, preset, options, &errors)?;
-        (plan, buffered, stream)
+        let (plan, buffered_chunks) =
+            sample_schema(&pool, &mut stream, preset, options, &scan_errors)?;
+        (plan, buffered_chunks, stream)
     };
     if plan.columns.is_empty() {
         bail!("{} has no usable rows", input.display());
     }
+    let rg_workers = resolve_rg_workers(threads, options);
     if !options.quiet {
         eprintln!(
-            "[dataset_compiler] format={} columns={} schema_rows={} elapsed={:.1}s",
+            "[dataset_compiler] format={} columns={} schema_rows={} rg_workers={} elapsed={:.1}s",
             plan.preset.name(),
             plan.columns.len(),
             plan.rows,
+            rg_workers,
             started.elapsed().as_secs_f64()
         );
     }
 
-    let metadata = alignment_metadata(options, &boundaries);
-    let mut sink = ParquetSink::create(output, plan.arrow_schema(), &options.writer, &metadata)?;
-    let mut last_report = Instant::now();
-    let mut boundary_index = 0usize;
-    let mut file_row = 0u64;
-    for batch in buffered.chunks(batch_rows) {
-        sink.write(&build_batch(&plan, batch)?)?;
-        file_row += batch.len() as u64;
-    }
-    while let Some(chunk) = stream.next_chunk() {
-        let cells = parse_chunk(&pool, &plan, &chunk, options, &errors)?;
-        stream.recycle(chunk);
-        // An aligned chunk boundary can fall inside this read chunk, so the
-        // batch is split there and the row group closed.
-        let mut consumed = 0usize;
-        while consumed < cells.len() {
-            let take = next_segment(
-                &boundaries,
-                boundary_index,
-                file_row + consumed as u64,
-                cells.len() - consumed,
-            );
-            sink.write(&build_batch(&plan, &cells[consumed..consumed + take])?)?;
-            consumed += take;
-            if boundaries.get(boundary_index) == Some(&(file_row + consumed as u64)) {
-                sink.flush_row_group()?;
-                boundary_index += 1;
+    let mut sink = ParquetSink::create(output, plan.arrow_schema(), &options.writer, &[])?;
+    let factory = sink.row_group_factory();
+    let schema = sink.schema();
+
+    let (job_tx, job_rx) = bounded::<RawRowGroup>(rg_workers);
+    let (done_tx, done_rx) = bounded::<EncodedRowGroup>(rg_workers);
+    let cancelled = AtomicBool::new(false);
+    let first_error: Mutex<Option<anyhow::Error>> = Mutex::new(None);
+    let record_err = |err: anyhow::Error| {
+        cancelled.store(true, Ordering::Release);
+        let mut guard = first_error
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if guard.is_none() {
+            *guard = Some(err);
+        }
+    };
+
+    let mut boundaries: Vec<u64> = Vec::new();
+    let mut reader_stats_opt: Option<ReaderStats> = None;
+
+    std::thread::scope(|scope| {
+        // Spawn parallel row-group encoder workers (each parses, converts, and
+        // ZSTD-compresses its own row group concurrently).
+        for _ in 0..rg_workers {
+            let job_rx = job_rx.clone();
+            let done_tx = done_tx.clone();
+            let factory = Arc::clone(&factory);
+            let schema = Arc::clone(&schema);
+            let plan_ref = &plan;
+            let errors_ref = &errors;
+            let cancelled_ref = &cancelled;
+            let record_err_ref = &record_err;
+            scope.spawn(move || {
+                while let Ok(rg) = job_rx.recv() {
+                    if cancelled_ref.load(Ordering::Acquire) {
+                        break;
+                    }
+                    match encode_raw_row_group(
+                        rg,
+                        plan_ref,
+                        &factory,
+                        Arc::clone(&schema),
+                        options,
+                        errors_ref,
+                        batch_rows,
+                    ) {
+                        Ok(encoded) => {
+                            if done_tx.send(encoded).is_err() {
+                                break;
+                            }
+                        }
+                        Err(err) => {
+                            record_err_ref(err);
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+        drop(job_rx);
+        drop(done_tx);
+
+        // Spawn dedicated sequential writer thread that reorders completed row
+        // groups into exact file order and splices compressed chunks to disk.
+        let sink_ref = &mut sink;
+        let cancelled_ref = &cancelled;
+        let record_err_ref = &record_err;
+        let writer_handle = scope.spawn(move || {
+            let mut next_index = 0usize;
+            let mut pending: BTreeMap<usize, EncodedRowGroup> = BTreeMap::new();
+            let mut last_report = Instant::now();
+            while let Ok(encoded) = done_rx.recv() {
+                if cancelled_ref.load(Ordering::Acquire) {
+                    break;
+                }
+                pending.insert(encoded.index, encoded);
+                while let Some(rg) = pending.remove(&next_index) {
+                    if let Err(err) = sink_ref.append_encoded_row_group(rg) {
+                        record_err_ref(err);
+                        return;
+                    }
+                    next_index += 1;
+                    if options.progress && last_report.elapsed() >= PROGRESS_INTERVAL {
+                        eprintln!(
+                            "[dataset_compiler] rows={} written={:.1} MiB elapsed={:.1}s",
+                            sink_ref.rows_written(),
+                            sink_ref.bytes_written() as f64 / (1024.0 * 1024.0),
+                            started.elapsed().as_secs_f64()
+                        );
+                        last_report = Instant::now();
+                    }
+                }
+            }
+        });
+
+        // Dispatcher on main thread: slice incoming chunks into exact row groups
+        // (aligned byte boundaries or row_group_rows/row_group_bytes) and push to workers.
+        let mut alignment = options.align_chunk_bytes.map(Alignment::new);
+        let max_rg_rows = options.writer.row_group_rows.max(1);
+        let max_rg_bytes = options.writer.row_group_bytes.max(1);
+        let mut rg_index = 0usize;
+        let mut cur_slices: Vec<LineSlice> = Vec::new();
+        let mut cur_rows = 0usize;
+        let mut cur_bytes = 0usize;
+
+        let mut dispatch_rg = |slices: &mut Vec<LineSlice>, rows: &mut usize, bytes: &mut usize| -> bool {
+            if slices.is_empty() {
+                return true;
+            }
+            let rg = RawRowGroup {
+                index: rg_index,
+                slices: std::mem::take(slices),
+            };
+            rg_index += 1;
+            *rows = 0;
+            *bytes = 0;
+            job_tx.send(rg).is_ok()
+        };
+
+        let mut process_chunk = |chunk: Arc<LineChunk>| -> bool {
+            let n = chunk.len();
+            if n == 0 {
+                return true;
+            }
+            let mut slice_start = 0usize;
+            if let Some(align) = alignment.as_mut() {
+                for i in 0..n {
+                    let start_off = chunk.start(i);
+                    if align.would_close(start_off) {
+                        if i > slice_start {
+                            cur_slices.push(LineSlice {
+                                chunk: Arc::clone(&chunk),
+                                start: slice_start,
+                                end: i,
+                            });
+                        }
+                        if !dispatch_rg(&mut cur_slices, &mut cur_rows, &mut cur_bytes) {
+                            return false;
+                        }
+                        slice_start = i;
+                    }
+                    align.observe(start_off);
+                    cur_rows += 1;
+                }
+            } else {
+                for i in 0..n {
+                    let line_bytes = chunk.line(i).len();
+                    if cur_rows >= max_rg_rows
+                        || (cur_rows > 0 && cur_bytes.saturating_add(line_bytes) > max_rg_bytes)
+                    {
+                        if i > slice_start {
+                            cur_slices.push(LineSlice {
+                                chunk: Arc::clone(&chunk),
+                                start: slice_start,
+                                end: i,
+                            });
+                        }
+                        if !dispatch_rg(&mut cur_slices, &mut cur_rows, &mut cur_bytes) {
+                            return false;
+                        }
+                        slice_start = i;
+                    }
+                    cur_rows += 1;
+                    cur_bytes = cur_bytes.saturating_add(line_bytes);
+                }
+            }
+            if slice_start < n {
+                cur_slices.push(LineSlice {
+                    chunk,
+                    start: slice_start,
+                    end: n,
+                });
+            }
+            true
+        };
+
+        let mut keep_going = true;
+        for chunk in buffered_chunks {
+            if cancelled.load(Ordering::Acquire) || !process_chunk(chunk) {
+                keep_going = false;
+                break;
             }
         }
-        file_row += cells.len() as u64;
-        if options.progress && last_report.elapsed() >= PROGRESS_INTERVAL {
-            eprintln!(
-                "[dataset_compiler] rows={} written={:.1} MiB elapsed={:.1}s",
-                sink.rows_written(),
-                sink.bytes_written() as f64 / (1024.0 * 1024.0),
-                started.elapsed().as_secs_f64()
-            );
-            last_report = Instant::now();
+        if keep_going {
+            while let Some(chunk) = stream.next_chunk() {
+                if cancelled.load(Ordering::Acquire) || !process_chunk(Arc::new(chunk)) {
+                    break;
+                }
+            }
         }
+        if !cancelled.load(Ordering::Acquire) {
+            let _ = dispatch_rg(&mut cur_slices, &mut cur_rows, &mut cur_bytes);
+        }
+        drop(job_tx);
+        let _ = writer_handle.join();
+
+        if let Some(align) = alignment {
+            boundaries = align.finish();
+        }
+        match stream.finish() {
+            Ok(rs) => reader_stats_opt = Some(rs),
+            Err(err) => record_err(err),
+        }
+    });
+
+    if let Some(err) = first_error
+        .into_inner()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    {
+        drop(sink);
+        let _ = std::fs::remove_file(output);
+        return Err(err);
     }
-    // Close the trailing row group; a flush with nothing buffered is a no-op.
-    sink.flush_row_group()?;
-    let reader_stats = stream.finish()?;
+    let reader_stats = reader_stats_opt.context("reader did not finish")?;
+    if options.align_chunk_bytes.is_some() && reader_stats.blank_rows > 0 {
+        drop(sink);
+        let _ = std::fs::remove_file(output);
+        bail!(
+            "--align-chunk-bytes needs a corpus without blank lines; {} has {}",
+            input.display(),
+            reader_stats.blank_rows
+        );
+    }
+    if let Some(chunk_bytes) = options.align_chunk_bytes {
+        if !options.pre_scan && !options.quiet {
+            eprintln!(
+                "[dataset_compiler] aligned to {} chunks of <= {} MiB of source bytes (single-pass)",
+                boundaries.len(),
+                chunk_bytes / (1024 * 1024)
+            );
+        }
+        let metadata = alignment_metadata(options, &boundaries);
+        sink.append_metadata(&metadata);
+    }
     let stats = sink.finish()?;
     if reader_stats.rows != stats.rows {
         bail!(
@@ -402,75 +659,40 @@ fn scan_schema(
     Ok((merged.finish()?, boundaries, stats))
 }
 
-/// Sample leading rows instead of scanning the file twice.  Every row read
-/// here is converted and returned, so no row is dropped when the schema locks.
+/// Sample leading rows instead of scanning the file twice.  Every raw chunk read
+/// here is returned intact so no row or byte offset is lost when the schema locks.
 fn sample_schema(
     pool: &ThreadPool,
     stream: &mut ChunkStream,
     preset: Preset,
     options: &CompileOptions,
     errors: &ErrorTally,
-) -> Result<(SchemaPlan, Vec<Vec<Cell>>)> {
+) -> Result<(SchemaPlan, Vec<Arc<LineChunk>>)> {
     let target = options.schema_rows.max(1);
     let mut builder = SchemaBuilder::new(preset, &options.text_key);
-    let mut pending: Vec<Pending> = Vec::new();
+    let mut buffered: Vec<Arc<LineChunk>> = Vec::new();
+    let mut seen_rows = 0usize;
     while let Some(chunk) = stream.next_chunk() {
+        let chunk = Arc::new(chunk);
         let parsed: Vec<Result<Value>> = pool.install(|| {
             (0..chunk.len())
                 .into_par_iter()
                 .map(|index| parse_line(&chunk, index))
                 .collect()
         });
-        stream.recycle(chunk);
         for value in parsed {
             match value {
-                Ok(value) => {
-                    builder.observe(&value)?;
-                    pending.push(Pending::Value(value));
-                }
-                Err(error) => {
-                    report_row_error(error, options, errors)?;
-                    pending.push(Pending::Failed);
-                }
+                Ok(value) => builder.observe(&value)?,
+                Err(error) => report_row_error(error, options, errors)?,
             }
         }
-        if pending.len() >= target {
+        seen_rows += chunk.len();
+        buffered.push(chunk);
+        if seen_rows >= target {
             break;
         }
     }
-    let plan = builder.finish()?;
-    let placeholder = vec![Cell::Null; plan.columns.len()];
-    let rows = pending
-        .into_iter()
-        .map(|item| match item {
-            Pending::Value(value) => convert_row(&value, &plan),
-            Pending::Failed => Ok(placeholder.clone()),
-        })
-        .collect::<Result<Vec<_>>>()?;
-    Ok((plan, rows))
-}
-
-fn parse_chunk(
-    pool: &ThreadPool,
-    plan: &SchemaPlan,
-    chunk: &LineChunk,
-    options: &CompileOptions,
-    errors: &ErrorTally,
-) -> Result<Vec<Vec<Cell>>> {
-    pool.install(|| {
-        (0..chunk.len())
-            .into_par_iter()
-            .map(|index| -> Result<Vec<Cell>> {
-                match parse_line(chunk, index).and_then(|value| convert_row(&value, plan)) {
-                    Ok(cells) => Ok(cells),
-                    Err(error) => {
-                        report_row_error(error, options, errors)?;
-                        Ok(vec![Cell::Null; plan.columns.len()])
-                    }
-                }
-            })
-            .collect()
-    })
+    Ok((builder.finish()?, buffered))
 }
 
 fn parse_line(chunk: &LineChunk, index: usize) -> Result<Value> {
@@ -499,16 +721,6 @@ fn split_ranges(count: usize, pieces: usize) -> Vec<(usize, usize)> {
         .step_by(slice)
         .map(|start| (start, (start + slice).min(count)))
         .collect()
-}
-
-/// Rows to write before the next aligned boundary closes a row group.
-fn next_segment(boundaries: &[u64], index: usize, absolute_start: u64, remaining: usize) -> usize {
-    match boundaries.get(index) {
-        Some(&boundary) if boundary > absolute_start => {
-            ((boundary - absolute_start) as usize).min(remaining)
-        }
-        _ => remaining,
-    }
 }
 
 /// Footer metadata that lets the streaming planner reuse these exact chunks.
@@ -870,18 +1082,54 @@ mod tests {
     }
 
     #[test]
-    fn alignment_requires_the_pre_scan() {
+    fn aligned_compile_works_without_pre_scan() {
+        let lines: Vec<String> = (0..7)
+            .map(|index| format!("{{\"text\": \"row {index:02}\"}}"))
+            .collect();
+        let borrowed: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let chunk_bytes = (lines[0].len() as u64 + 1) * 2;
         let options = CompileOptions {
             pre_scan: false,
-            align_chunk_bytes: Some(1024),
+            schema_rows: 3,
+            align_chunk_bytes: Some(chunk_bytes),
+            threads: 4,
             ..quiet_options()
         };
-        let input = write_jsonl(&["{\"text\": \"a\"}"]);
+        let (directory, report) = compile(&borrowed, options);
+
+        assert_eq!(report.output.rows, 7);
+        assert_eq!(report.aligned_chunk_bytes, Some(chunk_bytes));
+        assert_eq!(report.aligned_chunks, Some(4));
+        assert_eq!(report.output.row_groups, 4);
+
+        let summary = crate::read::summarize(&directory.path().join("out.parquet")).unwrap();
+        assert_eq!(summary.row_group_rows, vec![2, 2, 2, 1]);
+        let metadata = crate::read::footer_metadata(&directory.path().join("out.parquet")).unwrap();
+        assert_eq!(
+            metadata.get(ALIGNED_CHUNK_ROWS_KEY).map(String::as_str),
+            Some("2,4,6,7")
+        );
+        assert_eq!(
+            metadata.get(ALIGNED_CHUNK_BYTES_KEY).map(String::as_str),
+            Some(chunk_bytes.to_string().as_str())
+        );
+    }
+
+    #[test]
+    fn aligned_compile_without_pre_scan_still_refuses_blank_lines() {
+        let input = write_jsonl(&["{\"text\": \"a\"}", "", "{\"text\": \"b\"}"]);
         let directory = tempfile::tempdir().unwrap();
-        let error = compile_file(input.path(), &directory.path().join("o.parquet"), &options)
+        let out = directory.path().join("o.parquet");
+        let options = CompileOptions {
+            pre_scan: false,
+            align_chunk_bytes: Some(8),
+            ..quiet_options()
+        };
+        let error = compile_file(input.path(), &out, &options)
             .unwrap_err()
             .to_string();
-        assert!(error.contains("full schema scan"), "unexpected error: {error}");
+        assert!(error.contains("blank lines"), "unexpected error: {error}");
+        assert!(!out.exists());
     }
 
     #[test]

@@ -87,6 +87,13 @@ def model_fields(toolcall=False):
         if device != '自动':
             config['device'] = device
     if not use_hf:
+        if saved and saved.get('vocab_size') == 24576 and (ROOT / 'model_v3').is_dir():
+            config['load_from'] = 'model_v3'
+        tok_candidates = [d for d in ('model', 'model_v3') if (ROOT / d).is_dir()]
+        if tok_candidates and len(tok_candidates) > 1:
+            with st.expander('分词器设置', expanded=False):
+                config['load_from'] = choose('分词器目录', tok_candidates, config['load_from'],
+                                             key='tokenizer_' + selected)
         if saved:
             st.caption(f"自动读取：{saved.get('model_architecture', 'standard')} · "
                        f"{saved.get('num_hidden_layers')} 层 · hidden_size {saved.get('hidden_size')} · "

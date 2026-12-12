@@ -73,6 +73,8 @@ def mutate_candidate(
     scale: float,
     step: float,
     probability: float,
+    *,
+    search_retained: bool = True,
 ) -> Candidate:
     factors = np.asarray(candidate.factors, dtype=np.float64).copy()
     mask = rng.random(factors.shape[0]) < probability
@@ -81,7 +83,7 @@ def mutate_candidate(
     span = max(scale * 0.15, step)
     factors[mask] += rng.normal(0.0, span, int(mask.sum()))
     retained = candidate.retained_start_tokens
-    if rng.random() < probability:
+    if search_retained and rng.random() < probability:
         retained = int(rng.choice(PAPER_RETAINED_TOKEN_CHOICES))
     return Candidate(project_factors(factors, scale, step), retained)
 
@@ -101,22 +103,27 @@ def crossover_candidates(
     return Candidate(project_factors(factors, scale, step), retained)
 
 
-def make_rope_scaling(candidate: Candidate, dim: int, original_max: int, target_length: int):
+def make_rope_scaling(
+    candidate: Candidate,
+    dim: int,
+    original_max: int,
+    target_length: int,
+    switch_mode: str | None = None,
+):
     scale = target_length / original_max
-    return validate_rope_scaling(
-        {
-            "type": "longrope",
-            "factor": scale,
-            "original_max_position_embeddings": original_max,
-            "short_factor": [1.0] * (dim // 2),
-            "long_factor": list(candidate.factors),
-            "short_attention_factor": 1.0,
-            "short_retained_start_tokens": 0,
-            "long_retained_start_tokens": candidate.retained_start_tokens,
-        },
-        dim,
-        target_length,
-    )
+    raw = {
+        "type": "longrope",
+        "factor": scale,
+        "original_max_position_embeddings": original_max,
+        "short_factor": [1.0] * (dim // 2),
+        "long_factor": list(candidate.factors),
+        "short_attention_factor": 1.0,
+        "short_retained_start_tokens": 0,
+        "long_retained_start_tokens": candidate.retained_start_tokens,
+    }
+    if switch_mode is not None:
+        raw["switch_mode"] = switch_mode
+    return validate_rope_scaling(raw, dim, target_length)
 
 
 def _architecture_classes(architecture: str):
@@ -182,8 +189,8 @@ def install_candidate(model, scaling, target_length):
     device = next(model.parameters()).device
     backbone.freqs_cos = long_cos.to(device)
     backbone.freqs_sin = long_sin.to(device)
-    backbone.freqs_cos_short = short_cos.to(device)
-    backbone.freqs_sin_short = short_sin.to(device)
+    backbone.freqs_cos_short = short_cos.to(device) if short_cos is not None else None
+    backbone.freqs_sin_short = short_sin.to(device) if short_sin is not None else None
 
 
 @torch.inference_mode()
@@ -241,6 +248,10 @@ def run_search(args):
     dim = model_config.head_dim
     scale = target_length / original_max
     maximum = scale * 1.25
+    switch_mode = args.switch_mode
+    # long_retained_start_tokens only affects positions < original_max in batch
+    # mode; position/smooth modes already keep the entire prefix on short_factor.
+    search_retained = (switch_mode or os.environ.get("INSTINCT_ROPE_SWITCH_MODE") or "position") == "batch"
     seeds = [
         Candidate(project_factors(np.ones(dim // 2), scale, args.step), 0),
         Candidate(project_factors(np.full(dim // 2, scale), scale, args.step), 0),
@@ -251,6 +262,7 @@ def run_search(args):
         population.append(mutate_candidate(
             population[int(rng.integers(0, len(population)))],
             rng, scale, args.step, args.mutation_probability,
+            search_retained=search_retained,
         ))
         population = _unique(population)
 
@@ -258,7 +270,9 @@ def run_search(args):
 
     def score(candidate):
         if candidate not in scores:
-            scaling = make_rope_scaling(candidate, dim, original_max, target_length)
+            scaling = make_rope_scaling(
+                candidate, dim, original_max, target_length, switch_mode=switch_mode
+            )
             scores[candidate] = evaluate_candidate(
                 model, samples, scaling, target_length, device
             )
@@ -282,7 +296,8 @@ def run_search(args):
         for _ in range(args.mutations):
             parent = parents[int(rng.integers(0, len(parents)))]
             next_population.append(mutate_candidate(
-                parent, rng, scale, args.step, args.mutation_probability
+                parent, rng, scale, args.step, args.mutation_probability,
+                search_retained=search_retained,
             ))
         for _ in range(args.crossovers):
             if len(parents) < 2:
@@ -296,11 +311,14 @@ def run_search(args):
             population.append(mutate_candidate(
                 parents[int(rng.integers(0, len(parents)))],
                 rng, scale, args.step, args.mutation_probability,
+                search_retained=search_retained,
             ))
             population = _unique(population)
 
     best = min(population, key=score)
-    best_scaling = make_rope_scaling(best, dim, original_max, target_length)
+    best_scaling = make_rope_scaling(
+        best, dim, original_max, target_length, switch_mode=switch_mode
+    )
     output_config = copy.deepcopy(source_config)
     output_config["max_position_embeddings"] = target_length
     output_config["inference_rope_scaling"] = True
@@ -333,6 +351,12 @@ def build_parser():
     parser.add_argument("--mutation_probability", type=float, default=0.3)
     parser.add_argument("--step", type=float, default=0.01)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--switch_mode",
+        choices=["position", "smooth", "batch"],
+        default=None,
+        help="LongRoPE switch_mode to optimize for (default: position / INSTINCT_ROPE_SWITCH_MODE)",
+    )
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--dtype", choices=["fp32", "float16", "bfloat16"], default="bfloat16")
     return parser

@@ -106,3 +106,42 @@ LongRoPE 不是一个固定缩放倍率。论文使用困惑度驱动的进化�
 - [Microsoft LongRoPE 官方实现](https://github.com/microsoft/LongRoPE)
 - [LongRoPE2: Near-Lossless LLM Context Window Scaling](https://arxiv.org/abs/2502.20082)
 
+## 实现注意：LongRoPE 的 switch_mode（位置唯一 vs 旧 batch 全局）
+
+本仓库同时存在两套 RoPE 选择语义，由 `rope_scaling.switch_mode` 控制（可用环境变量
+`INSTINCT_ROPE_SWITCH_MODE` 覆盖）：
+
+- `position`（默认，修复后语义）：每个位置只使用与自身位置对应的表——位置小于
+  `original_max_position_embeddings` 用 short 表（常规为原始 RoPE），大于等于它用
+  long 表。同一个位置在任何 packed 文档、batch 组成或 KV cache 状态下编码都一致，
+  因此长上下文生成不会出现旧 key 与新 query 混用两套因子的情况。
+- `batch`（旧行为，仅用于复现历史结果）：按整个 forward 的最大逻辑位置选择一张表，
+  packed 长 block 会把短文档也切到 long 表；解码跨越原始上下文时会让缓存 key 与新
+  token 混用 short/long 表（rollout 在跨越时会重建完整 prefix cache）。
+
+- `smooth`（可选，仅用于新训练）：只用一张表，`position <= smooth_start` 与原始 RoPE
+  完全一致；在 `[smooth_start, smooth_end]`（默认 `[original, 2*original]`）内，每个旋转对的
+  **频率** `w / F(p)` 在 short 与 long 因子之间按几何方式过渡，注意力幅度线性过渡；
+  `smooth_end` 之后与 long 表的相对相位一致。它消除了 `position` 模式在边界处的跳变。
+
+  相位必须是该频率的**逐位置累加** `sum_{u<=p} w / F(u)`，不能写成 `p * w / F(p)`：因子随位置
+  增大时，后者对任何 long 因子大于 e 的旋转对都会在过渡区内**倒着走**（key 在 query 之前却被
+  编码成在其之后，位置 8000 与原始位置 569 的相位相同），测试
+  `test_native_smooth_phase_is_monotone_and_parallel_to_the_long_table` 专门防止回归。
+  累加后 `smooth_end` 之后与 long 表只差一个常数相位偏移，RoPE 只使用相对相位，因此等价。
+  过渡区越长越平缓；目标上下文远大于 `2*original`（例如 64K）时，可以把 `smooth_end`
+  设得更大，但这是经验判断，需要用 loss 和 passkey 验证。`smooth` 与 `position`、`batch`
+  的编码互不相同，不能互换使用已训练的 checkpoint。
+
+  `smooth_start` 之前的前缀与 `position` 模式的 short 表逐位置一致：未设置
+  `short_attention_factor` 时两种后端都使用同一默认幅度（`attention_factor`，否则为论文的
+  `sqrt(1 + ln(factor) / ln(original))`），`short_retained_start_tokens` 的前 n 个位置同样保持
+  原始 RoPE、幅度为 1。`smooth_start`/`smooth_end` 只在 `smooth` 模式下校验，`position`/`batch`
+  配置中残留的这两个字段会被忽略。WebUI 生成的配置总是显式写出 `short_attention_factor=1.0`
+  与 retained=0，因此已有 checkpoint 的编码不受影响。
+
+历史 checkpoint（包括 InstinctR1 与更早的 SFT 阶段）是在 `batch` 语义下训练的，评测时
+需要设置 `INSTINCT_ROPE_SWITCH_MODE=batch` 才能复现已记录的数字；新训练与评测应统一
+使用默认的 `position` 语义。实现位置：`model/rope.py::select_rope_cache`、
+`model/dense_cublas/rope.py::mixed_longrope_tables`、`model/dense_cublas/model.py`，
+测试见 `tests/test_longrope.py` 与 `tests/test_native_sft_longrope.py`。

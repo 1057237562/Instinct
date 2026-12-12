@@ -1,0 +1,27 @@
+[package]
+name = "v3_wsd_builder"
+version = "0.1.0"
+edition = "2021"
+description = "Multithreaded Rust processor, decontaminator, and external shuffler for the Instinct V3 50B WSD pretraining corpus"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+aho-corasick = "1"
+anyhow = "1"
+arrow-array = "60"
+clap = { version = "4", features = ["derive"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd", "snap", "flate2-rust_backend", "brotli"] }
+rayon = "1"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokenizers = { version = "0.21", default-features = false, features = ["fancy-regex"] }
+zstd = "0.14"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

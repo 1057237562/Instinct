@@ -17,12 +17,9 @@ import datasets  # noqa: F401  # Windows pyarrow/torch DLL conflict workaround (
 import time
 import warnings
 import torch
-import torch.distributed as dist
-from torch.nn.parallel import DistributedDataParallel
 from torch.utils.data import DataLoader
-from scripts.data_loader.lm_dataset import SFTDataset
 from trainer.trainer_utils import (
-    Logger, is_main_process, lm_checkpoint, pause_save_checkpoint,
+    Logger, lm_checkpoint, checkpoint_after_update, checkpoint_due,
     init_model, config_from_args, build_optimizer,
     restore_config_from_checkpoint, apply_torchao_fp8_training,
     configure_bucket_memory_budget,
@@ -30,11 +27,12 @@ from trainer.trainer_utils import (
 )
 from trainer.trainer_cli import (
     build_trainer_parser, setup_dist_and_seed, build_autocast_ctx,
-    init_wandb_logger, set_cosine_lr, step_with_scaler, flush_remaining_grad,
-    PAUSE_EXIT_CODE, pause_requested, clear_pause_request,
+    init_wandb_logger, set_cosine_lr, step_with_scaler,
     add_moe_router_migration_arg, validate_moe_router_migration,
+    wrap_model_for_training, build_sft_packing_plan, build_packed_epoch_loader,
+    finalize_training,
 )
-from trainer.packing_transition import packing_data_config, SequencePackingPlan
+from trainer.packing_transition import packing_data_config
 from trainer.training_profiler import TrainingProfiler
 
 warnings.filterwarnings('ignore')
@@ -57,7 +55,6 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
     """
     start_time = time.time()
     data_config['epoch_steps'] = int(iters)
-    last_step = start_step
     for step, batch in enumerate(loader, start=start_step + 1):
         bucket_status = packing_plan.observe_batch(
             batch, epoch=epoch, step=step,
@@ -66,7 +63,6 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
         profiler.begin_step(tokens=input_ids.numel(), useful_tokens=(labels != -100).sum().item())
         with profiler.phase("data_transfer"):
             input_ids, labels, sequence_ids = prepare_lm_batch(batch, args.device)
-        last_step = step
         set_cosine_lr(optimizer, epoch, step, iters, args)
 
         with profiler.phase("forward"):
@@ -78,7 +74,8 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
         with profiler.phase("backward"):
             scaler.scale(loss).backward()
 
-        if step % args.accumulation_steps == 0:
+        optimizer_boundary = step % args.accumulation_steps == 0 or step == iters
+        if optimizer_boundary:
             with profiler.phase("optimizer"):
                 step_with_scaler(scaler, optimizer, model.parameters(), args.grad_clip)
 
@@ -98,20 +95,6 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
             Logger(f'Epoch:[{epoch + 1}/{args.epochs}]({step}/{iters}), loss: {current_loss:.4f}, logits_loss: {current_logits_loss:.4f}, aux_loss: {current_aux_loss:.4f}, lr: {current_lr:.8f}{bucket_text}, epoch_time: {eta_min:.1f}min, elapsed_time: {elapsed_min:.1f}min')
             if wandb: wandb.log({"loss": current_loss, "logits_loss": current_logits_loss, "aux_loss": current_aux_loss, "learning_rate": current_lr, "epoch_time": eta_min, "elapsed_time": elapsed_min})
 
-        if (step % args.save_interval == 0 or step == iters) and is_main_process():
-            model.eval()
-            moe_suffix = '_moe' if lm_config.use_moe else ''
-            ckp = f'{args.save_dir}/{args.save_weight}_{lm_config.hidden_size}{moe_suffix}.pth'
-            raw_model = model.module if isinstance(model, DistributedDataParallel) else model
-            raw_model = getattr(raw_model, '_orig_mod', raw_model)
-            state_dict = raw_model.state_dict()
-            torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)
-            lm_checkpoint(lm_config, weight=args.save_weight, model=model, optimizer=optimizer,
-                         epoch=epoch, step=step, wandb=wandb, save_dir='./checkpoints', scaler=scaler,
-                         data_config=data_config)
-            model.train()
-            del state_dict
-
         del input_ids, labels, sequence_ids, res, loss
 
         if (
@@ -123,15 +106,13 @@ def train_epoch(epoch: int, loader: DataLoader, iters: int, start_step: int = 0,
                 f'epoch={epoch + 1}, completed buckets >{args.bucket_large_threshold} tokens'
             )
 
-        if pause_requested(args):
-            clear_pause_request(args)
-            profiler.finish()
-            if is_main_process():
-                pause_save_checkpoint(args, lm_config, weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, wandb=wandb, data_config=data_config)
-            Logger('[PAUSED] Training paused — resume checkpoint saved.')
-            sys.exit(PAUSE_EXIT_CODE)
-
-    flush_remaining_grad(scaler, optimizer, model.parameters(), args.grad_clip, last_step, start_step, args.accumulation_steps)
+        if optimizer_boundary:
+            checkpoint_after_update(
+                args, lm_config, profiler, periodic=step == iters or checkpoint_due(args, step, start_step),
+                weight=args.save_weight, model=model, optimizer=optimizer,
+                epoch=epoch, step=step, wandb=wandb,
+                scaler=scaler, data_config=data_config,
+            )
 
 
 if __name__ == "__main__":
@@ -158,7 +139,6 @@ if __name__ == "__main__":
     os.makedirs(args.save_dir, exist_ok=True)
     lm_config = config_from_args(args)
     ckp_data = lm_checkpoint(lm_config, weight=args.save_weight, save_dir='./checkpoints') if args.from_resume==1 else None
-    data_config = packing_data_config(args)
     lm_config = restore_config_from_checkpoint(lm_config, ckp_data)
 
     # 3. 设置混合精度
@@ -169,30 +149,14 @@ if __name__ == "__main__":
     # 5. 定义模型、数据、优化器
     # Resume 检查点已包含完整模型状态，无需再加载 --from_weight 基础权重
     model, tokenizer = init_model(
-        lm_config, 'none' if ckp_data else args.from_weight, device=args.device,
+        lm_config, 'none' if ckp_data else args.from_weight,
+        tokenizer_path=args.tokenizer_path, device=args.device,
         router_norm_topk_prob=args.moe_router_norm_topk_prob,
         router_top_k=args.moe_router_top_k,
     )
     configure_bucket_memory_budget(model, args, checkpoint_data=ckp_data)
     data_config = packing_data_config(args)
-    packing_plan = SequencePackingPlan(
-        args, ckp_data,
-        lambda packing, sample_indices=None: SFTDataset(
-            args.data_path, tokenizer,
-            max_length=(min(lm_config.max_position_embeddings,
-                            args.bucket_max_seq_len)
-                        if packing and args.sequence_packing_mode == 'bucket'
-                        else args.max_seq_len),
-            packing=packing,
-            packing_batch_size=args.packing_batch_size,
-            packing_mode=args.sequence_packing_mode,
-            seq_bucket=args.seq_bucket,
-            packing_num_proc=args.packing_num_proc,
-            bucket_gpu_memory_gb=args.bucket_gpu_memory_gb,
-            bucket_token_budget_override=getattr(args, 'bucket_token_budget', None),
-            sample_indices=sample_indices,
-        ),
-    )
+    packing_plan = build_sft_packing_plan(args, lm_config, tokenizer, ckp_data)
     scaler = torch.cuda.amp.GradScaler(enabled=(args.dtype == 'float16'))
     optimizer = build_optimizer(model.named_parameters(), lr=args.learning_rate, optimizer=args.optimizer)
 
@@ -208,40 +172,19 @@ if __name__ == "__main__":
     model = apply_torchao_fp8_training(model, args)
 
     # 7. 编译和分布式包装
-    if args.use_compile == 1:
-        model = torch.compile(
-            model, mode=args.compile_mode,
-            dynamic=getattr(lm_config, 'residual_type', 'standard') == 'attnres',
-        )
-        Logger(f"torch.compile enabled; cache={os.environ['TORCHINDUCTOR_CACHE_DIR']}")
-    if dist.is_initialized():
-        model = DistributedDataParallel(model, device_ids=[local_rank])
+    model = wrap_model_for_training(model, lm_config, args, local_rank)
 
     profiler = TrainingProfiler(args, name="full_sft")
 
     # 8. 开始训练
     for epoch in range(start_epoch, args.epochs):
         skip = start_step if (epoch == start_epoch and start_step > 0) else 0
-        train_ds, transition_batches, active_packing = packing_plan.epoch_data(
-            epoch, skip, args.batch_size,
-        )
-        packing_plan.update_checkpoint_config(data_config, epoch=epoch, active=active_packing)
-        if transition_batches is None:
-            batch_sampler = packing_plan.batch_sampler(
-                train_ds, active_packing=active_packing, epoch=epoch,
-                batch_size=args.batch_size, skip_batches=skip,
-            )
-        else:
-            batch_sampler = transition_batches
-        loader = DataLoader(
-            train_ds, batch_sampler=batch_sampler,
-            num_workers=packing_plan.loader_num_workers(), pin_memory=True,
+        loader, total_iters = build_packed_epoch_loader(
+            packing_plan, data_config, args, epoch, skip,
         )
         if skip > 0:
             Logger(f'Epoch [{epoch + 1}/{args.epochs}]: 跳过前{start_step}个step，从step {start_step + 1}开始')
-            train_epoch(epoch, loader, len(loader) + skip, start_step, wandb, packing_plan)
-        else:
-            train_epoch(epoch, loader, len(loader), 0, wandb, packing_plan)
+        train_epoch(epoch, loader, total_iters, skip, wandb, packing_plan)
         if (
             args.use_compile == 1
             and epoch + 1 < args.epochs
@@ -251,11 +194,4 @@ if __name__ == "__main__":
                 f'epoch={epoch + 1} complete, preparing next long-bucket phase'
             )
 
-    final_profile_metrics = profiler.finish()
-    if final_profile_metrics and wandb:
-        wandb.log(final_profile_metrics)
-
-    # 9. 清理分布进程
-    if dist.is_initialized():
-        dist.barrier()
-        dist.destroy_process_group()
+    finalize_training(profiler, wandb)

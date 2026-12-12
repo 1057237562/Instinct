@@ -47,6 +47,47 @@ never append concurrently to the same JSONL file.
 Training launchers remain under `trainer/` or `scripts/`; these utilities only
 prepare and verify data.
 
+## l3_builder (Rust)
+
+`l3_builder/` is a standalone Rust crate (Cargo) that builds the
+UltraData-Code-L3 12B-token CPT corpus from `openbmb/UltraData-Code` L3. It is
+not imported or invoked by the Python builders, and it has no Python package
+wrapper: the same corpus workflow supplies `plan.json`, the cross-corpus
+fingerprint and 13-gram benchmark arrays, and the vendor-trigger list, while
+the binary is run directly. The final global shuffle, identity screening of
+diverted records and reporting stay in Python.
+
+The Rust worker processes one parquet shard per rayon task: text validation,
+global exact dedup (blake2b), cross-corpus dedup, the 4096-token length filter,
+13-word n-gram benchmark screening, vendor-mention diversion, and a per-language
+token quota. Fingerprint conventions must stay aligned with the Python builder
+(`fp16` / `fp8` / n-gram hashes; see the module header in `src/main.rs`).
+
+```bash
+# Build the crate (its target/ directory is git-ignored).
+cd scripts/data_builder/l3_builder
+cargo build --release
+
+# Run from the repository root so relative plan/data/tokenizer paths resolve.
+cd ../../..
+./scripts/data_builder/l3_builder/target/release/l3_builder \
+  --plan dataset/ultradata_code_l3_12b/plan.json \
+  --work dataset/ultradata_code_l3_12b \
+  --fingerprints <fingerprints.u64> \
+  --bench-ngrams <bench_ngrams.u64> \
+  --triggers <vendor_triggers.json> \
+  --tokenizer model/tokenizer.json \
+  --out <accepted.jsonl> \
+  --vendor-hits <vendor_hits.jsonl> \
+  --stats <stats.json> \
+  --threads 16
+```
+
+`--threads 0` uses all cores; `--only-lang <lang>` with `--append` extends a
+partially finished language run. Plan and downloads live under
+`dataset/ultradata_code_l3_12b/` (ignored), and the crate's `target/` build
+output is ignored as well.
+
 ## Candidate triage for suspicious data
 
 The anomaly filter supports JSONL, gzip-compressed JSONL, Parquet, and
@@ -131,3 +172,25 @@ python scripts/data_builder/apply_identity_repairs.py dataset/sft_t2t_mini.jsonl
 python scripts/data_builder/remove_topic_rows.py dataset/sft_t2t_mini.identity_repaired.jsonl \
   --profile lgbt --output dataset/sft_t2t_mini.train_ready.jsonl
 ```
+
+## Rebalancing a code-think lane by natural length
+
+`rebalance_code_think_lane.py` re-selects code-thinking rows by their real
+reasoning length instead of resampling to a fixed length distribution. Rows are
+selected, never truncated or rewritten, so the `</think>` closing signal stays
+intact; it keeps a quota of genuinely short thinking (default 25% <= 256 tokens)
+and reports any bucket the candidate pool cannot fill. It does not synthesize
+data, and a bucket may exceed its quota by at most `--max-overshoot` (default
+1.5x), so a skewed pool yields fewer rows rather than a skewed length profile.
+
+```bash
+python scripts/data_builder/rebalance_code_think_lane.py \
+  --input dataset/code_think_candidates.jsonl \
+  --output dataset/code_think_lane_v5.jsonl --target-rows 7390 \
+  --difficulty-field metadata.difficulty        # optional round-robin by difficulty
+```
+
+The default buckets (`0-256:0.25,257-768:0.25,769-1536:0.30,1537-2500:0.20`) are
+a starting point for an ablation, not a validated recipe. Empty think blocks are a
+separate switch applied when packing: build the cache with
+`INSTINCT_EMPTY_THINK_RATIO=0.2`-`0.4` (the v4 packer forced `0`).

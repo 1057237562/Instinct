@@ -1,28 +1,109 @@
 # Instinct Agent Instructions
 
 ## What this is
-Instinct — train InstinctV1Moe from scratch on a single GPU. The current V1 MoE configuration uses normalized top-2 routing with about 678.7M total parameters / 188.0M active parameters. All core algorithms (Dense/MoE Transformer, Pretrain, SFT, LoRA, DPO, PPO, GRPO, CISPO, Agentic RL, KD) implemented in pure PyTorch — no `trl`/`peft` abstractions.
+Instinct is a single-GPU language-model training and inference project with V1/V2 Dense and MoE configurations, plus linear-attention and RecurrsiveInstinct backbones. All core algorithms (Dense/MoE Transformer, Pretrain, SFT, LoRA, DPO, PPO, GRPO, CISPO, Agentic RL, KD) are implemented in pure PyTorch — no `trl`/`peft` abstractions. Rust tools handle dataset compilation and the AutoDL data/training relay.
+
+Last checked against the working tree on **2026-10-23**. Treat executable code,
+checkpoint sidecars and the shared template catalog as the source of truth for
+current behavior. Historical experiment numbers describe their recorded model,
+hardware and precision; partial JSON reports do not establish a completed run.
+
+## Before making changes
+
+- **Never end a training process without saving its current progress first.**
+  Requests to stop, pause, restart, or finish a diagnostic training run must use
+  the trainer's save-and-pause flow. Wait for the accumulated optimizer update,
+  save the full resume state (weights, optimizer, scaler and data cursor), and
+  verify the successful save and matching checkpoint before reporting it stopped.
+  An older checkpoint does not satisfy this rule. Do not use `Stop-Process`,
+  `taskkill`, `kill`, `terminate`, or an exception-based benchmark exit to discard
+  unsaved training progress. If saving fails or is blocked, keep the process
+  alive when possible and report the problem instead of forcing termination.
+- Inspect `git status --short` and relevant diffs first. Preserve existing local
+  changes, including untracked source files; do not reset panel state or templates.
+- Keep data, weights, resume states, runtime credentials and large generated
+  traces out of commits. Inspect `.gitignore` before creating new output paths.
+- Keep routine investigation and configuration checks CPU-only. Run GPU benchmarks
+  with training paused, and record the actual model, batches, precision and warmup
+  window when reporting performance.
+- Update the smallest relevant surface and run its focused checks. Changes to
+  trainer arguments or shipped presets also require WebUI/relay parity checks
+  described below; do not copy defaults into a second catalog.
+
+## Recorded badcases (do not repeat)
+
+Keep this section near the top of `AGENTS.md` so prompt truncation never hides it.
+
+### 1. 2026-12-08 — PowerShell 5.1 quote stripping over `ssh.exe` triggered AutoDL `shutdown` during live Stage 1 pretraining
+- **What happened**: A read-only inspection ran `ssh ... $cmd` from Windows PowerShell 5.1 where `$cmd` contained `ps -ef | grep -E "python|train_cublas|v3_|shutdown|supervisor|launch|run_"`. PowerShell 5.1 does **not** escape embedded `"` when building the Win32 command line for native `.exe` binaries (`ssh.exe`). The inner double quotes were stripped before reaching remote `bash`, turning the regex into an unquoted pipeline: `ps -ef | grep -E python | train_cublas | v3_ | shutdown | ...`. On AutoDL containers, `/usr/bin/shutdown` takes effect **immediately** even with zero arguments (no `+1 min` systemd grace window), powering off the container and killing the live V3 1B Stage 1 training process without saving unsaved steps.
+- **Mandatory rules for remote SSH from Windows PowerShell 5.1**:
+  1. **Never pass embedded double quotes, regex pipes (`|`), `;`, `$()`, backticks, or multi-line shell scripts in a raw PowerShell variable argument to `ssh.exe`** (or any other native `.exe`).
+  2. **Filter locally for read-only inspection**: run minimal, pipe-free remote commands (e.g., `ps -ef`, `cat <path>`, `ls -lh <dir>`, `df -h <path>`) and filter output locally with PowerShell `Select-String` or Python.
+  3. **Never include destructive command names** (`shutdown`, `poweroff`, `reboot`, `halt`, `kill`, `pkill`, `killall`, `rm`) inside remote `grep`/`awk`/`sed` patterns on a live training host; match locally instead.
+  4. **When a multi-step remote command is genuinely required**, encode the UTF-8 LF script as ASCII base64 (`[A-Za-z0-9+/=]`, zero shell metacharacters) and run it via Python `subprocess.run(["ssh", ..., f"printf %s {b64} | base64 -d | bash"])` — and always log/check `$LASTEXITCODE` / return code without swallowing stderr in `try/finally`.
+  5. **Treat AutoDL `/usr/bin/shutdown` as instant hard power-off** with zero grace period and no trainer pause/save hook.
+
+### 2. 2026-12-08 — Unescaped `->` and missing space before `%*` in Windows `.bat` launchers
+- **What happened**: `start_upload_v3_xz_remote.bat` had `echo -> root@connect.westc.seetacloud.com:11015` (unescaped `>` created a stray empty `root@connect.westc.seetacloud.com` file via NTFS alternate data stream redirection) and `--workers 16%*` (concatenated `--workers 16--stage decay` whenever CLI flags were passed).
+- **Mandatory rule**: In `.bat` `echo` lines, always escape `>`, `<`, `|`, and `&` with `^` (`-^>`). Always put a space before `%*` (`--flag value %*`). Smoke-test new/edited `.bat` files with `cmd /c "echo.| <script>.bat --help"` and verify no stray files were created.
 
 ## Project layout
 
+Four categories; root entry points (`eval_llm.py`, `eval_*.py`, `run_recurrsive.py`,
+`run_linear.py`, `trainer/train_*.py`, `start_*.bat`) are stable public paths — do not
+move them, and keep importable code under `scripts.*` / `trainer.*`.
+
 ```
-model/          # Model definition (InstinctConfig, InstinctForCausalLM, LoRA), tokenizer files
+# ── Training code ────────────────────────────────────────────────────
+model/          # Model definition (InstinctConfig, InstinctForCausalLM, LoRA),
+                # RecurrsiveInstinct/linear backbones, inference runtime, tokenizer files
 trainer/        # All training scripts (pretrain, SFT, LoRA, DPO, PPO, GRPO, Agent RL, KD, tokenizer)
                 # + shared infra: trainer_cli.py, trainer_utils.py, training_pipeline.py,
+                #   streaming_pretrain.py, packing_transition.py, training_eta.py,
                 #   training_profiler.py, rollout_engine.py, compile_cache.py
-dataset/        # Dataset corpora, data files, provenance, and audit reports
-scripts/data_loader/ # Training dataset loaders, source resolution, packing, and caching
-scripts/data_builder/ # Offline dataset collection, generation, cleaning, and audit utilities
-dataset_compiler/  # Rust tool: compile JSONL corpora into Parquet (see its README.md)
-data_relay/        # Rust relay server: run download/cleaning scripts, auto-boot AutoDL in
-                   # no-GPU mode, transfer via HTTP pull (default)/SFTP/Jupyter, manage disk quota
-scripts/        # Inference, API server, WebUI, model conversion, training launchers
+                # + batched_muon.py / muon_kernels.py, autotune*, config_*.json, recipes/, profiles/
+run_recurrsive.py / run_linear.py   # Alternate-topology wrappers (root)
+scripts/train_instinct_v2.ps1       # V2 Dense launcher
+
+# ── Data acquisition & build ─────────────────────────────────────────
+scripts/data_loader/   # Training dataset loaders, source resolution, packing, and caching
+scripts/data_builder/  # Offline dataset collection, generation, cleaning, and audit utilities
+                       # + l3_builder/ Rust corpus builder (cargo build inside that directory)
+dataset_compiler/      # Rust tool: compile JSONL corpora into Parquet (see its README.md)
+data_relay/            # Rust relay server: run download/cleaning scripts, auto-boot AutoDL in
+                       # no-GPU mode, transfer via HTTP pull (default)/SFTP/Jupyter, disk quota;
+                       # prebuilt Windows binaries live in data_relay/bin/ (ignored)
+dataset/               # Dataset corpora (data ignored), provenance, and audit reports (tracked)
+
+# ── Artifacts & checkpoints (git-ignored) ────────────────────────────
+out/            # Inference weights out/{weight}_{dim}{_moe}.pth + matching .json
+checkpoints/    # Full resume states checkpoints/{weight}_{dim}{_moe}_resume.pth + .json;
+                # checkpoints/_archive/ keeps retired/duplicate artifacts (archive, never delete)
+eval/           # Evaluation artifacts and runs
+experiments/results|data/   # Experiment outputs
+profiler_traces/ trainer/logs/ tmp/   # Traces, trainer + shutdown-monitor logs, scratch
+.relay_training/ .relay_code_sync/    # Relay-managed training state/backups
+
+# ── Tools & entry points ─────────────────────────────────────────────
+scripts/        # Inference, API server, Chat/Config/Eval WebUI, model conversion, monitoring,
+                # autotune panel, data tooling (importable as scripts.*)
 eval_llm.py     # CLI inference script
-eval_*.py       # Benchmark harnesses (gsm8k, humaneval, pass_k, batch, report); artifacts land in eval/
+eval_*.py       # GSM8K, HumanEval, HumanEval OJ, pass@K, batch and report helpers
+                # LiveCodeBench generation/evaluation is in eval_llm.py; artifacts land in eval/
+start_*.bat     # Root launchers (Config/Chat/Eval WebUI, API, data relay)
+
+# ── Docs & tests ─────────────────────────────────────────────────────
 tests/          # Pytest suite; `gpu` marker = needs CUDA
-experiments/    # Perf/research experiment scripts (lambda sweeps, synthetic data, plots)
-docs/           # Design docs: training_pipeline.md, compact_dataset_cache.md, gsm8k.md, humaneval.md, eval_webui.md
+experiments/    # Perf/research experiment scripts (lambda sweeps, synthetic data, plots);
+                #   probes/ keeps retired one-off diagnostics
+docs/           # Pipeline/cache, packed attention, Muon precision, autotune and evaluation docs
+                # + docs/architecture/ (HTML architecture/tour pages) + docs/reports/ (dated reports)
 ```
+
+Put new files into the matching category: training code in `trainer/`/`model/`,
+data code in `scripts/data_*`/`dataset_compiler/`/`data_relay/`, tools in `scripts/`,
+and generated outputs only in the ignored artifact directories. See
+`docs/repo_layout.md` for the full map and cleanup rules.
 
 ## Essential commands
 
@@ -46,30 +127,59 @@ torchrun --nproc_per_node N trainer/train_pretrain.py
 torchrun --nproc_per_node N trainer/train_full_sft.py
 ```
 
+- Bare trainer defaults still select the legacy 8-layer Dense model. For a named
+  model, use the Config WebUI command preview or a matching launcher; CLI defaults
+  such as hidden size, layer count, precision and checkpointing can override JSON.
+- V2 Dense launcher (PowerShell, from repo root):
+  `./scripts/train_instinct_v2.ps1 -DataPath ./dataset/pretrain_x.parquet`.
+  It reads the shared **Instinct V2** recipe, sets UTF-8 and starts a new run.
+  It is not the separate fixed-budget recipe or a resume launcher.
+
 ### Precision knobs (all 8 trainers + WebUI)
 - `--dtype bfloat16|float16|fp32` — activation compute precision (autocast; fp32 = no autocast)
 - `--param_dtype fp32|bf16|fp16` — parameter precision (fp32 = master weights; bf16/fp16 = weights cast directly)
-- `--kv_cache_dtype fp32|bf16|fp16|fp8_e4m3|fp8_e5m2` — KV cache precision (fp8 = per-(batch,head) quantized cache, half decode bandwidth; affects generation/RL rollouts)
-- `--fp8_training` — FP8 training via torchao; optional dep: `pip install -r requirements-fp8.txt` (torchao==0.18.0)
+- `--kv_cache_dtype fp32|bf16|fp16|fp8_e4m3|fp8_e5m2` — cache precision on supported generation/RL paths; the static cache uses model dtype instead
+- `--fp8_training off|tensorwise|rowwise|rowwise_with_gw_hp` — explicit TorchAO recipe, not a boolean flag; default `off`. Optional dep: `pip install -r requirements-fp8.txt` (torchao==0.18.0)
+- `--fp8_filter auto|eligible` — skip small GEMMs expected to be slower, or convert all size-compatible Linear layers. Converted layer counts do not prove FP8 kernel coverage.
+- `--muon_mantissa 0|1`, `--muon_momentum_dtype fp32|bf16`,
+  `--muon_batch_size N`, `--muon_workspace_mb MiB` — shared Muon controls;
+  see the precision/resume contract under Critical gotchas.
 
 ### Testing
 ```bash
 python -m pytest tests/             # from repo root
 python -m pytest tests/ --skip-gpu  # force-skip CUDA-required tests
+python -m pytest tests/test_packed_attention.py --run-slow  # opt in to slow integration checks
 ```
 - Tests marked `@pytest.mark.gpu` auto-skip when CUDA is unavailable.
+- Tests marked `@pytest.mark.slow` are skipped unless `--run-slow` is supplied;
+  `--skip-gpu` alone does not opt into them. PyTorch itself is environment-specific
+  and is not pinned by an active requirement in `requirements.txt`.
 - `tests/conftest.py` enforces the `datasets`-before-`torch` import order (same Windows workaround as trainers) — do not reorder there either.
+
+Choose checks by the changed subsystem:
+
+| Change | Focused checks (repo root) |
+|---|---|
+| Presets / command builders / template migration | `python -m pytest tests/test_config_templates.py tests/test_config_webui_presets.py tests/test_config_webui_app.py --skip-gpu` |
+| Trainer flags / shared defaults | `python -m pytest tests/test_trainer_cli_defaults.py tests/test_flag_threading.py tests/test_flag_threading_e2e.py --skip-gpu`; `python data_relay/generate_training_schema.py --check` |
+| Packing / streaming / pause / ETA | `python -m pytest tests/test_streaming_chunks.py tests/test_pretrain_pause_accumulation.py tests/test_training_eta.py tests/test_webui_training_status.py --skip-gpu` |
+| Attention / compilation | `python -m pytest tests/test_packed_attention.py tests/test_packed_attention_v2.py tests/test_causal_attention_v2.py tests/test_compile_policy.py --skip-gpu`; rerun relevant CUDA cases for kernel changes |
+| Muon precision / fused updates | `python -m pytest tests/test_muon_mantissa.py tests/test_muon_bf16_momentum.py tests/test_muon_v2.py tests/test_muon_kernels.py --skip-gpu`; CUDA parity/performance needs separate validation |
 
 ### Resume from checkpoint
 ```bash
 python trainer/train_pretrain.py --from_resume 1
-# Checkpoints: checkpoints/{weight}_{dim}_resume.pth
-# Model weights: out/{weight}_{dim}.pth
+# Checkpoints: checkpoints/{weight}_{dim}{_moe}_resume.pth
+# Model weights: out/{weight}_{dim}{_moe}.pth
 ```
 
 ### Pause / resume (暂停/续训)
 - While training is running, the WebUI config has a "Pause Training" button: the trainer finishes its current step, saves `out/{weight}_{dim}{_moe}.pth` plus full resume state `checkpoints/{weight}_{dim}{_moe}_resume.pth`, and exits. To resume, tick "Resume from checkpoint" in the WebUI and press Start Training (or run with `--from_resume 1`).
 - CLI equivalent: `touch checkpoints/.pause_request` pauses any running trainer at the next step boundary (same save + exit code 42); `--from_resume 1` resumes.
+- PowerShell equivalent: `New-Item -ItemType File -Force checkpoints/.pause_request`.
+  Pretraining honors pause after the accumulated optimizer update (or final
+  gradient flush), because resume states do not contain pending gradients.
 - The WebUI Training panel has a "训练结束后自动关机" toggle: ticking it arms `scripts/monitor_training_shutdown.ps1` (via `-ProcessId`) whenever a training run or the pipeline starts — a detached watchdog, so shutdown still fires with the browser closed. Only exit code 0 shuts down; pause (42) and failure keep the machine on. Un-tick before the run ends to disarm (the watchdog re-reads `trainer/webui_state.json` right before scheduling). The in-page countdown can be cancelled with one click (`shutdown /a`).
 - Panel state auto-saves to `trainer/webui_state.json` on every interaction and is restored on the next open. Restores only re-apply a named preset when its definition fingerprint (`preset_fingerprint`) changed, so manual tweaks on top of a preset survive reloads.
 
@@ -86,36 +196,39 @@ python eval_llm.py --load_from ./instinct-3 --open_thinking 1
 ```
 
 Decode fast path (`optimize_inference`, used by the Chat WebUI and `eval_llm.py`):
-- The Chat WebUI loads with `INSTINCT_INFERENCE_COMPILE=auto`: **no trunk compile**, so loading
-  stays instant (0.05 s, vs ~50 s for `full`). Decode does not need it — the decode step is
-  captured as a CUDA graph, which is what removes the per-token launch cost. Set
-  `INSTINCT_INFERENCE_COMPILE=full` to compile the whole trunk instead: about 2x faster prefill
-  and 30% more decode throughput, for ~50 s of compiling at load **plus a second compile on the
-  first real prompt** (each `generate()` allocates a new static cache, and the compiled graph is
-  guarded on those buffers).
-- `generate()` on a single unpadded sequence decodes into a **preallocated KV cache**
-  (`model/static_cache.py`) written in place, then **captures that step as one CUDA graph**, so
-  per-token kernel launches and compiler guard evaluations cost nothing. Measured (mode=auto,
-  the WebUI default): 512-dim MoE 3.7 ms/token (268 tok/s), dense 768 1.9 ms/token (515 tok/s);
-  with mode=full: 2.7 ms/token and 1.5 ms/token. `python experiments/check_load_time.py` reports
-  the load breakdown per mode.
+- The Chat WebUI defaults to `INSTINCT_INFERENCE_COMPILE=auto`: fused kernels
+  without compiling the whole trunk. `full` compiles and warms the trunk;
+  `off` disables inference optimization. The CLI uses `--inference_compile`.
+  Compilation cost and throughput depend on the model, shapes and environment.
+- `model/static_cache.py` provides in-place KV buffers, reusable capacity buckets
+  and CUDA-graph decode. Decode states survive successive `generate()` calls,
+  preserving buffer addresses and captured graphs; new capacities/batch sizes can
+  require allocation and warmup. Initial decode headroom is 256 tokens, then
+  generation grows the cache as needed rather than reserving the entire allowance.
+- Static decode supports single sequences and unpadded/left-padded batches.
+  `INSTINCT_BATCH_STATIC_DECODE=0` disables the batched path. Right padding,
+  interior mask holes, early exit and `return_kv` use the growing-cache path;
+  memory guards can also trigger fallback.
 - The static cache stores keys/values in the **model dtype**; a quantized `kv_cache_dtype`
   (e.g. `fp8_e5m2`) is not applied on that path, since it would need a full
   dequantize+requantize per step. It logs when it overrides such a config.
-- Capture is skipped for batch > 1, padded batches, `return_kv`, logit lens
-  (`layer_callback`), and any dispatch that still synchronizes with the host (per-expert
-  loop, `cached` grouped backend) — those keep the previous eager/compiled loop.
-- MoE dispatch keeps the `torch.compiler.disable` barrier for training (Blackwell TMA
-  weight-gradient issue) and uses a traceable inference forward instead, which keeps the eager
-  (mode=auto) path 1.85x faster by removing a graph break per layer; it matters most where
-  capture cannot apply (logit lens, batch > 1, capture failure).
-- Regressions show up as graph breaks: `python experiments/graph_break_report.py`
-  (expect "graph count: 1"). Throughput A/B: `python experiments/bench_chat_moe_decode.py`.
+- Capture is skipped for diagnostic callbacks (such as logit lens), and dispatch
+  that synchronizes with the host (per-expert loop or `cached` grouped backend).
+  Static storage eligibility and graph-capture eligibility are separate checks.
+- MoE dispatch keeps the `torch.compiler.disable` barrier for training (Blackwell
+  TMA weight-gradient issue) and uses a traceable inference forward to avoid a
+  graph break per layer. Keep those two dispatch policies separate.
+- Diagnostics: `python experiments/check_load_time.py`,
+  `python experiments/graph_break_report.py` and
+  `python experiments/bench_chat_moe_decode.py`. Cache regressions are covered by
+  `tests/test_static_cache.py`; compare warm runs with identical prompt/output lengths.
 
 ### Model conversion
 ```bash
-cd scripts && python convert_model.py
-# Converts between torch (.pth) and transformers (HuggingFace) formats
+# Inspect scripts/convert_model.py and set lm_config and input/output paths first.
+# Its __main__ block is a legacy 8-layer Dense example, not an auto-detecting CLI.
+cd scripts
+python convert_model.py
 ```
 
 ### API server
@@ -127,9 +240,17 @@ cd scripts && python serve_openai_api.py
 
 ### WebUI
 ```bash
-# ⚠️ Must copy model folder into ./scripts/ first (e.g. cp -r instinct-3 ./scripts/instinct-3)
-cd scripts && streamlit run web_demo.py
+cd scripts
+streamlit run web_demo.py --server.port 8502
 ```
+
+Windows root launchers: `start_config_webui.bat` (8500),
+`start_chat_webui.bat` (8502), `start_eval_webui.bat` (8503), and
+`start_openai_api.bat` (8998). Config/Chat run from `scripts/`; the Eval launcher
+runs `python -m streamlit run scripts/eval_webui.py` from the repo root.
+Chat directly scans raw `.pth` weights in `out/` and `checkpoints/` (excluding
+`*_resume.pth`), supports a custom weight path, and defaults to the repo's
+`model/` tokenizer. No model-directory copy is required.
 
 HTTPS (Chat WebUI): `start_chat_webui.bat --https` from the repo root serves
 over TLS using a self-signed pair auto-generated at `certs/chat_webui.crt|.key`
@@ -150,22 +271,46 @@ Config WebUI lists both, and ignores `*.report.json` sidecars.
 cd dataset_compiler && cargo build --release
 ./target/release/dataset_compiler compile \
   -i ../dataset/pretrain_x.jsonl -o ../dataset/pretrain_x.parquet \
-  --align-chunk-bytes 1GiB
+  --align-chunk-bytes 1GiB --threads 16
 ./target/release/dataset_compiler verify ../dataset/pretrain_x.jsonl ../dataset/pretrain_x.parquet
 ```
 
 - Keep the source JSONL: `verify` compares row counts and values, and a compiled
   file is rebuilt from it whenever the corpus changes.
+- `verify` checks the total row count but compares only **1,000 rows by
+  default** (`--rows`, `--offset` select the window). Specify the intended full
+  row count for a full-value audit; do not describe the default sample as one.
+  `inspect FILE --json` reads footer/schema information without decoding all rows.
+  `--threads` controls compilation parsing; compression/writing and verification
+  have their own limits, so do not claim every stage uses that many workers.
 - `token_count` is preserved by the compiler, which is what lets bounded
   streaming plan chunks without tokenizing; a `--format auto` compile infers the
   preset from the first row.
 - Loader contract: chat corpora are `list<struct<utf8...>>`, `tools`/`tool_calls`
   stay JSON text, and nested non-message objects become JSON text. See
   `dataset_compiler/README.md` for the full schema rules.
-- Resume: `x.jsonl` and `x.parquet` count as the same corpus, so recompiling a
-  corpus and continuing is allowed. Streaming chunk boundaries are rebuilt by
-  that switch, so a mid-chunk cursor replays or skips part of one chunk and the
-  trainer logs the new row offset; resuming at an epoch boundary is exact.
+- Resume: corresponding `x.jsonl` and `x.parquet` paths count as the same corpus.
+  With matching `--align-chunk-bytes`, chunks retain the JSONL row ranges and the
+  saved cursor remains exact. Without matching alignment, a mid-chunk resume can
+  replay/skip part of a chunk and logs the new row offset; epoch-boundary resume
+  has no drift. Aligned Parquet boundaries take precedence over later chunk-size
+  requests. Keep corpus contents, packing and saved batch budgets consistent.
+
+### Bounded pretraining and progress
+
+- `--dataset_streaming auto|on|off` selects bounded chunk loading for pretraining;
+  auto compares estimated Arrow size with `--data_cache_max_gb` (default 5 GiB),
+  not GPU memory or compressed file size. `0` disables the cache size cap.
+- `--streaming_chunk_mb 1024`, `--streaming_prefetch_chunks 0|1` and
+  `--cache_build_mode inline|spawn` control staging. Budget checks reserve four
+  chunk footprints without prefetch, five with it. Preserve the next unread
+  chunk/step cursor and validate conservation when changing loader behavior.
+- Streaming LR/progress uses consumed valid tokens; estimated step totals are
+  not authoritative completion counts. `trainer/training_eta.py` estimates
+  remaining **current-epoch minutes** from the last three reporting intervals
+  (tokens for streaming, steps otherwise). Startup/resume/new epochs reset it;
+  the first report is `estimating`. Later data waits, saves and recompiles count
+  toward wall time. See `docs/training_pipeline.md` and its ETA tests.
 
 ### Data relay (download / clean / deliver to AutoDL)
 
@@ -195,7 +340,7 @@ cargo clippy
   lifecycle), `autodl.rs` (console/Pro API), `disk.rs` (quota planning),
   `pull.rs` / `sftp.rs` / `jupyter.rs` (transfer channels), `web.rs` (HTTP API).
 - Server training manager: root `start_data_relay.bat` selects the newest of the
-  root manager/relay executables and `data_relay/target/release/data_relay.exe`.
+  `data_relay/bin/` manager/relay executables and `data_relay/target/release/data_relay.exe`.
   `training.rs` handles SSH/API operations and automatic
   no-GPU shutdown → GPU boot → SSH/CUDA readiness for WebUI start/resume clicks
   (`auto_gpu:true`, GPU billing). CLI `training --training-action start|resume`
@@ -240,8 +385,9 @@ cargo clippy
   cached lifecycle/UI fields into trainer arguments. Test CLI parity against the
   Config WebUI builders with `python data_relay/tests/test_training_panel_cache.py`.
 - Direct local delivery: root `upload_pretrain_coder_12b.bat` invokes
-  `scripts/upload_pretrain_coder_12b.ps1` using `data_relay_delivery.exe`
-  (separate binary so an active WebUI can keep running). It targets the configured
+  `scripts/upload_pretrain_coder_12b.ps1` using
+  `data_relay/bin/data_relay_delivery.exe` (separate binary so an active WebUI can
+  keep running). It targets the configured
   instance's `/root/autodl-tmp/dataset`, cleans two named old SFT corpora and
   disposable caches, updates `master`, uploads Parquet plus available audit
   sidecars, and verifies SHA-256 before installing final files. The PowerShell
@@ -371,14 +517,16 @@ cargo clippy
 - **Model configuration updates must reach Config WebUI.** `scripts/config_template_defaults.json` is the single catalog for built-in model presets and training recipes: `presets` holds model parameters, `defaults` holds shared recipe fields, `templates` holds per-model overrides, and `preset_training_keys` selects training fields applied during named-preset initialization. Config WebUI and the relay share the CPU-only loaders in `scripts/config_templates.py`; do not reintroduce model dictionaries or model-name-specific training branches in Python. When adding/changing a model, update the catalog and matching `trainer/config_*.json` / CLI launcher together. A standalone JSON or launcher is insufficient: the model must appear in **配置模板 → 已保存模板**, and loading it must apply the intended topology, precision, optimizer, checkpointing and batch settings. Account for CLI defaults that override model JSON fields.
 - **Migrate existing template libraries.** New shipped templates must be added to already initialized `trainer/webui_templates.json` libraries on reload. Use default fingerprints to refresh only unchanged shipped templates; preserve custom templates, manual edits and intentional deletions. Do not reset the active `trainer/webui_state.json` or replace a user's saved recipe to expose a new model.
 - **Verify all configuration surfaces.** Check the UI parameter count against the model, JSON/preset/template parity, template migration, and an actual Streamlit AppTest load plus generated-command check. Regenerate the relay schema with `python data_relay/generate_training_schema.py` and verify it with `--check` after changing presets or trainer arguments. Report where to select the model in Config WebUI; distinguish estimated memory from GPU measurements.
-- **Instinct V2 Dense**: 32 layers, hidden=1536, FFN=5504, 16 Q heads / 4 KV heads, head_dim=96, tied embeddings, vocab=6400; 1,010,277,888 total / active parameters. Native context 4096, RoPE theta=1e6, no inference scaling. `trainer/config_instinct_v2.json` and Config WebUI template **Instinct V2**. Local 16 GiB starting recipe: BF16 parameters/compute, Muon mantissa compensation with BF16 momentum, 128 MiB workspace, full-layer checkpointing (2), sequence length 2048, batch 1, accumulation 8, compile/FP8 off. Full GPU training memory/throughput is not yet measured.
+- **Instinct V2 Dense**: 32 layers, hidden=1536, FFN=5504, 16 Q heads / 4 KV heads, head_dim=96, tied embeddings, vocab=6400; **1,010,277,888 total / active parameters**. Native context 4096, RoPE theta=1e6, no inference scaling. `trainer/config_instinct_v2.json` and Config WebUI template **Instinct V2**. The shipped starting recipe uses BF16 parameters/compute, Muon mantissa with BF16 momentum, 128 MiB workspace, full-layer checkpointing (2), sequence length 2048, batch 1, accumulation 8, LR 3e-4, 2% warmup, compile/FP8 off.
+- **V2 Dense fixed-budget recipe is separate**: `trainer/recipes/instinct_v2_16g_fixed.json` plus `.model.json` and `trainer/profiles/instinct_v2_16g_fixed/profile.json`. It uses bucket streaming, token budget 5344, tensorwise FP8, compile and different LR/workspace settings. Paths and fingerprints are local-machine/source/corpus specific. The profile remains `status: manual`, not an accepted autotune search result. Its `evidence` includes short warm throughput/memory and paired quality measurements; the older recipe `.report.json` records the initial unvalidated recommendation. Do not claim these finite windows establish long-run convergence or include cold compilation.
+- **Instinct V2 MoE (standalone config)**: `trainer/config_instinct_v2_moe.json`; hidden=640, 32 layers, FFN/expert size=1728, 20 Q / 5 KV heads, head_dim=32, 8 experts, normalized top-2, tied embeddings, vocab=6400; **886,418,048 total / 249,408,128 active parameters**. Max position 32768 with LongRoPE from 4096. It currently has no built-in named preset/template in `scripts/config_template_defaults.json`; do not imply that it is selectable as a shipped WebUI template or has a validated training recipe. Wiring it into the UI requires the same catalog/migration/schema checks as other new presets.
 - **Instinct V1 Dense**: 20 layers, hidden=768, FFN intermediate size 2432, 8 q-heads / 4 kv-heads, head_dim=96, tied embeddings; 152,406,528 total / active parameters (about 152.4M). Verified against `checkpoints/pretrain_20260912_180004_768.json`, used by the `instinct-v1-0914` evaluation. Vocab 6400, max_pos 32768, SwiGLU, RMSNorm, RoPE θ=1e6.
 - **Dense legacy/default config**: 8 layers, hidden=768, 8 q-heads / 4 kv-heads. This is the old `instinct-3` / constructor default, NOT the trained Instinct V1 Dense configuration. Historical 8-layer experiment reports describe their own baselines.
 - **InstinctV1Moe**: hidden=512, 32 layers, 16 q-heads / 4 kv-heads, 8 experts, top-2 routing with `norm_topk_prob=true`, MoE intermediate size 1664 (678,726,144 total / 187,992,576 active parameters; see `trainer/config_instinct_v1_moe.json`). Historical top-1 checkpoints and MFU experiments have 106,203,648 active parameters; use their saved routing configuration when loading or comparing them.
 - Config in `model/model_instinct.py` → `InstinctConfig`. Defaults: `hidden_size=768`, `num_hidden_layers=8`, `use_moe=False`
-- **V1 comparison context**: the user reports that V1 MoE was trained on a 34GB dataset, while V1 Dense used two mini datasets for pretraining and SFT. File size does not establish consumed token count or code-token coverage. Compare checkpoint configs and actual training/evaluation records; do not infer that MoE saw less total data, or equate its 678.7M total parameters with dense per-token capacity (V1 Dense: 152.4M active; V1 MoE: 106.2M active).
-- **Alternate topologies**: `model/model_recurrsive_instinct.py` (RecurrsiveInstinct) and `model/model_instinct_linear.py` (linear attention). Run trainers through the wrappers `python run_recurrsive.py trainer/train_x.py` / `python run_linear.py trainer/train_x.py`, which swap `sys.modules["model.model_instinct"]` — don't edit `model_instinct.py` to switch topology
-- Aligned to Qwen3 ecosystem — compatible with `transformers`, `llama.cpp`, `vllm`, `ollama`
+- **V1 comparison context**: the user reports that V1 MoE was trained on a 34GB dataset, while V1 Dense used two mini datasets for pretraining and SFT. File size does not establish consumed token count or code-token coverage. Compare checkpoint configs and actual training/evaluation records; do not infer that MoE saw less total data, or equate its 678.7M total parameters with dense per-token capacity (V1 Dense: 152.4M active; historical top-1 V1 MoE: 106.2M; current top-2: 188.0M).
+- **Alternate topologies**: `model/model_recurrsive_instinct.py` (RecurrsiveInstinct) and `model/model_instinct_linear.py` (linear attention). Shared trainers select them via `--model_architecture standard|linear|recurrsive_instinct` (`--use_recurrsive 1` is a compatibility alias). The wrappers `python run_recurrsive.py trainer/train_x.py` / `python run_linear.py trainer/train_x.py` also swap `sys.modules["model.model_instinct"]`. Do not edit the standard backbone to switch topology. Residual layouts `standard|mhc|attnres` are a separate config axis.
+- Qwen3-compatible export is available for supported Dense/MoE configurations. Check the export path and runtime support for the actual topology and RoPE settings before claiming compatibility with `llama.cpp`, `vllm` or `ollama`; custom recurrent/linear/residual variants are not covered by that claim.
 
 ## Training pipeline (must respect order)
 
@@ -387,20 +535,318 @@ cargo clippy
 3. **SFT** (`train_full_sft.py`) — requires a completed pretrain/CPT base, uses `sft_t2t(_mini).jsonl`
 4. **Optional**: LoRA (`train_lora.py`), DPO (`train_dpo.py`), PPO (`train_ppo.py`), GRPO/CISPO (`train_grpo.py`), Agent RL (`train_agent.py`), KD (`train_distillation.py`)
 
+- A new stage from completed weights and a full-state resume are different
+  operations. Restore the saved topology before applying permitted stage changes.
+  `--moe_router_top_k` / `--moe_router_norm_topk_prob` explicitly migrate routing
+  in new pretrain/CPT/SFT stages; combining migration with resume is rejected.
+- `trainer/training_pipeline.py --plan PATH --validate-only` validates an exported
+  plan without training. Pipeline stages have independent snapshots/processes and
+  unique output prefixes under `trainer/pipeline_runs/`. Nonzero exits, including
+  pause (42), stop later stages. Restarting the pipeline creates a new run; resume
+  the paused stage through its trainer. Only stage-owned dataset caches are cleaned.
+
+## Primary evaluation metrics (model / SFT / data changes)
+
+Every model, SFT-corpus or data-pipeline change presented as an improvement **must report
+these primary code metrics**, measured with the recorded protocols below (do not substitute
+other evaluators or a thinking-only number):
+
+1. **HumanEval+ pass@1 / pass@10** - evalplus HumanEval+ v0.1.10, via the recorded driver
+   copied from `eval/evalplus/<run>/run_eval.py`: convert the native inference `.npz` to the
+   weights-only `.pth` form, 164 tasks x 10 samples, temperature 0.8 / top_p 0.95 / top_k 50 /
+   seed 42 / max_new_tokens 512, **thinking disabled**, batch 32. Report
+   `metrics.plus.pass@1|pass@10` (headline) and the base HumanEval columns for context.
+   Artifacts: `humaneval.metrics.json`, `humaneval.inference.json`, samples/results/logs.
+2. **MBPP+ pass@1 / pass@10** - same driver, evalplus MBPP+ v0.2.0, 378 tasks x 10 samples,
+   identical decoding. Report `metrics.plus.pass@1|pass@10` plus base MBPP.
+   Artifacts: `mbpp.metrics.json` and `mbpp/`.
+3. **LiveCodeBench release_v6 pass@1, thinking ON and thinking OFF** - the copied
+   `eval/livecodebench/<run>/generate.py` + WASI `score.py` harness (not the built-in
+   `--lcb_evaluate`/`lcb_runner` path, which is not installed and not the recorded protocol):
+   1,055 tasks restricted to the latest 175 (`LCB_LATEST_ONLY=1` in the copied harness,
+   which writes `latest.generations.json`), `--lcb_prompt_style chat`, 1 sample/task,
+   temperature 0, seed 42, batch 16, chat template `--open_thinking 1` and
+   `--open_thinking 0`; extraction is the last fenced block (after the first `</think>`
+   when thinking). **Thinking ON uses total context 8192** (the reasoning path needs the
+   headroom; a 4096 cap leaves most generations without final code) and **thinking OFF
+   uses total context 4096**. **KV cache must use the eval-local MXFP8 E4M3 cache**
+   (`eval/.../mxfp8_cache.py`, `install(model, CONTEXT, CONTEXT)` with CONTEXT 8192 for
+   thinking and 4096 for no-think after model init), not the fp32/static model-dtype path.
+   Report `metrics.pass@1` for both modes plus `outcomes` (`no_code`/context-cap,
+   `timeout`). Artifacts: `latest.metrics.json` per mode. The 16,384-context retry
+   (`retry16k_mxfp8/`) remains an optional secondary view, not the headline number.
+
+Rules:
+
+- Quote evalplus `base` and `plus` only with labels; the headline is HumanEval+/MBPP+
+  pass@1 and the LCB think/no-think pass@1 pair.
+- Record checkpoint provenance (step, processed tokens, npz/pth SHA-256), exact flags,
+  context, and artifact directory. Do not present partial JSON metrics as a finished run.
+- Free the GPU first: pause any training through its save-and-pause flow; EvalPlus/LCB
+  scoring is CPU (WASI) and may overlap generation.
+- Reference artifacts: `eval/evalplus/native_sft_*` and `eval/livecodebench/native_sft_*`;
+  harness details in `docs/humaneval.md`, `docs/gsm8k.md`, `docs/eval_webui.md`.
+
+### Recorded v4-corpus checkpoint results
+
+v4 corpus (`dataset/instinctv2_sft_concise_reasoning_635m_v4`, 616,173 rows /
+559,202,079 packed input tokens / 34,578 blocks): v3 non-code rows kept as-is plus a
+replaced code-thinking lane of 7,390 UltraData Code_think rows whose reasoning lengths
+follow a truncated normal N(2048, 1024^2) over [0, 8192]; no synthesis or truncation was
+used. Training continues from the v3 step-3,072 weights with a fresh optimizer and a
+recomputed LR schedule (4.9676e-6 -> 2e-6 over 34,578 blocks); it was paused through the
+save-and-pause flow at step 3,000 (48,469,768 processed tokens).
+
+Checkpoint provenance: `out/native_sft_concise_reasoning_635m_v4/native_instinctv2_sft_concise_reasoning_635m_v4_1536.npz`
+SHA-256 `585879867c748a780774fe35cd9aad6fecbb2c847d4df6bb59e05f07bbcdacfe`;
+converted `step03000.pth` SHA-256 `671b4c33ad09ef4d00079bb255054f46979e1fc857f30eb058e51814803391ee`.
+
+| Metric (v4 step 3,000) | v4 | v3 step 3,072 reference |
+| --- | ---: | ---: |
+| HumanEval+ pass@1 | 0.4421 | 0.4518 |
+| HumanEval+ pass@10 | 0.7317 | 0.7439 |
+| HumanEval base pass@1 / pass@10 | 0.4713 / 0.7622 | 0.4768 / 0.7561 |
+| MBPP+ pass@1 / pass@10 | 0.4802 / 0.7090 | 0.4825 / 0.6958 |
+| MBPP base pass@1 / pass@10 | 0.5463 / 0.7884 | 0.5521 / 0.7804 |
+| LCB release_v6 latest-175 think pass@1 | 0.0857 | 0.1086 |
+| LCB release_v6 latest-175 no-think pass@1 | 0.1200 | 0.1257 |
+
+Artifacts: `eval/evalplus/native_sft_concise_reasoning_635m_v4_step03000_pass10/`
+(HumanEval+: 164 tasks x 10 samples, thinking off, temp 0.8/top_p 0.95/top_k 50/seed 42/
+max_new 512), plus the matching `eval/livecodebench/native_sft_concise_reasoning_635m_v4_step03000_release_v6_{think,nothink}_ctx4096_latest175/`
+runs (1,055 release_v6 prompts restricted to the latest 175, greedy, context 4096, MXFP8
+E4M3 KV cache). LCB think-mode detail for this checkpoint: 107/175 generations reached
+the 4096-context cap before closing `</think>` (v3 reference: 27), hence `no_code = 107`
+and the think pass@1 drop; the no-think run has `no_code = 18` and `timeout = 2`.
+Record new rows here only after their JSON artifacts are complete.
+
+### InstinctR1 think-branch probe (step 1,664)
+
+InstinctR1 starts from the V2 1B pretrain acceptance checkpoint
+(`checkpoints/native_cublas/cloud_step2004666/native_v2_1b_acceptance_1536.npz`,
+step 2,004,666) and trains one epoch on the same v4 corpus (34,578 blocks) with a
+fresh SFT schedule 2e-6 -> 1e-5 (warmup 128 updates) -> 2e-6; checkpoints every 128
+steps (synchronous). Probe at step 1,664 / 26,917,716 tokens
+(npz SHA-256 `beb63b3d763775275b89f67634bf7bf26d11a83b6af9a4af53400088629a267a`,
+converted `step01664.pth` SHA-256 `177340db046ec0642ea3ee511622ef5db315bea48b2ce302e28627d81b1788f7`)
+through the recorded LCB latest-175 harness:
+
+| Metric | R1 step 1,664 | v4 step 3,000 | v3 step 3,072 |
+| --- | ---: | ---: | ---: |
+| LCB release_v6 latest-175 think pass@1 | 0.0571 (10/175) | 0.0857 | 0.1086 |
+| LCB release_v6 latest-175 no-think pass@1 | 0.1029 (18/175) | 0.1200 | 0.1257 |
+
+At ~4.8% of the epoch the pretrain-based branch is still below the older SFT
+lineage; think mode had 139/175 generations hit the 4,096-context cap before
+closing `</think>` (`no_code = 141`), while no-think had `no_code = 29` and
+`timeout = 5`. Artifacts:
+`eval/livecodebench/native_instinct_r1_step01664_release_v6_{think,nothink}_ctx4096_latest175/`
+and provenance `eval/evalplus/native_instinct_r1_step01664_lcb_provenance/`.
+
+Retired: the checkpoint behind these numbers (`native_instinct_r1`, steps 1,664 and
+3,320) was trained under the legacy batch-global LongRoPE rule and was deleted on
+2026-11-21; the run logs are kept under `tmp/archive/native_instinct_r1_legacy_20261121/`
+and the evaluation JSON files remain only as historical records. The replacement run
+`native_instinct_r1_pos` retrains the same pretrain base and corpus with the fixed
+position-unique semantics (branch `codex/longrope-fix`).
+
+
+8192-context retry, over-context subset only: the 139 latest-175 tasks whose 4096-context
+think generation hit the context cap were re-generated with total context 8192 (MXFP8
+E4M3 KV capacity 8192, greedy, same seed; `LCB_SUBSET_PATH` filters both generation and
+scoring to those 139 ids). At 4096 those 139 tasks had 0 passes (all `no_code`); at 8192
+they score 4 passes (pass@1 0.0288; outcomes: no_code 123, failed 11, timeout 1) and
+16/139 close `</think>` with final code, but 120/139 still hit the cap. Substituting only
+this subset into the original 175-task run leaves the other 36 tasks unchanged at their
+4096 results, implying a full-175 think pass@1 of about 0.0800 (not directly measured).
+Artifacts: `eval/livecodebench/native_instinct_r1_step01664_release_v6_think_ctx8192_latest175/`
+(`subset_ids.json`, subset-scored `latest.metrics.json`; results SHA-256
+`52cbced543e41cc72efc8c19785821243b6734fda50361c944637e05bc1739ad`).
+
+
+### InstinctR1 position-mode probe (step 1,500)
+
+`native_instinct_r1_pos` replaces the retired R1 branch: same V2 1B pretrain
+acceptance checkpoint (step 2,004,666), same v4 corpus and SFT schedule
+(2e-6 -> 1e-5 -> 2e-6), but trained under the fixed position-unique LongRoPE
+semantics (branch `codex/longrope-fix`, `INSTINCT_ROPE_SWITCH_MODE=position`;
+`--save_interval 512`, async checkpoints). Paused through the save-and-pause flow
+at step 1,500 / 24,241,835 processed tokens. Native npz SHA-256
+`96d218de351b3846cde84b7fd4200f7673fe75326b9070468e69dbac0044ab18`; converted
+`step01500.pth` SHA-256 `3d16f8bf83c6e448fe15caa17833f6eaf53bbf40ec4b1617a957061859f2f826`;
+model config SHA-256 `d0e6a7d12498578ce88ebf5a7013865c98f3d0fd1cb3974c6be1a12aa62a7387`.
+
+| Metric (pos @1,500) | pos step 1,500 | retired R1 step 1,664 | v4 step 3,000 (no-think lineage) |
+| --- | ---: | ---: | ---: |
+| HumanEval+ pass@1 / pass@10 | 0.2555 / 0.6037 | not measured | 0.4421 / 0.7317 |
+| HumanEval base pass@1 / pass@10 | 0.2835 / 0.6402 | not measured | 0.4713 / 0.7622 |
+| MBPP+ pass@1 / pass@10 | 0.4294 / 0.6984 | not measured | 0.4802 / 0.7090 |
+| MBPP base pass@1 / pass@10 | 0.5082 / 0.7937 | not measured | 0.5463 / 0.7884 |
+| LCB release_v6 latest-175 think pass@1 | 0.0457 (8/175) | 0.0571 (10/175) | 0.0857 |
+| LCB release_v6 latest-175 no-think pass@1 | 0.0914 (16/175) | 0.1029 (18/175) | 0.1200 |
+
+At 4.3% of the epoch both LCB modes are modestly below the retired-branch probe
+(8 vs 10 think passes, 16 vs 18 no-think; single-sample 175-task noise), while
+think mode now reaches the 4,096-context cap less often: 758/1,055 full-prompt
+generations capped (about 126/175 equivalent) and 269 closed with final code,
+with outcomes `no_code = 140`, `failed = 25`, `timeout = 2`. No-think outcomes
+were `no_code = 16`, `failed = 141`, `timeout = 2`. EvalPlus uses the recorded
+driver (164x10 HumanEval+, 378x10 MBPP+, thinking off, temp 0.8 / top_p 0.95 /
+top_k 50 / seed 42 / max_new 512, batch 32). LCB generation: think was generated
+over all 1,055 release_v6 prompts and filtered to the latest-175 ids for scoring
+(derived `latest.generations.json`, `generation_sha256` patched in
+`inference.json`); no-think used `LCB_LATEST_ONLY=1`; both use context 4096 and
+the MXFP8 E4M3 KV cache. Artifacts:
+`eval/evalplus/native_instinct_r1_pos_step01500_pass10/`,
+`eval/evalplus/native_instinct_r1_pos_step01500_lcb_provenance/`, and
+`eval/livecodebench/native_instinct_r1_pos_step01500_release_v6_{think,nothink}_ctx4096_latest175/`.
+
+### instinctv2_sft_santitized_2b probe (step 50,688)
+
+`native_instinctv2_sft_santitized_2b` is the first SFT stage trained on
+`dataset/instinctv2_sft_santitized_2b` (1,514,592 rows / 77,919 packed 16K blocks /
+1,265,404,059 packed valid tokens; assembled token estimate 1,311.1M, think share
+33.9% before packing) from the V2 Dense pretrain acceptance checkpoint
+(step 2,004,666), with the smooth LongRoPE mode (`model_smooth.config.json`,
+smooth_start=4096/smooth_end=8192; accumulated-phase fix commit `1a5fd1b`; LR
+2e-6 -> 1e-5 (warmup 128 updates) -> 2e-6 over 77,919 steps). It was paused through
+the save-and-pause flow at step 50,688 / 823,006,842 tokens (64.4% of the epoch).
+Weights SHA-256 `3f3e1501e18d3782a9343944a26b776545408e0670da0972bedf6439b5f3cf97`;
+converted `step50688.pth` SHA-256 `18d991d5a829d3081b50d3caefb7d79f179ffc742098bdc81a7c2659add4250b`.
+
+| Metric (sanitized @50,688) | value | R1 position @30,720 | v4 @3,000 |
+| --- | ---: | ---: | ---: |
+| HumanEval+ pass@1 / pass@10 | 0.3476 / 0.6463 | 0.4018 / 0.6768 | 0.4421 / 0.7317 |
+| HumanEval base pass@1 / pass@10 | 0.3793 / 0.6951 | 0.4232 / 0.7073 | 0.4713 / 0.7622 |
+| MBPP+ pass@1 / pass@10 | 0.4524 / 0.6878 | 0.4574 / 0.6931 | 0.4802 / 0.7090 |
+| MBPP base pass@1 / pass@10 | 0.5209 / 0.7778 | 0.5291 / 0.7937 | 0.5463 / 0.7884 |
+| LCB latest-175 think pass@1 (ctx 8192) | 0.0971 (17/175) | 0.0857 (15/175, ctx 4096) | 0.0857 (ctx 4096) |
+| LCB latest-175 no-think pass@1 (ctx 4096) | 0.1257 (22/175) | 0.1257 (22/175) | 0.1200 |
+
+Think@8192 detail: 121/175 capped (no_code), 37 failed, 54 closed with final code;
+outcomes by difficulty easy 14/43, medium 3/52, hard 0/80. No-think: 26 capped,
+124 failed, 3 timeout; easy 19/43, medium 3/52, hard 0/80. EvalPlus uses the
+recorded driver (thinking off, temp 0.8/top_p 0.95/top_k 50/seed 42/max_new 512,
+batch 32). Artifacts:
+`eval/evalplus/native_instinctv2_sft_santitized_2b_step50688_pass10/`,
+`eval/evalplus/native_instinctv2_sft_santitized_2b_step50688_lcb_provenance/`,
+`eval/livecodebench/native_instinctv2_sft_santitized_2b_step50688_release_v6_{think_ctx8192,nothink_ctx4096}_latest175/`.
+The run is mid-epoch (64.4%) with a different data mixture and the smooth RoPE
+semantics, so these numbers are a checkpoint probe, not a final-epoch result.
+
+### instinctv2_sft_santitized_2b probe (step 66,048)
+
+A later probe of the same run, evaluated from the **weights npz** rather than the
+resume state: the 66,560 save failed with `PermissionError(13)` because the
+periodic archive task held a read handle on the 13 GiB resume file while the
+trainer tried to replace it. The trainer had written weights for step 66,048
+(1,072,520,943 tokens) but the matching resume never landed, leaving the live
+resume at step 65,536 / 1,064,208,249 tokens. EvalPlus requires the checkpoint's
+own `progress` metadata, so the evaluator now derives step/tokens from the
+weights npz and cross-checks that it carries no optimizer state. Weights SHA-256
+`3adb083ad2b66b6f8076f1c68c7201ebba7df564aa0607e6d029dc7c5c647a71`;
+converted `step66048.pth` SHA-256 `0250ef7757b43425445e5b3d04b9f3174c426dff0dea7e7b1367ef7795527d7d`.
+
+| Metric | @66,048 | @50,688 | R1 position @30,720 | v4 @3,000 |
+| --- | ---: | ---: | ---: | ---: |
+| HumanEval+ pass@1 / pass@10 | 0.3610 / 0.6585 | 0.3476 / 0.6463 | 0.4018 / 0.6768 | 0.4421 / 0.7317 |
+| HumanEval base pass@1 / pass@10 | 0.3945 / 0.6951 | 0.3793 / 0.6951 | 0.4232 / 0.7073 | 0.4713 / 0.7622 |
+| MBPP+ pass@1 / pass@10 | 0.4661 / 0.7143 | 0.4524 / 0.6878 | 0.4574 / 0.6931 | 0.4802 / 0.7090 |
+| MBPP base pass@1 / pass@10 | 0.5323 / 0.7963 | 0.5209 / 0.7778 | 0.5291 / 0.7937 | 0.5463 / 0.7884 |
+| LCB latest-175 think pass@1 (ctx 8192) | 0.0800 (14/175) | 0.0971 (17/175) | 0.0857 (15/175, ctx 4096) | 0.0857 (ctx 4096) |
+| LCB latest-175 no-think pass@1 (ctx 4096) | 0.1086 (19/175) | 0.1257 (22/175) | 0.1257 (22/175) | 0.1200 |
+
+EvalPlus improved over 50,688 in both suites; LCB moved the other way by 3 tasks
+in each mode (single-sample 175-task noise; think cap hits 123 vs 121, closed
+52 vs 54, so most of the headroom is still consumed by truncated reasoning).
+Artifacts: `eval/evalplus/native_instinctv2_sft_santitized_2b_step66048_pass10/`,
+`..._step66048_lcb_provenance/`, and
+`eval/livecodebench/native_instinctv2_sft_santitized_2b_step66048_release_v6_{think_ctx8192,nothink_ctx4096}_latest175/`.
+Report: `eval/auto_eval_native_instinctv2_sft_santitized_2b/REPORT.md`.
+Training was then resumed from the 65,536 resume and paused through the
+save-and-pause flow at step 66,052 / 1,072,586,204 tokens (weights SHA-256
+`a18c70f4b997a6b8f618c5caee06383c5aa17a3f5abbe09a4447a6ad36595fa7`, resume
+`6bc3d5313d6b3d4b93959f289bbb47380614daab14008cfbf77e0ba34e40bf7b`), so that npz
+path now holds the 66,052 snapshot and no longer the evaluated 66,048 state (the
+converted `step66048.pth` is retained for reproduction). Logs for this run are
+archived under `docs/reports/20261125_instinctv2_sft_santitized_2b/`.
+
 ## Critical gotchas
+
+### LongRoPE switch modes
+
+LongRoPE now combines its short/long factor tables per logical position by
+default (`rope_scaling.switch_mode: "position"`, implemented in
+`model/rope.py::select_rope_cache` and
+`model/dense_cublas/rope.py::mixed_longrope_tables`): a token's encoding depends
+only on its own position, so packed document composition and KV-cache decoding
+never change an already emitted position. The legacy Phi-3 batch-global rule is
+still available as `switch_mode: "batch"` (or `INSTINCT_ROPE_SWITCH_MODE=batch`).
+Checkpoints trained with the old rule (all SFT stages through InstinctR1) must be
+evaluated with that override to reproduce their recorded numbers, while new runs
+should train and evaluate under `position`. Details: `docs/LongRoPE.md`.
 
 ### `__package__` hack
 Training scripts and `scripts/` files set `__package__` + `sys.path.append` to resolve imports from the repo root. This is intentional — do NOT refactor away without understanding the import chain.
 
 ### Working directory matters
 - **Training scripts**: MUST run from repo root. Data paths default to `./dataset/`, model paths to `./model/`, output to `./out/`, checkpoints to `./checkpoints/`. Reward model (`../internlm2-1_8b-reward`) lives as a sibling directory of the repo
-- **API server / WebUI**: MUST run from `scripts/` directory
+- **API server / Config WebUI / Chat WebUI**: launch from `scripts/` or use the root BAT launchers. **Eval WebUI** uses the repo-root command in `start_eval_webui.bat`.
 
 ### Windows workaround
 `trainer/` scripts import `datasets` before `torch` to work around a known pyarrow/torch DLL conflict on Windows. They also import `trainer.compile_cache` before `torch` to configure Inductor (compile cache). Do NOT reorder or remove either.
 
 ### Windows + torch.compile (`--use_compile 1`)
 `torch.compile` on Windows **requires UTF-8 mode** — torch's own inductor template files (e.g. `torch/_inductor/kernel/mm_grouped.py`) crash with `UnicodeDecodeError: 'gbk' codec can't decode` otherwise. Set `PYTHONUTF8=1` in the environment of the training process (WebUI launches already inject it).
+
+`model/compile_policy.py` sets per-region/accumulated specialization limits to
+128/4096, configurable with `INSTINCT_COMPILE_RECOMPILE_LIMIT` and
+`INSTINCT_COMPILE_ACCUMULATED_LIMIT`. Limit hits and compiler errors raise instead
+of silently using eager training. Do not hide failures with `suppress_errors`,
+reset caches per batch, or change shape policy just to avoid the limit.
+
+### Packed and single-document attention
+
+- `INSTINCT_PACKED_ATTENTION_BACKEND=auto|flex|sdpa` controls document-isolated
+  packed attention; `INSTINCT_CAUSAL_ATTENTION_BACKEND=auto|flex|sdpa` controls
+  plain causal dispatch. They are separate selectors. Preserve the exact
+  same-document + causal predicate, label masks, RoPE resets and padding semantics.
+- Build shared masks before checkpointed layers. For V2 Dense's 96-wide heads,
+  FlexAttention stays traceable inside the outer compiled checkpoint; inserting a
+  `torch.compiler.disable` boundary there can leave the whole layer eager.
+- The loader intentionally drops `sequence_ids` for one document per row. V2's
+  standard-residual training prepares a shared plain causal mask at model entry
+  for that branch. Packed Flex alone does not cover the single-document bucket.
+- Automatic 96-wide selection is gated on BF16, zero dropout, 16 Q / 4 KV heads
+  and the validated PyTorch 2.13 / Blackwell SM12 stack with Triton. CPU, explicit
+  caller masks and unsupported modes retain their existing paths. Explicit `flex`
+  still checks eligibility and raises for missing dependencies; eligible runtime
+  compilation errors are not silently swallowed. Use `sdpa` to select the fallback.
+- See `docs/packed_flex_attention.md`, `model/packed_attention.py` and
+  `model/flash_attn_4.py`. CUDA output/gradient/isolation and compiled-checkpoint
+  tests are needed for dispatch/kernel changes; microbenchmarks alone do not
+  establish full-training speed or quality.
+
+### Muon split weights and momentum precision
+
+- General defaults remain FP32 parameters/momentum. Explicit mantissa mode needs
+  optimizer `muon` and BF16 parameters. BF16 high bits + uint16 low bits preserve
+  the reconstructed FP32 weight update; forward sees truncated BF16 high bits,
+  so exact update arithmetic does not imply FP32-master training equivalence.
+- BF16 momentum is optional and requires mantissa mode. Momentum/update arithmetic
+  stays FP32; the new EMA is stored in BF16 for the next step. This quantization
+  changes the trajectory relative to FP32 momentum. Embeddings, tied heads, norms
+  and biases assigned to the companion AdamW stay FP32.
+- CLI controls override `INSTINCT_MUON_MANTISSA`,
+  `INSTINCT_MUON_MOMENTUM_DTYPE`, `INSTINCT_MUON_BATCH_SIZE` and
+  `INSTINCT_MUON_WORKSPACE_MB`; zero/omitted chunk limits retain defaults.
+  Resume must preserve the saved precision and raw uint16 state. A precision
+  change requires a new stage from weights, not silent resume-state conversion.
+- Fused V1 and V2 shapes are explicitly gated in `trainer/batched_muon.py` and
+  `trainer/muon_kernels.py`; other shapes retain the reference implementation.
+  Report measured peak memory separately from per-element storage estimates.
+  See `docs/muon_mantissa_fusion.md`, `docs/muon_bf16_momentum.md` and
+  `tests/test_muon_v2.py` for evidence and its limits.
 
 ### Training CUDA fast paths (Muon + MoE)
 
@@ -464,8 +910,10 @@ measured MFU and correctness evidence; do not infer the same speed on other GPUs
   expert weights directly and currently executes BF16. Verify kernel traces before
   claiming FP8 speedups. Unsloth FP8 LoRA / NVFP4 inference results do not establish
   full-parameter pretraining support; local probe is experiments/probe_fp8_training.py.
-- For a full original-path reference, set NS to `torch` and all three fusion
-  flags to `0`. `INSTINCT_MUON_BACKEND=native` remains the native optimizer option.
+- For the original NS/update/pack/SwiGLU comparison, set NS to `torch` and
+  `INSTINCT_MUON_FUSED_UPDATES`, `INSTINCT_MOE_FUSED_PACK`,
+  `INSTINCT_MOE_FUSED_SWIGLU` to `0`. Other attention/routing controls are separate.
+  `INSTINCT_MUON_BACKEND=native` remains the native optimizer option.
 - Preserve explicit FMA, BF16 intermediate rounding, FP32 decay rounding, and
   subnormal handling in these kernels. The symmetric NS GEMMs do **not** change
   the iteration into the rejected Gram recurrence. NS graphs contain only the
@@ -475,21 +923,31 @@ measured MFU and correctness evidence; do not infer the same speed on other GPUs
   Ordinary compiled training has nondeterministic gradients even between
   reference repeats; use the deterministic control when diagnosing kernel drift.
 
-### Swarmed (WandB replacement)
-WandB is blocked in China. Training scripts use `swanlab` by default; API is compatible with WandB calls. Set `--use_wandb` to enable logging.
+### SwanLab logging
+The legacy flag is `--use_wandb`, but the shared logger imports `swanlab as wandb`.
+Remote experiment logging is disabled unless that flag is supplied and runs on
+the main process. Preserve local logs and the saved run ID used on resume.
 
 ### `max_seq_len` is in tokens, not characters
-Chinese text: ~1.5–1.7 characters per token. English: ~4–5. Recommended values per dataset:
-- `pretrain_t2t_mini.jsonl` → `max_seq_len ≈ 768` (was ~340 for full pretrain_t2t)
-- `sft_t2t_mini.jsonl` → `max_seq_len ≈ 768`
+Measure lengths with the repo's tokenizer; character/token ratios vary by
+language and code. In bucket packing, also check `bucket_max_seq_len` and the
+actual bucket shapes. Keep training lengths within the selected model's context
+and distinguish native training context from inference-only RoPE extrapolation.
 
 ### Checkpoint paths
-- Simple saves: `out/{weight}_{hidden_size}.pth`
-- Resume checkpoints: `checkpoints/{weight}_{hidden_size}_resume.pth`
+- Simple saves: `out/{weight}_{hidden_size}{_moe}.pth`
+- Resume checkpoints: `checkpoints/{weight}_{hidden_size}{_moe}_resume.pth`
+- Matching configuration: `checkpoints/{weight}_{hidden_size}{_moe}.json`.
+  Preserve full resume states (model, optimizer, scaler, epoch/step and data state) alongside
+  lightweight inference weights; the latter do not provide an exact resume.
 - The `--from_resume 1` flag handles auto-detection; works across GPU count changes
 
 ### WebUI model discovery
-`web_demo.py` auto-scans `./scripts/` for subdirectories containing model weight files. The model folder must be copied there before launching.
+`web_demo.py` scans `out/` and `checkpoints/` for non-resume `.pth` files and also
+accepts a custom path. `scripts/web_demo_utils.py::resolve_model_config_path`
+prefers a JSON beside the weight, then the matching JSON in `checkpoints/`, then
+legacy `trainer/config_pretrain.json`. Check that fallback before diagnosing a
+topology mismatch. The default tokenizer is the repo's `model/` directory.
 
 ### Reward model location (RLAIF training)
 For PPO/GRPO, the reward model (`internlm2-1_8b-reward`) must be placed **alongside** the instinct repo (sibling directory), not inside it:
@@ -575,16 +1033,32 @@ Qwen-generated dataset is free of model-identity contamination.
 | `--load_from model` | Use raw `.pth` weights |
 | `--load_from ./instinct-3` | Use transformers-format model |
 | `--weight full_sft` | Weight name prefix (only with `--load_from model`) |
+| `--checkpoint_path PATH --config_path PATH` | Explicit raw weight and its matching topology/RoPE JSON |
 | `--use_moe 1` | MoE model |
 | `--lora_weight lora_medical` | Apply LoRA on top |
-| `--inference_rope_scaling` | Enable YaRN length extrapolation |
+| `--inference_rope_scaling` | Enable default YaRN; use `--config_path` for saved LongRoPE settings |
 | `--open_thinking 1` | Adaptive thinking mode |
+| `--inference_compile auto\|full\|off` | Inference optimization mode |
+| `--benchmark livecodebench` | LiveCodeBench generation/evaluation; see `--lcb_*` options |
 
 ## Model conversion
-`scripts/convert_model.py` converts torch `.pth` → transformers format (and vice versa). Uses `Qwen3Config`/`Qwen3ForCausalLM` as the compatibility target. Supports LoRA merge.
+`scripts/convert_model.py` provides torch/Transformers conversion and LoRA merge.
+The compatibility export selects Qwen3 Dense or Qwen3 MoE classes. Its functions
+use the module-level `lm_config`; the example main block hardcodes the legacy
+8-layer Dense model. Load the real checkpoint configuration and set paths before
+running it. `convert_torch2transformers_instinct` preserves custom Instinct code
+and LongRoPE semantics that the Qwen3 export explicitly rejects (retained-start
+thresholds or separate short/long attention factors).
 
 ## Where to read more
 - `data_relay/README.md` / `data_relay/config.example.toml` — relay deployment, AutoDL token refresh, transfer channels, and disk management (verify implementation when comments differ)
-- `PLAN.md` — current performance-optimization plan for this branch (`codex/better_performance`): SDPA attention path, batch-level combined mask, selective gradient checkpointing, packing
-- `docs/training_pipeline.md` — end-to-end pipeline; `docs/compact_dataset_cache.md` — dataset cache design
+- `PLAN.md` — dated performance experiments, correctness gates and historical baselines; match the recorded topology/hardware before reusing a number
+- `scripts/config_template_defaults.json` / `scripts/config_templates.py` — shared presets, recipes and template migration; `trainer/config_*.json` — standalone model configurations
+- `docs/training_pipeline.md` — pipeline, stage/resume distinctions and ETA; `docs/compact_dataset_cache.md` — cache design; `scripts/data_loader/README.md` — loader entry points
+- `docs/packed_flex_attention.md` — packed/causal Flex dispatch and V2 compiled checkpointing
+- `docs/training_autotune.md` — isolated search, profiles and production compatibility
+- `docs/muon_bf16_momentum.md` / `docs/muon_mantissa_fusion.md` — precision contracts and measured validation; `docs/muon_low_precision_audit.md` includes historical pre-fusion results
+- `dataset_compiler/README.md` / `scripts/data_builder/README.md` — Rust compilation/verification and data preparation/audit entry points
+- `data_relay/deploy/ONLINE.md` — monitor/proxy deployment; keep its private staging archives and credentials out of the repository
 - `docs/gsm8k.md` / `docs/humaneval.md` / `docs/eval_webui.md` — benchmark harness and Eval WebUI details
+- `docs/repo_layout.md` — repository map: training / data acquisition / artifacts & checkpoints / tools, tracked-vs-ignored status, stable-path contract and cleanup rules

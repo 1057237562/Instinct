@@ -320,11 +320,18 @@ def test_block_attnres_compile_offset_reuses_graph_patterns():
     ],
 )
 def test_attnres_training_compile_uses_dynamic_shapes(script_name):
-    source = (Path(__file__).parents[1] / "trainer" / script_name).read_text(
-        encoding="utf-8"
+    trainer_dir = Path(__file__).parents[1] / "trainer"
+    source = (trainer_dir / script_name).read_text(encoding="utf-8")
+    uses_shared_compile = (
+        "wrap_model_for_training(" in source or "compile_model_for_training(" in source
     )
-    assert "dynamic=getattr(" in source
-    assert "'residual_type', 'standard') == 'attnres'" in source
+    if uses_shared_compile:
+        helper_source = (trainer_dir / "trainer_cli.py").read_text(encoding="utf-8")
+        assert "dynamic=getattr(" in helper_source
+        assert "'residual_type', 'standard') == 'attnres'" in helper_source
+    else:
+        assert "dynamic=getattr(" in source
+        assert "'residual_type', 'standard') == 'attnres'" in source
 
 
 @pytest.mark.parametrize("architecture", ["dense", "linear", "recurrsive_instinct"])

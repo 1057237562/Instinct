@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -108,6 +110,50 @@ def test_dead_process_lease_is_removed(tmp_path):
     assert not active.exists()
 
 
+def test_live_child_probe_preserves_process_and_lease(tmp_path, monkeypatch):
+    child = subprocess.Popen(
+        [sys.executable, '-u', '-c', 'import sys; print("ready"); sys.stdin.read()'],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+    )
+    try:
+        assert child.stdout.readline().strip() == 'ready'
+        if os.name == 'nt':
+            def forbidden(*args):
+                raise AssertionError('Windows PID checks must never call os.kill')
+            monkeypatch.setattr(cache_budget.os, 'kill', forbidden)
+        active = _file(tmp_path / 'active.arrow', 1000, 1_000_000)
+        lease_dir = tmp_path / '.instinct-leases'
+        lease_dir.mkdir()
+        lease = lease_dir / f'{child.pid}.json'
+        lease.write_text(json.dumps({'pid': child.pid, 'paths': [str(active)]}))
+        assert cache_budget._pid_alive(child.pid)
+        with pytest.raises(cache_budget.CacheBudgetExceeded):
+            cache_budget.enforce_cache_budget(tmp_path, max_bytes=500)
+        assert child.poll() is None
+        assert active.exists() and lease.exists()
+    finally:
+        child.stdin.close()
+        child.wait(timeout=10)
+        child.stdout.close()
+    assert not cache_budget._pid_alive(child.pid)
+    cache_budget.enforce_cache_budget(tmp_path, max_bytes=500)
+    assert not lease.exists() and not active.exists()
+
+
+def test_unqueryable_process_keeps_its_cache_lease(monkeypatch):
+    def denied(pid):
+        raise cache_budget.psutil.AccessDenied(pid)
+    monkeypatch.setattr(cache_budget.psutil, 'pid_exists', denied)
+    assert cache_budget._pid_alive(os.getpid() + 1)
+
+
+def test_pid_probe_rejects_invalid_and_unrepresentable_values():
+    assert not cache_budget._pid_alive(0)
+    assert not cache_budget._pid_alive(-1)
+    assert not cache_budget._pid_alive(2**100)
+
+
 def test_nested_worker_counts_against_parent_budget(tmp_path, monkeypatch):
     parent = tmp_path / "datasets"
     worker = parent / "instinct-packed" / "build-test" / "intermediate"
@@ -146,7 +192,24 @@ def test_managed_worker_does_not_require_hf_datasets_cache(tmp_path, monkeypatch
         discarded_long_sample_count=0,
         samples=SimpleNamespace(cache_files=[{"filename": str(packed)}]),
     )
-    monkeypatch.setattr(lm_dataset, "PretrainDataset", lambda **kwargs: fake)
+    def fake_dataset(**kwargs):
+        assert os.environ['TOKENIZERS_PARALLELISM'] == 'true'
+        assert os.environ['RAYON_NUM_THREADS'] == '4'
+        return fake
+
+    # Simulate the fresh spawn import's module-level tokenizer initialization.
+    import builtins
+    real_import = builtins.__import__
+    def worker_import(name, *args, **kwargs):
+        result = real_import(name, *args, **kwargs)
+        if name == 'scripts.data_loader.lm_dataset':
+            os.environ['TOKENIZERS_PARALLELISM'] = 'false'
+        return result
+    monkeypatch.setattr(builtins, '__import__', worker_import)
+    monkeypatch.setenv('INSTINCT_TOKENIZER_THREADS', '4')
+    monkeypatch.setenv('TOKENIZERS_PARALLELISM', 'false')
+    monkeypatch.delenv('RAYON_NUM_THREADS', raising=False)
+    monkeypatch.setattr(lm_dataset, "PretrainDataset", fake_dataset)
     monkeypatch.delenv("HF_DATASETS_CACHE", raising=False)
     monkeypatch.setenv("INSTINCT_DATA_CACHE_WORKER", "0")
     monkeypatch.setenv("INSTINCT_DATA_CACHE_MAX_GB", "0")
@@ -207,6 +270,29 @@ def test_trainer_cli_defaults_to_five_gibibytes(monkeypatch):
     assert args.streaming_chunk_mb == 1024
     assert args.streaming_prefetch_chunks == 1
     assert args.cache_build_mode == "inline"
+
+
+def test_source_digest_directory_tracks_shards_and_ignores_reports(tmp_path):
+    from scripts.data_loader.managed_cache import _source_digest
+
+    source = tmp_path / 'shards'
+    cache = tmp_path / 'cache'
+    source.mkdir()
+    cache.mkdir()
+    first_shard = source / 'part-00.jsonl'
+    first_shard.write_text('{"text":"first"}\n', encoding='utf-8')
+    first = _source_digest(source, cache)
+    (source / 'audit.report.json').write_text('{}', encoding='utf-8')
+    assert _source_digest(source, cache) == first
+    second_shard = source / 'part-01.jsonl'
+    second_shard.write_text('{"text":"second"}\n', encoding='utf-8')
+    second = _source_digest(source, cache)
+    assert second != first
+    first_shard.write_text('{"text":"changed"}\n', encoding='utf-8')
+    assert _source_digest(source, cache) != second
+    first_shard.write_text('{"text":"first"}\n', encoding='utf-8')
+    second_shard.unlink()
+    assert _source_digest(source, cache) == first
 
 
 def test_source_digest_memo_invalidates_from_head_tail_signature(tmp_path):

@@ -182,9 +182,8 @@ def generate(args, problems, on_sample=None):
     if on_sample:
         for row in rows:
             on_sample(row)
-    style = args.prompt_style
-    if style == 'auto':
-        style = 'base' if args.load_from == 'model' and 'pretrain' in args.weight else 'chat'
+    from eval_llm import resolve_auto_prompt_style
+    style = resolve_auto_prompt_style(args)
     pending = sum(args.num_samples - counts[task_id] for task_id in problems)
     print(f"[HumanEval-OJ gen] start: problems={len(problems)} num_samples={args.num_samples} "
           f"pending_jobs={pending} batch_size={args.batch_size} prompt_style={style} "

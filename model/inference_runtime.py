@@ -8,6 +8,7 @@ shapes and warms up the prefill and decode graphs at load time. CUDA graphs
 (``reduce-overhead``) are deliberately NOT used: the decode loop grows the KV
 cache with ``torch.cat`` every step, which cannot be captured.
 """
+import os
 import sys
 import torch
 import torch.nn.functional as F
@@ -171,6 +172,64 @@ def _prime_traced_path(model):
         ensure()
 
 
+def install_fused_decode_projections(model) -> tuple[int, int]:
+    """Preallocate packed QKV and Gate+Up weight buffers for eval/decode GEMM fusion.
+
+    Only plain bias-free nn.Linear projections with matching dtypes are packed;
+    LoRA/FP8 wrappers are skipped automatically. Training always uses the original
+    nn.Linear modules. Call ``refresh_fused_decode_projections(model)`` after any
+    in-place weight update (e.g. RLVR optimizer.step) to copy new weights into the
+    same GPU addresses without invalidating captured CUDA graphs.
+    """
+    qkv_count = gate_up_count = 0
+    for module in model.modules():
+        tname = type(module).__name__
+        if tname == 'Attention' and type(module).__module__.startswith('model.model_instinct'):
+            q, k, v = module.q_proj, module.k_proj, module.v_proj
+            if (type(q) is nn.Linear and type(k) is nn.Linear and type(v) is nn.Linear
+                    and q.bias is None and k.bias is None and v.bias is None
+                    and q.weight.dtype == k.weight.dtype == v.weight.dtype):
+                with torch.no_grad():
+                    module._fused_qkv_w = torch.cat(
+                        (q.weight.data, k.weight.data, v.weight.data), dim=0
+                    ).contiguous()
+                    module._fused_qkv_splits = (q.weight.shape[0], k.weight.shape[0], v.weight.shape[0])
+                qkv_count += 1
+        elif tname == 'FeedForward' and type(module).__module__.startswith('model.model_instinct'):
+            g, u = module.gate_proj, module.up_proj
+            if (type(g) is nn.Linear and type(u) is nn.Linear
+                    and g.bias is None and u.bias is None
+                    and g.weight.dtype == u.weight.dtype):
+                with torch.no_grad():
+                    module._fused_gate_up_w = torch.cat(
+                        (g.weight.data, u.weight.data), dim=0
+                    ).contiguous()
+                    module._fused_gate_up_split = g.weight.shape[0]
+                gate_up_count += 1
+    return qkv_count, gate_up_count
+
+
+def refresh_fused_decode_projections(model) -> None:
+    """In-place copy of updated Q/K/V and Gate/Up weights into preallocated decode buffers.
+
+    Preserves exact GPU buffer addresses so previously captured CUDA decode graphs
+    remain valid across RLVR optimizer steps.
+    """
+    with torch.no_grad():
+        for module in model.modules():
+            w_qkv = getattr(module, '_fused_qkv_w', None)
+            if w_qkv is not None:
+                q_n, k_n, _ = module._fused_qkv_splits
+                w_qkv[:q_n].copy_(module.q_proj.weight.data)
+                w_qkv[q_n:q_n + k_n].copy_(module.k_proj.weight.data)
+                w_qkv[q_n + k_n:].copy_(module.v_proj.weight.data)
+            w_gu = getattr(module, '_fused_gate_up_w', None)
+            if w_gu is not None:
+                g_n = module._fused_gate_up_split
+                w_gu[:g_n].copy_(module.gate_proj.weight.data)
+                w_gu[g_n:].copy_(module.up_proj.weight.data)
+
+
 def optimize_inference(model, mode='auto'):
     if mode == 'off' or next(model.parameters()).device.type != 'cuda':
         return model
@@ -207,12 +266,33 @@ def optimize_inference(model, mode='auto'):
     # refresh in InstinctForCausalLM.forward.
     model._inference_stack_modules = stack_modules or None
     detail = f', {stacks} expert-weight stacks' if stacks else ''
+    if os.environ.get('INSTINCT_FUSE_DECODE_PROJ', '1') != '0':
+        qkv_fused, gu_fused = install_fused_decode_projections(model)
+        if qkv_fused or gu_fused:
+            detail += f', {qkv_fused} fused-QKV, {gu_fused} fused-GateUp'
     _prime_traced_path(model)
     # Fixed-shape decode: generate() uses a preallocated in-place cache so every
     # step has the same shape, which is what the captured graph needs. Only
     # inference-optimized models opt in; trainers and eval scripts keep the
     # growing cache until they call this.
     model._static_cache_ok = True
+    config = model.config
+    kv_heads = config.num_key_value_heads or config.num_attention_heads
+    if (mode == 'auto' and type(model).__module__ == 'model.model_instinct'
+            and config.flash_attn and torch.version.cuda
+            and parameters.dtype in (torch.bfloat16, torch.float16)
+            and torch.cuda.get_device_capability(parameters.device)[0] >= 8
+            and 16 <= config.head_dim <= 128 and config.head_dim % 16 == 0
+            and config.num_attention_heads % kv_heads == 0
+            and config.num_attention_heads // kv_heads <= 16
+            and os.environ.get('INSTINCT_STATIC_GQA_DECODE', '1') != '0'):
+        try:
+            from model.static_gqa_decode import static_gqa_attention
+        except ImportError:
+            pass
+        else:
+            model._static_gqa_attention = static_gqa_attention
+            detail += ', length-aware static attention'
     trunk = mode in ('full', 'reduce-overhead') and _trunk_compile_eligible(model.config) and _compile_model_trunk(model, mode)
     if trunk:
         captured = ' (decode step captured as a CUDA graph)' if mode == 'reduce-overhead' else ''
