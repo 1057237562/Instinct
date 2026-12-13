@@ -1,0 +1,13 @@
+{
+  "archived_at": "2026-12-13 13:38:01",
+  "files": {
+    "pretrain_v3_wsd_stable_ckpt5_1536.npz": {
+      "bytes": 2303263238,
+      "sha256": "626f1deb71e7540de6a3b52518a4ae9ec1ef2319b1f37a8563a0e1c1f113b52d"
+    },
+    "pretrain_v3_wsd_stable_ckpt5_1536_resume.npz": {
+      "bytes": 6607858402,
+      "sha256": "494afbb7f100fb2bdacc51744a775f28657f1df8502d3c265abef38ba6a6445c"
+    }
+  }
+}

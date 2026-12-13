@@ -1,0 +1,11 @@
+{
+  "metrics": {
+    "pass@1": 0.25
+  },
+  "num_tasks": 164,
+  "num_samples": 164,
+  "skipped_k": [],
+  "problem_file": null,
+  "limit": 0,
+  "timeout": 3.0
+}

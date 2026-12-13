@@ -1,0 +1,72 @@
+{
+  "gsm8k_4shot": {
+    "n": 300,
+    "acc": 0.1033,
+    "correct": 31,
+    "format_rate": 0.88,
+    "elapsed_s": 68.1,
+    "samples": [
+      {
+        "q": "Janet’s ducks lay 16 eggs per day. She eats three for breakfast every morning and bakes muffins for her friends every day with four. She sel",
+        "gold": "18",
+        "pred": "32",
+        "out": "Janet’s ducks lay 16 eggs per day. She eats 3 for breakfast every morning. She bakes muffins for her friends every day with 4. She sells the remainder at the farmers' market for $2 per fresh duck egg. Janet makes $2 per fresh duck egg. So J"
+      },
+      {
+        "q": "A robe takes 2 bolts of blue fiber and half that much white fiber.  How many bolts in total does it take?",
+        "gold": "3",
+        "pred": "2.5",
+        "out": "A robe takes 2 bolts of blue fiber. Then half of that is white. So 2 + 1/2 = 2.5.\n#### 2.5"
+      },
+      {
+        "q": "Josh decides to try flipping a house.  He buys a house for $80,000 and then puts in $50,000 in repairs.  This increased the value of the hou",
+        "gold": "7E+4",
+        "pred": "3.75E+4",
+        "out": "Josh bought a house for $80,000. He put in $50,000 in repairs. So the value of the house increased by 150%. So the value of the house is $80,000 + 150% of $50,000 = $80,000 + 0.75 x $50,000 = $80,000 + $37,500 = $117,500. So the profit is $"
+      },
+      {
+        "q": "James decides to run 3 sprints 3 times a week.  He runs 60 meters each sprint.  How many total meters does he run a week?",
+        "gold": "5.4E+2",
+        "pred": "5.4E+2",
+        "out": "James runs 3 sprints 3 times a week. So he runs 3 * 3 = 9 meters each sprint. 60 meters * 9 = 540 meters.\n#### 540"
+      },
+      {
+        "q": "Every day, Wendi feeds each of her chickens three cups of mixed chicken feed, containing seeds, mealworms and vegetables to help keep them h",
+        "gold": "2E+1",
+        "pred": "4E+1",
+        "out": "In the morning, she gives her flock of chickens 15 cups of feed. In the afternoon, she gives her flock of chickens another 25 cups of feed. So in total she needs to give 15 + 25 = 40 cups of feed.\n#### 40"
+      }
+    ]
+  },
+  "decode_and_samples": {
+    "decode_tok_s_runs": [
+      143.1,
+      142.5,
+      142.6
+    ],
+    "decode_tok_s_median": 142.6,
+    "peak_vram_gib": 4.04,
+    "samples": [
+      {
+        "tag": "EN Knowledge",
+        "prompt": "Albert Einstein was born in Germany in 1879. He is best known for",
+        "completion": " his work on the theory of relativity, which explains how light bends when it passes through a massive object. His theory of special relativity, which describes how massive objects bend space-time, is still used today. Einstein’s work on the theory of general relativity, which describes how gravity affects the motion of objects, is still being studied."
+      },
+      {
+        "tag": "ZH Knowledge",
+        "prompt": "中国的首都是北京，它位于华北平原北部，",
+        "completion": "地处我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的中部，是我国北方的"
+      },
+      {
+        "tag": "Python Code",
+        "prompt": "def binary_search(arr: list[int], target: int) -> int:\n    \"\"\"Return index of target in sorted arr, or -1 if not found.\"\"\"\n",
+        "completion": "    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1\n\nassert binary_search([], 5) == -1\nassert binary_search(["
+      },
+      {
+        "tag": "Math Reasoning",
+        "prompt": "Problem: A train travels at 60 km/h for 2.5 hours, then at 80 km/h for 1.5 hours. What is the total distance traveled?\nSolution: In the first part,",
+        "completion": " the train travels 60 km/h for 2.5 hours, so the distance is 60 km/h * 2.5 hours = 150 km. In the second part, the train travels 80 km/h for 1.5 hours, so the distance is 80 km/h * 1.5 hours = 120 km. The total distance is 150 + 1"
+      }
+    ]
+  }
+}

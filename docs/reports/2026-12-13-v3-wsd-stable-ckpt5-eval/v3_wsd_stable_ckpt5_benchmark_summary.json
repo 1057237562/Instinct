@@ -1,0 +1,170 @@
+{
+  "checkpoint_npz": "out/pretrain_v3_wsd_stable_ckpt5_1536.npz",
+  "checkpoint_pth": "out/pretrain_v3_wsd_stable_ckpt5_1536.pth",
+  "tokenizer": "model_v3",
+  "params_total": 1038196224,
+  "params_non_embedding": 1000447488,
+  "processed_tokens": 39895990272,
+  "gpu": "NVIDIA GeForce RTX 5060 Ti (8 GiB)",
+  "precision": "bfloat16",
+  "weight_health": {
+    "tensors": 355,
+    "nan": 0,
+    "inf": 0,
+    "global_max_abs": 3.7969,
+    "q_norm_rms_range": [
+      1.171,
+      1.407
+    ],
+    "k_norm_rms_range": [
+      1.171,
+      1.395
+    ],
+    "vram_weights_gib": 1.98
+  },
+  "benchmarks": {
+    "humaneval_base_greedy": {
+      "metrics": {
+        "pass@1": 0.25
+      },
+      "num_tasks": 164,
+      "num_samples": 164,
+      "skipped_k": [],
+      "problem_file": null,
+      "limit": 0,
+      "timeout": 3.0
+    },
+    "gsm8k_4shot_300": {
+      "n": 300,
+      "acc": 0.1033,
+      "correct": 31,
+      "format_rate": 0.88,
+      "elapsed_s": 68.1
+    },
+    "wikitext2_raw_test": {
+      "tokens": 355586,
+      "utf8_bytes": 1296370,
+      "bytes_per_token": 3.646,
+      "avg_nll": 2.6327,
+      "ppl": 13.911,
+      "bpb": 1.0418,
+      "elapsed_s": 55.4
+    },
+    "lambada_openai_test": {
+      "n": 5153,
+      "acc": 0.2862,
+      "ppl": 57.773,
+      "elapsed_s": 122.9
+    },
+    "arc_easy_test": {
+      "n": 2376,
+      "acc": 0.5972,
+      "acc_norm": 0.5492,
+      "elapsed_s": 50.4
+    },
+    "arc_challenge_test": {
+      "n": 1172,
+      "acc": 0.2875,
+      "acc_norm": 0.3055,
+      "elapsed_s": 62.6
+    },
+    "piqa_val": {
+      "n": 1838,
+      "acc": 0.6192,
+      "acc_norm": 0.6181,
+      "elapsed_s": 32.6
+    },
+    "winogrande_val": {
+      "n": 1267,
+      "acc": 0.5209,
+      "elapsed_s": 13.9
+    },
+    "boolq_val": {
+      "n": 3270,
+      "acc": 0.6202,
+      "acc_norm": 0.622,
+      "elapsed_s": 100.4
+    },
+    "hellaswag_val_2000": {
+      "n": 2000,
+      "acc": 0.331,
+      "acc_norm": 0.4195,
+      "elapsed_s": 32.9
+    },
+    "mmlu_0shot_all": {
+      "n": 14042,
+      "acc": 0.2891,
+      "by_category": {
+        "Humanities": 0.2833,
+        "Other": 0.3112,
+        "STEM": 0.2772,
+        "Social_Sciences": 0.2876
+      },
+      "top5_subjects": [
+        [
+          "us_foreign_policy",
+          0.46,
+          100
+        ],
+        [
+          "electrical_engineering",
+          0.3862,
+          145
+        ],
+        [
+          "virology",
+          0.3855,
+          166
+        ],
+        [
+          "human_aging",
+          0.3722,
+          223
+        ],
+        [
+          "international_law",
+          0.3719,
+          121
+        ]
+      ],
+      "bottom5_subjects": [
+        [
+          "high_school_physics",
+          0.2252,
+          151
+        ],
+        [
+          "college_biology",
+          0.2153,
+          144
+        ],
+        [
+          "formal_logic",
+          0.2143,
+          126
+        ],
+        [
+          "high_school_government_and_politics",
+          0.2021,
+          193
+        ],
+        [
+          "college_physics",
+          0.1961,
+          102
+        ]
+      ],
+      "elapsed_s": 171.9
+    }
+  },
+  "decode_throughput": {
+    "batch1_warm_runs_tok_s": [
+      143.1,
+      142.5,
+      142.6
+    ],
+    "batch1_warm_median_tok_s": 142.6,
+    "batch1_peak_vram_gib": 4.04,
+    "batch16_humaneval_warm_tok_s": "1496-1713"
+  }
+}
