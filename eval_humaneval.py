@@ -1,5 +1,6 @@
 """HumanEval generation and functional evaluation; run from the repository root."""
 import argparse
+import ast
 from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 import gzip
@@ -40,20 +41,95 @@ def load_problems(path=None, limit=0):
     return dict(list(problems.items())[:limit]) if limit else problems
 
 
-def extract_completion(response, prompt, style):
+def _is_main_guard(node):
+    if not isinstance(node, ast.If) or not isinstance(node.test, ast.Compare):
+        return False
+    if len(node.test.ops) != 1 or not isinstance(node.test.ops[0], ast.Eq) or len(node.test.comparators) != 1:
+        return False
+    sides = (node.test.left, node.test.comparators[0])
+    has_name = any(isinstance(s, ast.Name) and s.id == '__name__' for s in sides)
+    has_main = any(isinstance(s, ast.Constant) and s.value == '__main__' for s in sides)
+    return has_name and has_main
+
+
+def _is_top_level_test_node(node):
+    if isinstance(node, ast.Assert) or _is_main_guard(node):
+        return True
+    if (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
+            and isinstance(node.value.func, ast.Name) and node.value.func.id == 'print'):
+        return True
+    return False
+
+
+def _strip_chat_top_level_tests(code):
+    """Remove top-level assert/print/__main__ test scaffolding without touching defs/imports."""
+    lines = code.splitlines(keepends=True)
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        # Handle max_new_tokens truncation inside a trailing top-level self-test block.
+        seen_def = False
+        for idx, line in enumerate(lines):
+            if re.match(r'^(?:async\s+)?def\s+\w+\(|^class\s+\w+', line):
+                seen_def = True
+            elif seen_def and re.match(r'^(?:assert\b|if\s+__name__\b|print\s*\()', line):
+                candidate = ''.join(lines[:idx])
+                try:
+                    ast.parse(candidate)
+                    return _strip_chat_top_level_tests(candidate)
+                except SyntaxError:
+                    break
+        return code
+
+    kept_lines = set()
+    drop_lines = set()
+    for node in tree.body:
+        span = range(node.lineno, (node.end_lineno or node.lineno) + 1)
+        if _is_top_level_test_node(node):
+            drop_lines.update(span)
+        else:
+            kept_lines.update(span)
+    remove = drop_lines - kept_lines
+    if not remove:
+        return code
+    return ''.join(line for idx, line in enumerate(lines, 1) if idx not in remove)
+
+
+def extract_completion(response, prompt, style, entry_point=None):
     if style == 'base':
-        # Stop before unrelated top-level material, preserving body indentation.
-        return re.split(r'\n(?=def |class |if __name__|#|print\()', response)[0]
+        # Stop before any unindented top-level line (e.g. assert, def, class, #, print),
+        # preserving body indentation.
+        return re.split(r'\r?\n(?=[^\s])', response)[0]
+    if '<think>' in response and '</think>' not in response:
+        return ''
     response = response.rsplit('</think>', 1)[-1]
+    if not entry_point and prompt:
+        defs = re.findall(r'^(?:async )?def (\w+)\(', prompt, re.M)
+        entry_point = defs[-1] if defs else None
     blocks = re.findall(r'```(?:python|py)?[ \t]*\r?\n(.*?)```', response, re.S)
-    code = blocks[-1] if blocks else response
+    if blocks:
+        code = None
+        if entry_point:
+            ep_pat = re.compile(rf'^(?:async )?def {re.escape(entry_point)}\b', re.M)
+            ep_blocks = [b for b in blocks if ep_pat.search(b)]
+            if ep_blocks:
+                code = ep_blocks[-1]
+        if code is None:
+            def_blocks = [b for b in blocks if re.search(r'^(?:async )?def \w+\(', b, re.M)]
+            code = def_blocks[-1] if def_blocks else blocks[-1]
+    else:
+        unclosed = re.search(r'```(?:python|py)?[ \t]*\r?\n(.*)', response, re.S)
+        code = unclosed.group(1) if unclosed else response
+    has_top_def = bool(re.search(r'^(?:async )?def \w+\(', code, re.M))
+    if has_top_def:
+        code = _strip_chat_top_level_tests(code)
     if code.startswith(prompt):
         return code[len(prompt):]
     # Official execution concatenates prompt + completion. A complete chat
     # solution can redefine the target at module scope (including its imports).
-    if re.search(r'^(?:async )?def \w+\(', code, re.M):
+    if has_top_def:
         return '    pass\n\n' + code.lstrip('\r\n') + '\n'
-    return code
+    return re.split(r'\r?\n(?=[^\s])', code)[0]
 
 
 def validate_samples(rows, problems, maximum=None):
@@ -105,13 +181,14 @@ def generate(args, problems, on_sample=None):
         )
         for sample_index in range(counts[task_id], args.num_samples):
             jobs.append(dict(task_id=task_id, text=text, prompt=prompt,
+                             entry_point=problem['entry_point'],
                              index=index * args.num_samples + sample_index))
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open('a', encoding='utf-8') as stream:
         for job, response, token_count in generate_batches(
                 args, model, tokenizer, jobs, getattr(args, 'batch_size', 1), args.seed):
             row = {'task_id': job['task_id'],
-                   'completion': extract_completion(response, job['prompt'], style),
+                   'completion': extract_completion(response, job['prompt'], style, job.get('entry_point')),
                    'raw_response': response, 'generated_tokens': token_count,
                    'reached_token_limit': token_count >= getattr(args, 'max_new_tokens', float('inf'))}
             stream.write(json.dumps(row, ensure_ascii=False) + '\n')

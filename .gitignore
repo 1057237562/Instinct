@@ -62,6 +62,8 @@ dataset_compiler/target/
 scripts/data_builder/l3_builder/target/
 scripts/data_builder/compcode_builder/target/
 scripts/data_builder/v3_wsd_builder/target/
+scripts/desktop_chat/target/
+scripts/desktop_chat/gen/
 
 # ===== Profiler trace 产物（单文件可达 GB 级） =====
 profiler_traces/

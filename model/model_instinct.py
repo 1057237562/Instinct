@@ -276,17 +276,51 @@ class Attention(nn.Module):
                 cache_positions=None):
         bsz, seq_len, _ = x.shape
         fused_qkv = None if self.training else getattr(self, '_fused_qkv_w', None)
+        static = isinstance(past_key_value, StaticKVCacheLayer)
+        cos, sin = position_embeddings
         if fused_qkv is not None:
-            xq, xk, xv = F.linear(x.to(fused_qkv.dtype), fused_qkv).split(self._fused_qkv_splits, dim=-1)
+            qkv = F.linear(x.to(fused_qkv.dtype), fused_qkv)
+            # Ultra-fast decode path: 1 Triton kernel replaces q_norm + k_norm + RoPE + MXFP8 KV store.
+            if (seq_len == 1 and static and x.is_cuda and cache_positions is not None
+                    and past_key_value.decode_attention is not None
+                    and hasattr(past_key_value, 'key_scale')
+                    and getattr(self, '_fused_qkv_norm_rope_store_mxfp8', None) is not None):
+                xq = self._fused_qkv_norm_rope_store_mxfp8(
+                    qkv, self.q_norm.weight, self.k_norm.weight, cos, sin, cache_positions,
+                    past_key_value.key, past_key_value.value,
+                    past_key_value.key_scale, past_key_value.value_scale,
+                    num_heads=self.n_local_heads, num_kv_heads=self.n_local_kv_heads,
+                    head_dim=self.head_dim, eps=self.q_norm.eps,
+                    finished=past_key_value.finished,
+                    block_table=getattr(past_key_value, 'block_table', None),
+                    page_size=getattr(past_key_value, 'page_size', 0),
+                )
+                output = past_key_value.decode_attention(
+                    xq, past_key_value.key, past_key_value.value,
+                    past_key_value.pad_starts, cache_positions, past_key_value.finished,
+                ).reshape(bsz, 1, -1)
+                output = self.resid_dropout(self.o_proj(output))
+                return output, (past_key_value if use_cache else None)
+            if x.is_cuda and getattr(self, '_fused_qk_norm_rope', None) is not None:
+                xq, xk, xv = self._fused_qk_norm_rope(
+                    qkv, self.q_norm.weight, self.k_norm.weight, cos, sin,
+                    num_heads=self.n_local_heads, num_kv_heads=self.n_local_kv_heads,
+                    head_dim=self.head_dim, eps=self.q_norm.eps,
+                )
+            else:
+                xq, xk, xv = qkv.split(self._fused_qkv_splits, dim=-1)
+                xq = xq.view(bsz, seq_len, self.n_local_heads, self.head_dim)
+                xk = xk.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
+                xv = xv.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
+                xq, xk = self.q_norm(xq), self.k_norm(xk)
+                xq, xk = apply_rotary_pos_emb(xq, xk, cos, sin)
         else:
             xq, xk, xv = self.q_proj(x), self.k_proj(x), self.v_proj(x)
-        xq = xq.view(bsz, seq_len, self.n_local_heads, self.head_dim)
-        xk = xk.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
-        xv = xv.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
-        xq, xk = self.q_norm(xq), self.k_norm(xk)
-        cos, sin = position_embeddings
-        xq, xk = apply_rotary_pos_emb(xq, xk, cos, sin)
-        static = isinstance(past_key_value, StaticKVCacheLayer)
+            xq = xq.view(bsz, seq_len, self.n_local_heads, self.head_dim)
+            xk = xk.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
+            xv = xv.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
+            xq, xk = self.q_norm(xq), self.k_norm(xk)
+            xq, xk = apply_rotary_pos_emb(xq, xk, cos, sin)
         decode_attention = None
         if static:
             cache_k, cache_v = past_key_value.append(xk, xv, cache_positions)
@@ -630,6 +664,38 @@ class InstinctModel(nn.Module):
             raise ValueError('Dense selective checkpoint training requires use_cache=False and no past_key_values')
         checkpoint_options = (dense_checkpoint_options(self.config, hidden_states, attention_mask)
                               if (self.config.use_grad_checkpoint == 2 and self.training) or mfu_checkpoint else {})
+        add_norm = (
+            None if (self.training or self.residual_type != "standard"
+                     or layer_callback is not None or return_intermediate
+                     or exit_check_fn is not None or not hidden_states.is_cuda)
+            else getattr(self, "_fused_add_rmsnorm", None)
+        )
+        if add_norm is not None and len(self.layers) > 0:
+            residual = hidden_states
+            normed = self.layers[0].input_layernorm(residual)
+            n_layers = len(self.layers)
+            for layer_index, (layer, past_key_value) in enumerate(zip(self.layers, past_key_values)):
+                attn_out, present = layer.self_attn(
+                    normed,
+                    position_embeddings,
+                    past_key_value=past_key_value,
+                    use_cache=use_cache,
+                    attention_mask=attention_mask,
+                    cache_positions=position_ids,
+                )
+                presents.append(present)
+                residual, normed = add_norm(
+                    attn_out, residual,
+                    layer.post_attention_layernorm.weight, layer.post_attention_layernorm.eps,
+                )
+                mlp_out = layer.mlp(normed)
+                if layer_index + 1 < n_layers:
+                    nxt_norm = self.layers[layer_index + 1].input_layernorm
+                    residual, normed = add_norm(mlp_out, residual, nxt_norm.weight, nxt_norm.eps)
+                else:
+                    _, hidden_states = add_norm(mlp_out, residual, self.norm.weight, self.norm.eps)
+            return hidden_states, presents, aux_loss
+
         for layer_index, (layer, past_key_value) in enumerate(zip(self.layers, past_key_values)):
             layer_forward = layer
             if self.residual_type == "attnres":

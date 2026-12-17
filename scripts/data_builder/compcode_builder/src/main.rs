@@ -1,3 +1,5 @@
+mod v3;
+
 use anyhow::{Context, Result};
 use clap::Parser;
 use rayon::prelude::*;
@@ -31,6 +33,27 @@ struct Args {
     seed: u64,
     #[arg(long, default_value_t = false)]
     v2: bool,
+    // ── Instinct V3 Stage S1 / S2 SFT builder options ──
+    #[arg(long, default_value_t = false)]
+    v3: bool,
+    #[arg(long)]
+    sources_dir: Option<PathBuf>,
+    #[arg(long)]
+    tokenizer: Option<PathBuf>,
+    #[arg(long, default_value = "s1")]
+    stage: String,
+    #[arg(long, default_value_t = 16)]
+    num_shards: usize,
+    #[arg(long, default_value_t = 1.0)]
+    budget_scale: f64,
+    #[arg(long, default_value_t = 5)]
+    global_max_per_prob: usize,
+    #[arg(long, default_value_t = false)]
+    self_test_holdouts: bool,
+    #[arg(long, default_value_t = false)]
+    dry_run_supply: bool,
+    #[arg(long)]
+    lane_overrides: Option<PathBuf>,
 }
 
 #[derive(Deserialize)]
@@ -1297,6 +1320,43 @@ fn main() -> Result<()> {
     rayon::ThreadPoolBuilder::new()
         .num_threads(args.threads)
         .build_global()?;
+
+    if args.v3 {
+        let stage = match args.stage.to_lowercase().as_str() {
+            "s1" => v3::select::BuildStage::S1,
+            "s2" => v3::select::BuildStage::S2,
+            other => anyhow::bail!("Unsupported --stage {:?}; expected s1 or s2", other),
+        };
+        let sources_dir = args
+            .sources_dir
+            .clone()
+            .unwrap_or_else(|| args.root.join("dataset/v3_sft_sources"));
+        let tokenizer = args
+            .tokenizer
+            .clone()
+            .unwrap_or_else(|| args.root.join("model_v3/tokenizer.json"));
+        let holdouts = if args.holdouts == PathBuf::from("D:/AI/Instinct/tmp/compcode_v1/holdouts.jsonl") {
+            sources_dir.join("holdouts_v3_sft.jsonl")
+        } else {
+            args.holdouts.clone()
+        };
+        let cfg = v3::V3Config {
+            root: args.root.clone(),
+            sources_dir,
+            holdouts,
+            tokenizer,
+            out_dir: args.sft_out.clone(),
+            stage,
+            seed: args.seed,
+            num_shards: args.num_shards,
+            budget_scale: args.budget_scale,
+            global_max_per_prob: args.global_max_per_prob,
+            self_test_holdouts: args.self_test_holdouts,
+            dry_run_supply: args.dry_run_supply,
+            lane_overrides: args.lane_overrides.clone(),
+        };
+        return v3::run(&cfg);
+    }
 
     let tok_path = args.root.join("model/tokenizer.json");
     eprintln!("[1/5] Loading decontamination index from {:?}...", args.holdouts);

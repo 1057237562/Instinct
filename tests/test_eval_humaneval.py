@@ -29,8 +29,73 @@ def test_chat_solution_preserves_imports_and_helpers():
     assert he.check_sample(PROBLEM, completion, 2) == 'passed'
 
 
+def test_chat_prefers_entry_point_block_over_trailing_example_block():
+    response = (
+        'Here is the fix:\n'
+        '```python\ndef add(a, b):\n    return a - b\n```\n'
+        'Wait, that subtracted. Correct version:\n'
+        '```python\ndef add(a, b):\n    return a + b\n```\n'
+        'Example usage:\n'
+        '```python\nprint(add(2, 3))\nassert add(2, 3) == 999\n```'
+    )
+    completion = he.extract_completion(response, PROBLEM['prompt'], 'chat')
+    assert he.check_sample(PROBLEM, completion, 2) == 'passed'
+
+
+def test_chat_strips_trailing_top_level_assert_print_and_main_guard():
+    response = (
+        '```python\n'
+        'OFFSET = 0\n'
+        'def add(a, b):\n'
+        '    return a + b + OFFSET\n\n'
+        'assert add(1, 2) == 999\n'
+        'print(add(2, 3))\n'
+        'if __name__ == "__main__":\n'
+        '    assert add(0, 0) == 1\n'
+        '```'
+    )
+    completion = he.extract_completion(response, PROBLEM['prompt'], 'chat')
+    assert he.check_sample(PROBLEM, completion, 2) == 'passed'
+
+
+def test_chat_handles_unclosed_fence_with_truncated_trailing_assert():
+    response = (
+        '```python\n'
+        'def add(a, b):\n'
+        '    return a + b\n\n'
+        'assert add(2, 3) == (5'
+    )
+    completion = he.extract_completion(response, PROBLEM['prompt'], 'chat')
+    assert he.check_sample(PROBLEM, completion, 2) == 'passed'
+
+
+def test_chat_rejects_unclosed_think_scratchpad():
+    response = '<think>\n```python\ndef add(a, b):\n    return a + b\n```'
+    completion = he.extract_completion(response, PROBLEM['prompt'], 'chat')
+    assert completion == ''
+    assert he.check_sample(PROBLEM, completion, 2) == 'failed'
+
+
+def test_chat_prompt_prefix_keeps_helper_and_strips_assert():
+    response = (
+        '```python\n' + PROBLEM['prompt']
+        + '    return _impl(a, b)\n\n'
+        + 'def _impl(a, b):\n    return a + b\n\n'
+        + 'assert add(1, 1) == 99\n```'
+    )
+    completion = he.extract_completion(response, PROBLEM['prompt'], 'chat')
+    assert he.check_sample(PROBLEM, completion, 2) == 'passed'
+
+
 def test_base_stops_before_next_function():
     assert he.extract_completion('    return a + b\n\ndef next():\n    pass', '', 'base') == '    return a + b\n'
+
+
+def test_base_stops_before_trailing_top_level_assert():
+    response = '    return a + b\n\nassert add(1, 2) == 3\nassert add(1, 1) == 999\n'
+    completion = he.extract_completion(response, PROBLEM['prompt'], 'base')
+    assert completion == '    return a + b\n'
+    assert he.check_sample(PROBLEM, completion, 2) == 'passed'
 
 
 def test_pass_at_k():

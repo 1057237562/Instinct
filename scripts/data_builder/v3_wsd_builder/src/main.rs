@@ -1,6 +1,7 @@
 mod decontam;
 mod process;
 mod quality;
+mod sanitize;
 mod shuffle;
 
 use anyhow::Result;
@@ -74,6 +75,24 @@ enum Cmd {
         /// Optional override for global unique 5-gram ratio floor on `code_comp` traces
         #[arg(long)]
         cot_loop_threshold: Option<f64>,
+    },
+    /// Sanitize cached UltraData-Code L3 Python `.jsonl.zst` shards in parallel (plan-before-code, unsolicited raise drop, docstring quote diversity)
+    SanitizeL3 {
+        #[arg(long)]
+        input_dir: PathBuf,
+        #[arg(long)]
+        output_dir: PathBuf,
+        #[arg(long)]
+        tokenizer: PathBuf,
+        #[arg(long, default_value_t = 128)]
+        min_tokens: usize,
+        #[arg(long, default_value_t = 4096)]
+        max_tokens: usize,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        drop_unsolicited_raise: bool,
+        /// Convert eligible `"""` docstrings to `'''` on 1-in-N rows (4 = 25%, 0 = disabled)
+        #[arg(long, default_value_t = 4)]
+        single_quote_mod: u64,
     },
 }
 
@@ -172,6 +191,26 @@ fn main() -> Result<()> {
                 max_tokens,
                 exclude_ids.as_deref(),
                 cot_loop_threshold,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&summary)?);
+        }
+        Cmd::SanitizeL3 {
+            input_dir,
+            output_dir,
+            tokenizer,
+            min_tokens,
+            max_tokens,
+            drop_unsolicited_raise,
+            single_quote_mod,
+        } => {
+            sanitize::init_tokenizer_path(tokenizer);
+            let summary = sanitize::run_sanitize_l3_dir(
+                &input_dir,
+                &output_dir,
+                min_tokens,
+                max_tokens,
+                drop_unsolicited_raise,
+                single_quote_mod,
             )?;
             println!("{}", serde_json::to_string_pretty(&summary)?);
         }

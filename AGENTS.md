@@ -545,6 +545,92 @@ cargo clippy
   pause (42), stop later stages. Restarting the pipeline creates a new run; resume
   the paused stage through its trainer. Only stage-owned dataset caches are cleaned.
 
+## Standard benchmark pipeline (must execute in order)
+
+All local evaluations run on the idle **RTX 5070 Ti (16 GiB, BF16)** using repo-tracked CLIs
+(`scripts/eval_base_suite.py`, `eval_humaneval.py`, `scripts/run_v3_fast_sft_probe.py`,
+`scripts/eval_lcbv6.py`, `scripts/eval_toolcall.py`) with `PYTHONUTF8=1`. Never touch,
+pause, or interrupt live remote AutoDL training when fetching mid-run checkpoints.
+
+### Stage 0 — Checkpoint Acquisition & Conversion (Zero Training Impact)
+1. **Remote CPU-only weights extraction** (when pulling from a live resume `.npz` on AutoDL):
+   run `nice -n 15 CUDA_VISIBLE_DEVICES=` with `average_cublas_checkpoints.extract_weights_from_resume()`
+   into `/root/autodl-tmp/stage2_mid/` (never write temp copies onto `/`), and record byte size +
+   SHA-256 + `steps` + `processed_tokens`. Follow the **PowerShell 5.1 SSH rule** above (encode
+   multi-line remote scripts as base64 via Python `subprocess.run`).
+2. **Download & verify**: fetch via 16-worker JupyterLab HTTPS Range streams using
+   `scripts/download_remote_checkpoint.py` into `out/<run>_step<N>_1536.npz`, verify exact
+   byte size + SHA-256, then remove remote `/root/autodl-tmp/stage2_mid/` staging copies.
+3. **Convert to BF16 `.pth` + `.json` (CPU-only)**:
+   ```powershell
+   $env:CUDA_VISIBLE_DEVICES=''; $env:PYTHONUTF8='1'
+   python scripts/convert_cublas_checkpoint.py --input out/<stem>.npz --output out/<stem>.pth
+   ```
+
+### Stage 1 — Base / Pretrain / CPT 6-Benchmark Suite (`scripts/eval_base_suite.py`)
+Run in fixed order on every base, decay, or CPT checkpoint (single command, ~4–6 GiB peak VRAM
+via token-budgeted `max_tokens_per_batch=6144` dynamic batching and `batch_size=8` generation):
+
+```powershell
+$env:PYTHONUTF8='1'
+python scripts/eval_base_suite.py `
+  --checkpoint out/<stem>.pth `
+  --tokenizer model_v3 `
+  --output_json eval/<run>_benchmark_summary.json `
+  --humaneval_out eval/<run>_humaneval_base.jsonl `
+  --mbpp_out_dir eval/<run>_mbpp `
+  --tasks health,humaneval,mbpp,gsm8k,mmlu,arc,boolq,wikitext
+```
+
+Fixed task order & protocols:
+1. **Weight Health** (`health`): verify `nan == 0`, `inf == 0`, `global_max_abs`, `q_norm`/`k_norm` RMS.
+2. **HumanEval** (`humaneval`): `eval_humaneval.py --prompt_style base --temperature 0 --num_samples 1`
+   (164 tasks; stops completion before trailing top-level `assert`s).
+3. **MBPP / MBPP+** (`mbpp`): all 378 official EvalPlus v0.2.0 tasks, `base` greedy (`T=0`, `max_new=384`),
+   WASI-graded (reports both `base` and `plus`).
+4. **GSM8K** (`gsm8k`): first 300 test problems, 4-shot base CoT, greedy (`T=0`, `max_new=384`, reports
+   `acc` + `####` `format_rate`).
+5. **MMLU** (`mmlu`): 0-shot full test (`14,042` questions across 57 subjects; reports overall +
+   `STEM` / `Humanities` / `Social_Sciences` / `Other`).
+6. **ARC-Challenge & BoolQ** (`arc`, `boolq`): 0-shot full `ARC-Challenge` test (`1,172`) + `BoolQ`
+   val (`3,270`), reporting both `acc_norm` and `acc`.
+7. **WikiText-2** (`wikitext`): raw test `2K/1K` sliding PPL/BPB + non-overlapping `4K → 8K → 16K` PPL
+   + `16K` 4-bucket (`0k-4k`..`12k-16k`) RoPE stability check.
+
+### Stage 2 — Fast SFT Probe & LiveCodeBench `release_v6` Diagnostic
+- **For Base / CPT checkpoints** (optional diagnostic to measure downstream LCBv6 capability before
+  full SFT): train the fixed 1-epoch **33.1M-token verified Python probe** (`tmp/v3_fast_sft_probe/native_packed_16k/manifest.json`,
+  `2,025` fixed 16K blocks, `0` static, `0` C++, `0` LCBv6 13-gram overlap, empty-think loss-masked):
+  ```powershell
+  $env:PYTHONUTF8='1'
+  python -u scripts/run_v3_fast_sft_probe.py `
+    --from_weight out/<stem>.npz `
+    --save_weight <probe_stem>
+  ```
+- **For any SFT / RLVR / Probe checkpoint**, run **LiveCodeBench `release_v6` (`latest-175`, `test6.jsonl`)**
+  via `scripts/eval_lcbv6.py` (uses shared `model/mxfp8_cache.py` MXFP8 E4M3 KV cache + upstream
+  WASI judge with 6s per-test host-enforced timeout, greedy `T=0`, seed 42):
+  ```powershell
+  $env:PYTHONUTF8='1'
+  python -u scripts/eval_lcbv6.py `
+    --weights out/<probe_stem>/<probe_stem>_1536.npz `
+    --tokenizer model_v3 `
+    --out_prefix eval/livecodebench/<probe_stem>_release_v6 `
+    --modes nothink,think
+  ```
+  - Headline pair: **`no-think@4096`** (`--batch_nothink 64`, `--open_thinking 0`) and **`think@8192`**
+    (`--batch_think 48`, `--open_thinking 1`), using zero-copy continuous slot-refill batching on
+    `model/mxfp8_cache.py` (`~2,800 tok/s` sustained on RTX 5070 Ti); pass `--split full` for all
+    `1,055` problems (`test.jsonl`–`test6.jsonl`) or `--modes nothink,think,think16k` for the optional
+    native-16K view (`--batch_think16k 24`).
+  - Always report `pass@1` overall + Easy/Medium/Hard + AtCoder/LeetCode + 2-mode union +
+    `nonempty_thinking` / `closed_thinking` / `reached_context_limit` + capped `uniq5` loop diagnostics.
+
+### Stage 3 — Full Post-Training Release Gate (SFT / RLVR / Final Model)
+Every SFT, RLVR, or data-pipeline change presented as a release improvement **must also report** the
+full sampling EvalPlus + LCBv6 primary suite below, plus Tool Calling (`scripts/eval_toolcall.py`)
+and Stage 1 domain health (`MMLU`, `GSM8K`, `WikiText-2`):
+
 ## Primary evaluation metrics (model / SFT / data changes)
 
 Every model, SFT-corpus or data-pipeline change presented as an improvement **must report
@@ -560,21 +646,21 @@ other evaluators or a thinking-only number):
 2. **MBPP+ pass@1 / pass@10** - same driver, evalplus MBPP+ v0.2.0, 378 tasks x 10 samples,
    identical decoding. Report `metrics.plus.pass@1|pass@10` plus base MBPP.
    Artifacts: `mbpp.metrics.json` and `mbpp/`.
-3. **LiveCodeBench release_v6 pass@1, thinking ON and thinking OFF** - the copied
-   `eval/livecodebench/<run>/generate.py` + WASI `score.py` harness (not the built-in
-   `--lcb_evaluate`/`lcb_runner` path, which is not installed and not the recorded protocol):
-   1,055 tasks restricted to the latest 175 (`LCB_LATEST_ONLY=1` in the copied harness,
-   which writes `latest.generations.json`), `--lcb_prompt_style chat`, 1 sample/task,
-   temperature 0, seed 42, batch 16, chat template `--open_thinking 1` and
-   `--open_thinking 0`; extraction is the last fenced block (after the first `</think>`
-   when thinking). **Thinking ON uses total context 8192** (the reasoning path needs the
-   headroom; a 4096 cap leaves most generations without final code) and **thinking OFF
-   uses total context 4096**. **KV cache must use the eval-local MXFP8 E4M3 cache**
-   (`eval/.../mxfp8_cache.py`, `install(model, CONTEXT, CONTEXT)` with CONTEXT 8192 for
-   thinking and 4096 for no-think after model init), not the fp32/static model-dtype path.
-   Report `metrics.pass@1` for both modes plus `outcomes` (`no_code`/context-cap,
-   `timeout`). Artifacts: `latest.metrics.json` per mode. The 16,384-context retry
-   (`retry16k_mxfp8/`) remains an optional secondary view, not the headline number.
+3. **LiveCodeBench release_v6 pass@1, thinking ON and thinking OFF** - `scripts/eval_lcbv6.py`
+   (or the legacy copied `eval/livecodebench/<run>/generate.py` + WASI `score.py` harness; never
+   the built-in `--lcb_evaluate`/`lcb_runner` path, which is not installed and not the recorded
+   protocol): 1,055 tasks restricted to the latest 175 (`test6.jsonl`, SHA-256
+   `bb4c364f71921c4495a6ad15abe1a927350b720009f4933e2e71f8af0f6fd1f5`), `--lcb_prompt_style chat`,
+   1 sample/task, temperature 0, seed 42, batch 32 (`no-think`) / 16 (`think`), chat template
+   `--open_thinking 1` and `--open_thinking 0`; extraction is the last fenced block (after the
+   first `</think>` when thinking). **Thinking ON uses total context 8192** (the reasoning path
+   needs the headroom; a 4096 cap leaves most generations without final code) and **thinking OFF
+   uses total context 4096**. **KV cache must use the shared MXFP8 E4M3 cache**
+   (`model/mxfp8_cache.py`, `install(model, CONTEXT, CONTEXT)` with CONTEXT 8192 for thinking
+   and 4096 for no-think after model init), not the fp32/static model-dtype path. Report
+   `metrics.pass@1` for both modes plus `outcomes` (`no_code`/context-cap, `timeout`).
+   Artifacts: `latest.metrics.json` per mode. The 16,384-context run (`--modes think16k` or
+   `retry16k_mxfp8/`) remains an optional secondary view, not the headline number.
 
 Rules:
 
@@ -584,8 +670,24 @@ Rules:
   context, and artifact directory. Do not present partial JSON metrics as a finished run.
 - Free the GPU first: pause any training through its save-and-pause flow; EvalPlus/LCB
   scoring is CPU (WASI) and may overlap generation.
-- Reference artifacts: `eval/evalplus/native_sft_*` and `eval/livecodebench/native_sft_*`;
+- Reference artifacts: `eval/evalplus/native_sft_*`, `eval/livecodebench/native_sft_*`,
+  `eval/livecodebench/v3_*`, and `eval/v3_stage2_*_benchmark_summary.json`;
   harness details in `docs/humaneval.md`, `docs/gsm8k.md`, `docs/eval_webui.md`.
+
+### Recorded Instinct V3 1B Dense Stage-2 16K Decay Trajectory (RTX 5070 Ti BF16, `model_v3`)
+
+| Checkpoint | Stage-2 % (Tok) | HE (`base`) | MBPP / MBPP+ | GSM8K (300) | MMLU (0-sh) | ARC-C (`norm`) | BoolQ (`norm`) | WT2 `2K` / `16K` PPL |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `39.9B ckpt5` (`step 3,246,744`) | `0%` (`0.00B`) | `24.39%` (40) | `48.41%` / `39.68%` | `9.67%` | `28.85%` | `30.72%` | `62.20%` | `14.090` / — |
+| `step 198k` | `27.0%` (`3.24B`) | `34.15%` (56) | `54.76%` / `45.77%` | `28.00%` | `26.04%` | `29.95%` | `62.17%` | `13.825` / `13.378` |
+| `step 378k` | `51.6%` (`6.19B`) | `39.02%` (64) | `61.38%` / `50.00%` | `32.00%` | `25.98%` | `32.17%` | `62.17%` | `13.024` / `12.681` |
+| `step 546k` | `74.6%` (`8.95B`) | `45.12%` (74) | `64.02%` / `52.12%` | `38.33%` | `26.53%` | `34.22%` | `62.11%` | `12.401` / `12.013` |
+| `step 690k` | `94.2%` (`11.30B`) | `48.17%` (79) | `65.08%` / `52.12%` | `41.33%` | `28.11%` | `33.62%` | `62.20%` | `11.915` / `11.571` |
+
+- **`step 546k` Fast SFT Probe** (`33.1M` verified Python tok, 1 ep, zero RLVR; `out/v3_fast_sft_lcb_probe/v3_fast_sft_lcb_probe_1536.pth`, SHA-256 `7537b8f9...`): LCBv6 `latest-175` `no-think@4096 = 13.71%` (`24/175`; Easy `20/43`, Med `4/52`), `think@8192 = 13.71%` (`24/175`; Easy `23/43`, Med `1/52`, `closed=86/175`, `89/89` caps = greedy loops), 2-mode union = `33/175 (18.86%)`. Artifacts: `eval/livecodebench/v3_step546k_fast_sft_probe_release_v6_{nothink_ctx4096,think_ctx8192}_latest175/`.
+- **`step 690k` Fast SFT Probe** (`33.1M` verified Python tok, 1 ep, zero RLVR; base `.npz` SHA-256 `b6ed04da...`, probe `.npz` SHA-256 `31dc2eab...`, probe `.pth` SHA-256 `c07e18d9...`):
+  - **LCBv6 `latest-175`** (static batch): `no-think@4096 = 14.29%` (`25/175`; Easy `23/43`, Med `2/52`; AtCoder `18/112`, LeetCode `7/63`; `no_code=6`, `timeout=3`), `think@8192 = 17.14%` (`30/175`; Easy `25/43`, Med `5/52`; AtCoder `21/112`, LeetCode `9/63`; `closed=94/175`, `81/81` caps = greedy loops `median uniq5=0.1618` vs closed `0.8650`, `timeout=3`), 2-mode union = `38/175 (21.71%)` (Easy `31/43`, Med `7/52`). Artifacts: `eval/v3_stage2_step690000_benchmark_summary.json` and `eval/livecodebench/v3_step690k_fast_sft_probe_release_v6_{nothink_ctx4096,think_ctx8192}_latest175/`.
+  - **LCBv6 `full-1,055`** (all 6 shards `test.jsonl`–`test6.jsonl`): `no-think@4096 = 16.68%` (`176/1,055`; Easy `139/322`, Med `35/383`, Hard `2/350`; AtCoder `102/602`, Codeforces `1/9`, LeetCode `73/444`; `no_code=19`, `timeout=27`), `think@8192 = 20.95%` (`221/1,055`, continuous `B=48` at `2,816 tok/s`; Easy `167/322`, Med `50/383`, Hard `4/350`; AtCoder `125/602`, Codeforces `1/9`, LeetCode `95/444`; `test6.jsonl = 33/175 (18.86%)`; `closed=587/1,055`, `has_final_code=585`, `468/469` caps = greedy loops `median uniq5=0.1613` vs closed `0.8820`, `timeout=12`), 2-mode union = `270/1,055 (25.59%)` (Easy `196/322`, Med `69/383`, Hard `5/350`). Artifacts: `eval/livecodebench/v3_step690k_fast_sft_probe_release_v6_{nothink_ctx4096,think_ctx8192}_full1055/` and `v3_step690k_fast_sft_probe_release_v6_full1055_union_summary.json`.
 
 ### Recorded v4-corpus checkpoint results
 

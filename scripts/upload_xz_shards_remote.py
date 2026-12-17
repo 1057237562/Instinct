@@ -45,6 +45,10 @@ STAGE_PRESETS = {
         "dataset/pretrain_v3_wsd_decay_10b_xz",
         "/root/autodl-tmp/dataset/pretrain_v3_wsd_decay_10b_xz",
     ),
+    "cpt_algo_3b": (
+        "dataset/cpt_v3_algo_3.0b_xz",
+        "/root/autodl-tmp/dataset/pretrain_v3_cpt_algo_3b_xz",
+    ),
 }
 
 CHUNK_BYTES = 256 * 1024  # 256 KiB streaming chunks for smooth live speed meter

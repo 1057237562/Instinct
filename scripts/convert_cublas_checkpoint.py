@@ -1,6 +1,5 @@
 """Offline CPU-only .pth <-> native cuBLAS .npz conversion; --resume-spec imports state."""
 import os
-os.environ['CUDA_VISIBLE_DEVICES'] = ''
 import argparse
 import json
 import math
@@ -314,7 +313,8 @@ def pth_to_npz(input_path, output_path, *, resume_spec=None, config_path=None, d
     _atomic_npz(output_path, arrays)
 
 
-def npz_to_pth(input_path, output_path, *, dtype='auto', reconstruct_fp32=False, write_sidecar=True):
+def load_npz_weights(input_path, *, dtype='auto', reconstruct_fp32=False):
+    """Read model tensors on CPU without writing an intermediate checkpoint."""
     import torch
     dtype_map = {'fp32': torch.float32, 'bf16': torch.bfloat16, 'fp16': torch.float16}
     with np.load(input_path, allow_pickle=False) as z:
@@ -356,14 +356,19 @@ def npz_to_pth(input_path, output_path, *, dtype='auto', reconstruct_fp32=False,
                     tensor = tensor.to(dtype_map[dtype])
             state[param_name] = tensor
 
+    return state, _sanitize_pytorch_config(meta.get('config'))
+
+
+def npz_to_pth(input_path, output_path, *, dtype='auto', reconstruct_fp32=False, write_sidecar=True):
+    state, cleaned_cfg = load_npz_weights(input_path, dtype=dtype, reconstruct_fp32=reconstruct_fp32)
     _atomic_torch_save(output_path, state)
-    if write_sidecar and isinstance(meta.get('config'), dict):
-        cleaned_cfg = _sanitize_pytorch_config(meta['config'])
+    if write_sidecar and cleaned_cfg is not None:
         sidecar = Path(output_path).with_suffix('.json')
         sidecar.write_text(json.dumps(cleaned_cfg, indent=2, ensure_ascii=False), encoding='utf-8')
 
 
 def main():
+    os.environ['CUDA_VISIBLE_DEVICES'] = ''
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--input', '-i', required=True, help='Source .pth or native cuBLAS .npz checkpoint')
     p.add_argument('--output', '-o', required=True, help='Destination .npz or .pth checkpoint')

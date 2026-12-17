@@ -1,0 +1,24 @@
+{
+  "productName": "Instinct Chat",
+  "version": "0.1.0",
+  "identifier": "com.instinct.localchat",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "title": "Instinct Chat",
+      "width": 1216, "height": 820, "minWidth": 670, "minHeight": 520,
+      "decorations": false, "dragDropEnabled": false, "center": true,
+      "backgroundColor": "#ffffff"
+    }],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "capabilities": [{
+        "identifier": "chat-window",
+        "windows": ["main"],
+        "permissions": ["core:event:default", "core:window:allow-start-dragging", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-close"]
+      }]
+    }
+  },
+  "bundle": { "active": false, "icon": ["gen/instinct.ico", "../../images/webui_logo.png"] }
+}

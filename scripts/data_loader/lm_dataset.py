@@ -62,6 +62,10 @@ def _print_packing_workers(name, num_proc):
 def pre_processing_chat(conversations, add_system_ratio=0.2, rng=None):
     # tool use 数据完整保留不做处理
     if any(conv.get('tools') for conv in conversations): return conversations
+    if add_system_ratio is None:
+        add_system_ratio = float(os.environ.get("INSTINCT_ADD_SYSTEM_RATIO", 0.2))
+    if add_system_ratio <= 0.0:
+        return conversations
 
     SYSTEM_PROMPTS = [
         "你是一个知识丰富的AI，尽力为用户提供准确的信息。",
@@ -82,10 +86,13 @@ def pre_processing_chat(conversations, add_system_ratio=0.2, rng=None):
             return [{'role': 'system', 'content': rng.choice(SYSTEM_PROMPTS)}] + conversations
     return conversations
 
-def post_processing_chat(prompt_content, empty_think_ratio=0.2, rng=None):
-    # 以80%概率移除空思考标签；构建脚本可用 INSTINCT_EMPTY_THINK_RATIO 覆盖
+def post_processing_chat(prompt_content, empty_think_ratio=None, rng=None):
+    # 以80%概率移除空思考标签；构建脚本可用显式参数或 INSTINCT_EMPTY_THINK_RATIO 覆盖
     # （SFT 数据构建需要 empty_think_ratio=0 时，spawn 的 map worker 也会继承该环境变量）。
-    empty_think_ratio = float(os.environ.get("INSTINCT_EMPTY_THINK_RATIO", empty_think_ratio))
+    if empty_think_ratio is None:
+        empty_think_ratio = float(os.environ.get("INSTINCT_EMPTY_THINK_RATIO", 0.2))
+    else:
+        empty_think_ratio = float(empty_think_ratio)
     rng = rng or random
     if '<think>\n\n</think>\n\n' in prompt_content and rng.random() > empty_think_ratio:
         prompt_content = prompt_content.replace('<think>\n\n</think>\n\n', '')
@@ -112,7 +119,9 @@ def _create_chat_prompt(tokenizer, conversations):
     )
 
 
-def _generate_sft_labels(input_ids, bos_id, eos_id, max_length):
+def _generate_sft_labels(input_ids, bos_id, eos_id, max_length,
+                         empty_think_ids=None, think_open_id=None,
+                         think_close_id=None, tokenizer=None):
     labels = [-100] * len(input_ids)
     i = 0
     while i < len(input_ids):
@@ -123,7 +132,29 @@ def _generate_sft_labels(input_ids, bos_id, eos_id, max_length):
                 if input_ids[end:end + len(eos_id)] == eos_id:
                     break
                 end += 1
-            for j in range(start, min(end + len(eos_id), max_length)):
+            supervise_start = start
+            if empty_think_ids:
+                et_len = len(empty_think_ids)
+                if input_ids[start:start + et_len] == empty_think_ids:
+                    supervise_start = start + et_len
+                elif (think_open_id is not None and think_close_id is not None
+                      and start < end and input_ids[start] == think_open_id):
+                    close_pos = None
+                    for k in range(start + 1, end):
+                        if input_ids[k] == think_close_id:
+                            close_pos = k
+                            break
+                    if close_pos is not None and tokenizer is not None:
+                        inner = tokenizer.decode(
+                            input_ids[start + 1:close_pos], skip_special_tokens=False,
+                        )
+                        if not inner.strip():
+                            raise ValueError(
+                                "Malformed whitespace-only <think>...</think> block did not "
+                                f"tokenize to empty_think_ids={empty_think_ids}: "
+                                f"got {input_ids[start:min(close_pos + 2, end)]}"
+                            )
+            for j in range(supervise_start, min(end + len(eos_id), max_length)):
                 labels[j] = input_ids[j]
             i = end + len(eos_id) if end < len(input_ids) else len(input_ids)
         else:
@@ -152,13 +183,20 @@ def _tokenize_pretrain_batch(batch, tokenizer, max_length):
 
 
 def _tokenize_sft_batch(batch, indices, tokenizer, max_length, packing_seed,
-                        bos_id, eos_id, discard_overlength=False):
+                        bos_id, eos_id, discard_overlength=False,
+                        empty_think_ratio=None, add_system_ratio=None,
+                        empty_think_ids=None, think_open_id=None,
+                        think_close_id=None):
     input_sequences, label_sequences, lengths = [], [], []
     for conversations, index in zip(batch['conversations'], indices):
         rng = random.Random(int(packing_seed) + int(index))
-        conversations = pre_processing_chat(conversations, rng=rng)
+        conversations = pre_processing_chat(
+            conversations, add_system_ratio=add_system_ratio, rng=rng,
+        )
         prompt = _create_chat_prompt(tokenizer, conversations)
-        prompt = post_processing_chat(prompt, rng=rng)
+        prompt = post_processing_chat(
+            prompt, empty_think_ratio=empty_think_ratio, rng=rng,
+        )
         # Reading at most one token beyond the cap is enough to distinguish an
         # accepted example from an overlength one without materializing an
         # arbitrarily large token list.  Bucket packing drops the whole example
@@ -173,6 +211,10 @@ def _tokenize_sft_batch(batch, indices, tokenizer, max_length, packing_seed,
         input_sequences.append(input_ids)
         label_sequences.append(_generate_sft_labels(
             input_ids, bos_id, eos_id, max_length,
+            empty_think_ids=empty_think_ids,
+            think_open_id=think_open_id,
+            think_close_id=think_close_id,
+            tokenizer=tokenizer if empty_think_ids else None,
         ))
         lengths.append(len(input_ids))
     return {
@@ -186,17 +228,24 @@ def _tokenize_sft_compact_batch(*args, **kwargs):
     return encode_cache(_tokenize_sft_batch(*args, **kwargs), packed=False, sft=True)
 
 
-def _best_fit_pack(input_sequences, label_sequences, max_length, pad_token_id):
+def _best_fit_pack(input_sequences, label_sequences, max_length, pad_token_id,
+                   max_docs_per_block=None):
     """Pack complete examples into fixed blocks without splitting an example.
 
     Best-fit decreasing keeps SFT conversations intact while filling blocks far
     more densely than ordered next-fit.  Every source sequence is at most one
     block long because callers preserve the previous per-example truncation.
+    When ``max_docs_per_block`` is set, no block receives more than that many
+    documents (keeping packed cuDNN Frost backward active at <= 48 docs/block).
     """
+    if max_docs_per_block is not None and int(max_docs_per_block) < 1:
+        raise ValueError("max_docs_per_block must be >= 1")
+    doc_cap = int(max_docs_per_block) if max_docs_per_block is not None else None
     examples = sorted(
         zip(input_sequences, label_sequences), key=lambda pair: len(pair[0]), reverse=True
     )
     bins = []
+    doc_counts = []
     # Sorted ``(remaining_capacity, stable_bin_id)`` pairs support O(log n)
     # selection of the tightest block that can hold the next example.
     remaining = []
@@ -208,7 +257,9 @@ def _best_fit_pack(input_sequences, label_sequences, max_length, pad_token_id):
         if pos == len(remaining):
             bin_id = len(bins)
             bins.append([list(input_ids), list(labels), [0] * length])
-            bisect.insort(remaining, (max_length - length, bin_id))
+            doc_counts.append(1)
+            if doc_cap is None or doc_cap > 1:
+                bisect.insort(remaining, (max_length - length, bin_id))
         else:
             capacity, bin_id = remaining.pop(pos)
             sequence_id = bins[bin_id][2][-1] + 1
@@ -219,7 +270,9 @@ def _best_fit_pack(input_sequences, label_sequences, max_length, pad_token_id):
             bins[bin_id][0].extend(input_ids)
             bins[bin_id][1].extend(labels)
             bins[bin_id][2].extend([sequence_id] * length)
-            bisect.insort(remaining, (capacity - length, bin_id))
+            doc_counts[bin_id] += 1
+            if doc_cap is None or doc_counts[bin_id] < doc_cap:
+                bisect.insort(remaining, (capacity - length, bin_id))
 
     packed_inputs, packed_labels, packed_sequence_ids = [], [], []
     valid_tokens, train_tokens = [], []
@@ -358,7 +411,8 @@ def _print_packing_stats(name, raw_count, samples, bucket_ranges):
 def _pack_tokenized_buckets(samples, lengths, seq_bucket, packing_batch_size,
                             pad_token_id, features, name, packing_num_proc=1,
                             bucket_gpu_memory_gb=16.0, packing_seed=42,
-                            bucket_token_budget_override=None):
+                            bucket_token_budget_override=None,
+                            max_docs_per_block=None):
     """Partition tokenized rows globally, then pack each length bucket."""
     dp_started = time.perf_counter()
     if os.environ.get('RANK', '0') in ('0', '-1'):
@@ -408,7 +462,8 @@ def _pack_tokenized_buckets(samples, lengths, seq_bucket, packing_batch_size,
 
         def pack_batch(batch):
             packed = _best_fit_pack(
-                batch['input_ids'], restore_labels(batch), block_length, pad_token_id
+                batch['input_ids'], restore_labels(batch), block_length, pad_token_id,
+                max_docs_per_block=max_docs_per_block,
             )
             return encode_cache(packed, packed=True, sft='loss_mask' in features)
 
@@ -579,12 +634,42 @@ class SFTDataset(Dataset):
     def __init__(self, jsonl_path, tokenizer, max_length=1024, packing=False,
                  packing_batch_size=1000, packing_seed=42, packing_mode='fixed',
                  seq_bucket=2, packing_num_proc=1, bucket_gpu_memory_gb=16.0,
-                 sample_indices=None, bucket_token_budget_override=None):
+                 sample_indices=None, bucket_token_budget_override=None,
+                 empty_think_ratio=None, mask_empty_think=False,
+                 add_system_ratio=None, discard_overlength=None,
+                 max_docs_per_block=None):
         super().__init__()
         self.tokenizer = tokenizer
         self.max_length = max_length
         self.bos_id = tokenizer(f'{tokenizer.bos_token}assistant\n', add_special_tokens=False).input_ids
         self.eos_id = tokenizer(f'{tokenizer.eos_token}\n', add_special_tokens=False).input_ids
+        eff_empty_think_ratio = (
+            float(os.environ.get("INSTINCT_EMPTY_THINK_RATIO", 0.2))
+            if empty_think_ratio is None else float(empty_think_ratio)
+        )
+        eff_add_system_ratio = (
+            float(os.environ.get("INSTINCT_ADD_SYSTEM_RATIO", 0.2))
+            if add_system_ratio is None else float(add_system_ratio)
+        )
+        eff_mask_empty_think = bool(mask_empty_think)
+        eff_discard_overlength = (
+            (packing_mode == 'bucket') if discard_overlength is None else bool(discard_overlength)
+        )
+        eff_max_docs = int(max_docs_per_block) if max_docs_per_block is not None else None
+        if eff_max_docs is not None and eff_max_docs < 1:
+            raise ValueError("max_docs_per_block must be >= 1")
+        self.empty_think_ratio = eff_empty_think_ratio
+        self.mask_empty_think = eff_mask_empty_think
+        self.add_system_ratio = eff_add_system_ratio
+        self.max_docs_per_block = eff_max_docs
+        self.empty_think_ids = (
+            tokenizer('<think>\n\n</think>\n\n', add_special_tokens=False).input_ids
+            if eff_mask_empty_think else None
+        )
+        think_open_ids = tokenizer('<think>', add_special_tokens=False).input_ids if eff_mask_empty_think else []
+        think_close_ids = tokenizer('</think>', add_special_tokens=False).input_ids if eff_mask_empty_think else []
+        self.think_open_id = think_open_ids[0] if len(think_open_ids) == 1 else None
+        self.think_close_id = think_close_ids[0] if len(think_close_ids) == 1 else None
         if packing:
             from scripts.data_loader.managed_cache import load_managed
             managed = load_managed('sft', dict(
@@ -593,7 +678,12 @@ class SFTDataset(Dataset):
                 packing_mode=packing_mode, seq_bucket=seq_bucket,
                 packing_num_proc=packing_num_proc, bucket_gpu_memory_gb=bucket_gpu_memory_gb,
                 sample_indices=sample_indices,
-                bucket_token_budget_override=bucket_token_budget_override))
+                bucket_token_budget_override=bucket_token_budget_override,
+                empty_think_ratio=eff_empty_think_ratio,
+                mask_empty_think=eff_mask_empty_think,
+                add_system_ratio=eff_add_system_ratio,
+                discard_overlength=eff_discard_overlength,
+                max_docs_per_block=eff_max_docs))
             if managed is not None:
                 self.samples, metadata = managed
                 self.__dict__.update(metadata)
@@ -641,7 +731,12 @@ class SFTDataset(Dataset):
                         'packing_seed': packing_seed,
                         'bos_id': self.bos_id,
                         'eos_id': self.eos_id,
-                        'discard_overlength': True,
+                        'discard_overlength': eff_discard_overlength,
+                        'empty_think_ratio': eff_empty_think_ratio,
+                        'add_system_ratio': eff_add_system_ratio,
+                        'empty_think_ids': self.empty_think_ids,
+                        'think_open_id': self.think_open_id,
+                        'think_close_id': self.think_close_id,
                     },
                     remove_columns=self.samples.column_names,
                     features=compact_features(tokenizer, packed=False, sft=True),
@@ -668,6 +763,7 @@ class SFTDataset(Dataset):
                     packing_batch_size, pad_token_id, compact_features(tokenizer, packed=True, sft=True), 'SFT',
                     packing_num_proc, bucket_gpu_memory_gb, packing_seed,
                     bucket_token_budget_override=bucket_token_budget_override,
+                    max_docs_per_block=eff_max_docs,
                 )
                 release_intermediate(token_cache_files)
             else:
@@ -682,9 +778,16 @@ class SFTDataset(Dataset):
                     tokenized = _tokenize_sft_batch(
                         batch, indices, tokenizer, max_length, packing_seed,
                         self.bos_id, self.eos_id,
+                        discard_overlength=eff_discard_overlength,
+                        empty_think_ratio=eff_empty_think_ratio,
+                        add_system_ratio=eff_add_system_ratio,
+                        empty_think_ids=self.empty_think_ids,
+                        think_open_id=self.think_open_id,
+                        think_close_id=self.think_close_id,
                     )
                     return encode_cache(_best_fit_pack(
-                        tokenized['input_ids'], tokenized['labels'], max_length, pad_token_id
+                        tokenized['input_ids'], tokenized['labels'], max_length, pad_token_id,
+                        max_docs_per_block=eff_max_docs,
                     ), packed=True, sft=True)
 
                 _reserve_dataset_transform(self.samples)
@@ -700,9 +803,12 @@ class SFTDataset(Dataset):
                 )
                 _lease_dataset_cache(self.samples)
                 release_intermediate(raw_cache_files)
+                kept_docs = sum(len(seg) for seg in self.samples['segment_lengths']) if len(self.samples) else 0
+                self.discarded_long_sample_count = max(0, raw_count - kept_docs)
+                packing_raw_count = kept_docs
                 self.bucket_ranges = [{
                     'start': 0, 'end': len(self.samples), 'max_length': max_length,
-                    'blocks': len(self.samples), 'raw_samples': raw_count,
+                    'blocks': len(self.samples), 'raw_samples': kept_docs,
                 }]
             _print_packing_stats(
                 'sft', packing_raw_count, self.samples, self.bucket_ranges,

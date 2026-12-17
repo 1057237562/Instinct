@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Instinct Chat</title>
+  <link rel="stylesheet" href="chat.css">
+  <script defer src="icons.js"></script>
+  <script defer src="chat.js"></script>
+</head>
+<body>
+  <aside>
+    <div class="brand" data-tauri-drag-region>
+      <img src="mark.svg" alt="">Instinct
+      <button class="icon" id="collapse" title="Hide sidebar" data-icon="sidebar"></button>
+    </div>
+    <nav>
+      <button id="new" data-icon="plus">New chat <kbd>Ctrl N</kbd></button>
+      <button id="search" data-icon="search">Search chats <kbd>Ctrl K</kbd></button>
+      <button id="tools" data-icon="tools">Agent tools</button>
+    </nav>
+    <div class="section">Recent</div>
+    <div id="recent"></div>
+    <div class="side-bottom">
+      <button id="settings" data-icon="settings">Settings</button>
+      <button id="runtime" title="Manage local models">
+        <span class="device" data-icon="device"></span>
+        <span>Local workspace<small id="status">Starting…</small></span>
+        <span data-icon="right"></span>
+      </button>
+    </div>
+  </aside>
+  <main>
+    <header data-tauri-drag-region>
+      <button id="expand" class="icon" title="Show sidebar" data-icon="sidebar"></button>
+      <button id="model" title="Select local model"><span id="modelName">Instinct</span><span data-icon="down"></span></button>
+      <span data-tauri-drag-region class="spacer"></span>
+      <button id="more" class="icon" title="Chat options" data-icon="more" hidden></button>
+      <button id="theme" class="icon" title="Switch theme" data-icon="moon"></button>
+      <div class="window-controls">
+        <button id="minimize" title="Minimize" data-icon="min"></button>
+        <button id="maximize" title="Maximize or restore" data-icon="max"></button>
+        <button id="close" title="Close" data-icon="x"></button>
+      </div>
+    </header>
+    <section id="thread" tabindex="0" aria-label="Conversation" hidden><div id="messages"></div></section>
+    <section id="entry">
+      <div class="welcome">
+        <img src="flight.svg" alt="">
+        <h1>How can I help you today?</h1>
+      </div>
+      <div id="composer">
+        <div id="attachments"></div>
+        <textarea id="prompt" rows="1" aria-label="Message Instinct" placeholder="Message Instinct…" autofocus></textarea>
+        <div class="actions">
+          <input type="file" id="file" accept=".txt,.md,.csv,.json,.jsonl,.py,.rs,.html,.css,.js,.ts,.toml,.yaml,.yml,.log" multiple hidden>
+          <button id="attach" class="icon" title="Attach text or code files" data-icon="plus"></button>
+          <button id="agent" data-icon="bot" aria-pressed="false" title="Use local tools">Agent</button>
+          <button id="think" data-icon="think" aria-pressed="false" title="Enable model reasoning">Think</button>
+          <span class="spacer"></span>
+          <button id="tune" class="icon" title="Generation settings" data-icon="sliders"></button>
+          <button id="send" class="icon" title="Send message" data-icon="up"></button>
+        </div>
+      </div>
+      <div id="suggestions">
+        <button data-icon="code" data-prompt="Help me write a function that ">Write code</button>
+        <button data-icon="pen" data-prompt="Help me draft a message about ">Help me write</button>
+        <button data-icon="idea" data-prompt="Brainstorm some creative ideas for ">Brainstorm</button>
+        <button data-icon="list" data-prompt="Make a step-by-step plan for " data-agent>Make a plan</button>
+      </div>
+    </section>
+    <footer><span data-icon="shield"></span>Runs locally on your device</footer>
+  </main>
+  <dialog id="models">
+    <h2>Local models</h2>
+    <p>Select a checkpoint to load on your next message.</p>
+    <input type="search" id="modelFilter" placeholder="Filter checkpoints" aria-label="Filter checkpoints">
+    <div class="scroll" id="weights"></div>
+    <p id="backend"></p>
+    <div class="row">
+      <button id="refresh" data-icon="refresh">Refresh</button>
+      <span class="spacer"></span>
+      <button id="unload" disabled>Unload model</button>
+    </div>
+  </dialog>
+  <dialog id="library">
+    <h2>Search chats</h2>
+    <input id="query" type="search" placeholder="Search messages and titles" aria-label="Search messages and titles">
+    <div class="scroll" id="results"></div>
+  </dialog>
+  <dialog id="toolbox">
+    <h2>Agent tools</h2>
+    <p>Agent can call these tools during a reply. Expand each action in the conversation to inspect its result.</p>
+    <div id="permissions"></div>
+    <div class="row"><span class="spacer"></span><button class="primary" id="useAgent">Enable Agent</button></div>
+  </dialog>
+  <dialog id="preferences">
+    <h2>Settings</h2>
+    <div id="controls"></div>
+    <label>Show token speed <input type="checkbox" id="speed"></label>
+    <p>Chats are saved on this device. Attached files stay in memory until you close the app. Messages and tool results can contain excerpts.</p>
+    <div class="row"><button id="reset">Restore defaults</button><span class="spacer"></span><button data-dismiss class="primary">Done</button></div>
+  </dialog>
+  <dialog id="options">
+    <h2>Chat options</h2>
+    <input id="rename" maxlength="90" aria-label="Chat name">
+    <div class="row">
+      <button id="delete" class="danger" data-icon="trash">Delete</button>
+      <button id="export" data-icon="download">Export</button>
+      <span class="spacer"></span><button id="save" class="primary">Rename</button>
+    </div>
+  </dialog>
+  <dialog id="confirm">
+    <h2>Delete this chat?</h2>
+    <p>This removes the conversation and its attached files from this device.</p>
+    <div class="row"><span class="spacer"></span><button data-dismiss>Cancel</button><button id="remove" class="danger">Delete chat</button></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

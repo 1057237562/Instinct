@@ -250,6 +250,31 @@ fn detect_rstar_lang(
     ("py", "python")
 }
 
+fn has_cpp_leak(text: &str) -> bool {
+    text.contains("#include <")
+        || text.contains("#include \"")
+        || text.contains("using namespace std")
+        || text.contains("std::vector<")
+        || text.contains("std::cout")
+        || text.contains("std::cin")
+        || text.contains("int main(")
+}
+
+fn has_py_exec_or_test_signal(text: &str) -> bool {
+    text.contains("assert ")
+        || text.contains("assert(")
+        || text.contains("def test_")
+        || text.contains("unittest")
+        || text.contains("pytest")
+        || text.contains(">>> ")
+        || text.contains("assertEqual(")
+        || text.contains("assertTrue(")
+        || text.contains("assertRaises(")
+        || text.contains("# Output:")
+        || text.contains("# Expected:")
+        || text.contains("Traceback (most recent")
+}
+
 struct FinishedWriter {
     kept_rows: u64,
     kept_tokens: u64,
@@ -551,8 +576,37 @@ fn process_parquet(job: &ShardJob, decontam: &DecontamIndex) -> Result<ShardStat
                         writer.reject("missing_content");
                         continue;
                     };
+                    if job.lang == "py" && has_cpp_leak(text) {
+                        writer.reject("cpp_leak");
+                        continue;
+                    }
                     let sid = get_str(c_uuid, i).unwrap_or("");
                     writer.try_emit(job, decontam, text, None, sid, &job.lang, &job.license, true)?;
+                }
+            }
+            "ultradata_l3_unittest_trace" => {
+                let c_full = col_by_name("full_content");
+                let c_content = col_by_name("content");
+                let c_uuid = col_by_name("uuid");
+                for i in 0..n {
+                    input_rows += 1;
+                    let text = get_str(c_full, i)
+                        .filter(|s| !s.trim().is_empty())
+                        .or_else(|| get_str(c_content, i));
+                    let Some(text) = text else {
+                        writer.reject("missing_content");
+                        continue;
+                    };
+                    if has_cpp_leak(text) {
+                        writer.reject("cpp_leak");
+                        continue;
+                    }
+                    if !has_py_exec_or_test_signal(text) {
+                        writer.reject("no_exec_or_test_signal");
+                        continue;
+                    }
+                    let sid = get_str(c_uuid, i).unwrap_or("");
+                    writer.try_emit(job, decontam, text, None, sid, "py", &job.license, true)?;
                 }
             }
             "finemath" => {
@@ -585,10 +639,11 @@ fn process_parquet(job: &ShardJob, decontam: &DecontamIndex) -> Result<ShardStat
                 let c_text = col_by_name("text");
                 let c_lang = col_by_name("lang");
                 let c_url = col_by_name("url");
+                let py_only = job.lang == "py";
                 for i in 0..n {
                     input_rows += 1;
                     if let Some(lang) = get_str(c_lang, i) {
-                        if !lang.is_empty() && lang != "en" {
+                        if !lang.is_empty() && lang != "en" && (!py_only || lang != "python") {
                             writer.reject("wrong_language");
                             continue;
                         }
@@ -597,8 +652,27 @@ fn process_parquet(job: &ShardJob, decontam: &DecontamIndex) -> Result<ShardStat
                         writer.reject("missing_text");
                         continue;
                     };
+                    if py_only {
+                        if has_cpp_leak(text) {
+                            writer.reject("cpp_leak");
+                            continue;
+                        }
+                        if !text.contains("def ") && !text.contains("import ") && !text.contains("print(") {
+                            writer.reject("non_python_megamath");
+                            continue;
+                        }
+                    }
                     let sid = get_str(c_url, i).unwrap_or("");
-                    writer.try_emit(job, decontam, text, None, sid, "en", &job.license, false)?;
+                    writer.try_emit(
+                        job,
+                        decontam,
+                        text,
+                        None,
+                        sid,
+                        if py_only { "py" } else { "en" },
+                        &job.license,
+                        py_only,
+                    )?;
                 }
             }
             "opencodereasoning" => {
@@ -626,18 +700,30 @@ fn process_parquet(job: &ShardJob, decontam: &DecontamIndex) -> Result<ShardStat
                         .filter(|s| !s.trim().is_empty());
                     if let Some(clean_out) = clean_out_opt {
                         let full = format!("### Problem\n{}\n\n{}", inp.trim(), clean_out);
+                        if job.lang == "py" && has_cpp_leak(&full) {
+                            writer.reject("cpp_leak");
+                            continue;
+                        }
                         // Check token budget before emitting; if reasoning trace > max_tokens, fall back to clean Problem + Solution
                         let len = encode_v3_token_count(full.as_str()).unwrap_or(usize::MAX);
                         if len <= job.max_tokens {
                             emitted = writer.try_emit(job, decontam, &full, None, sid, "py", lic, true)?;
                         } else if let Some(sol) = get_str(c_sol, i).filter(|s| !s.trim().is_empty()) {
                             let compact = format!("### Problem\n{}\n\n### Solution\n```python\n{}\n```", inp.trim(), sol.trim());
+                            if job.lang == "py" && has_cpp_leak(&compact) {
+                                writer.reject("cpp_leak");
+                                continue;
+                            }
                             emitted = writer.try_emit(job, decontam, &compact, None, sid, "py", lic, true)?;
                         } else {
                             writer.reject("above_max_tokens");
                         }
                     } else if let Some(sol) = get_str(c_sol, i).filter(|s| !s.trim().is_empty()) {
                         let compact = format!("### Problem\n{}\n\n### Solution\n```python\n{}\n```", inp.trim(), sol.trim());
+                        if job.lang == "py" && has_cpp_leak(&compact) {
+                            writer.reject("cpp_leak");
+                            continue;
+                        }
                         emitted = writer.try_emit(job, decontam, &compact, None, sid, "py", lic, true)?;
                     } else {
                         writer.reject("missing_output");
@@ -698,20 +784,33 @@ fn process_parquet(job: &ShardJob, decontam: &DecontamIndex) -> Result<ShardStat
                         .filter(|s| !s.trim().is_empty())
                         .map(strip_think_tags)
                         .filter(|s| !s.trim().is_empty());
+                    let out_lang = if job.lang == "py" { "py" } else { "multi" };
                     if let Some(clean_r1) = clean_r1_opt {
                         let full = format!("### Problem\n{}\n\n{}", q.trim(), clean_r1);
+                        if job.lang == "py" && has_cpp_leak(&full) {
+                            writer.reject("cpp_leak");
+                            continue;
+                        }
                         let len = encode_v3_token_count(full.as_str()).unwrap_or(usize::MAX);
                         if len <= job.max_tokens {
-                            emitted = writer.try_emit(job, decontam, &full, None, sid, "multi", lic, true)?;
+                            emitted = writer.try_emit(job, decontam, &full, None, sid, out_lang, lic, true)?;
                         } else if let Some(sol) = get_str(c_sol, i).filter(|s| !s.trim().is_empty()) {
                             let compact = format!("### Problem\n{}\n\n### Solution\n{}", q.trim(), sol.trim());
-                            emitted = writer.try_emit(job, decontam, &compact, None, sid, "multi", lic, true)?;
+                            if job.lang == "py" && has_cpp_leak(&compact) {
+                                writer.reject("cpp_leak");
+                                continue;
+                            }
+                            emitted = writer.try_emit(job, decontam, &compact, None, sid, out_lang, lic, true)?;
                         } else {
                             writer.reject("above_max_tokens");
                         }
                     } else if let Some(sol) = get_str(c_sol, i).filter(|s| !s.trim().is_empty()) {
                         let compact = format!("### Problem\n{}\n\n### Solution\n{}", q.trim(), sol.trim());
-                        emitted = writer.try_emit(job, decontam, &compact, None, sid, "multi", lic, true)?;
+                        if job.lang == "py" && has_cpp_leak(&compact) {
+                            writer.reject("cpp_leak");
+                            continue;
+                        }
+                        emitted = writer.try_emit(job, decontam, &compact, None, sid, out_lang, lic, true)?;
                     } else {
                         writer.reject("missing_solution");
                     }
@@ -962,6 +1061,72 @@ fn process_parquet(job: &ShardJob, decontam: &DecontamIndex) -> Result<ShardStat
                     writer.try_emit(job, decontam, text, None, sid, "en", &job.license, false)?;
                 }
             }
+            "kodcode_4o" => {
+                let c_id = col_by_name("question_id");
+                let c_q = col_by_name("question");
+                let c_sol = col_by_name("4o_solution").or_else(|| col_by_name("solution"));
+                let c_test = col_by_name("test_code");
+                let c_corr = col_by_name("4o_correctness");
+                for i in 0..n {
+                    input_rows += 1;
+                    // Strict UTF-8 string "True" check
+                    if get_str(c_corr, i) != Some("True") {
+                        writer.reject("not_4o_correct");
+                        continue;
+                    }
+                    let (Some(q), Some(sol)) = (
+                        get_str(c_q, i).filter(|s| !s.trim().is_empty()),
+                        get_str(c_sol, i).filter(|s| !s.trim().is_empty()),
+                    ) else {
+                        writer.reject("missing_q_or_sol");
+                        continue;
+                    };
+                    if is_placeholder_problem(q) {
+                        writer.reject("placeholder_question");
+                        continue;
+                    }
+                    let sid = get_str(c_id, i).unwrap_or("");
+                    let text = match get_str(c_test, i).filter(|s| !s.trim().is_empty()) {
+                        Some(t) => format!(
+                            "### Problem\n{}\n\n### Solution\n```python\n{}\n```\n\n### Unit Tests\n```python\n{}\n```",
+                            q.trim(),
+                            sol.trim(),
+                            t.trim()
+                        ),
+                        None => format!(
+                            "### Problem\n{}\n\n### Solution\n```python\n{}\n```",
+                            q.trim(),
+                            sol.trim()
+                        ),
+                    };
+                    writer.try_emit(job, decontam, &text, None, sid, "py", &job.license, true)?;
+                }
+            }
+            "numinamath_valid" => {
+                let c_prob = col_by_name("problem");
+                let c_sol = col_by_name("solution");
+                let c_pv = col_by_name("problem_is_valid");
+                let c_sv = col_by_name("solution_is_valid");
+                let c_src = col_by_name("source");
+                for i in 0..n {
+                    input_rows += 1;
+                    // Strict UTF-8 string "Yes" validation!
+                    if get_str(c_pv, i) != Some("Yes") || get_str(c_sv, i) != Some("Yes") {
+                        writer.reject("invalid_numinamath");
+                        continue;
+                    }
+                    let (Some(prob), Some(sol)) = (
+                        get_str(c_prob, i).filter(|s| !s.trim().is_empty()),
+                        get_str(c_sol, i).filter(|s| !s.trim().is_empty()),
+                    ) else {
+                        writer.reject("missing_prob_or_sol");
+                        continue;
+                    };
+                    let sid = format!("{}:{}", get_str(c_src, i).unwrap_or("numina"), input_rows);
+                    let text = format!("### Problem\n{}\n\n### Solution\n{}", prob.trim(), sol.trim());
+                    writer.try_emit(job, decontam, &text, None, &sid, "en", &job.license, false)?;
+                }
+            }
             "fineweb_zh" => {
                 let c_text = col_by_name("text");
                 for i in 0..n {
@@ -998,14 +1163,73 @@ fn process_parquet(job: &ShardJob, decontam: &DecontamIndex) -> Result<ShardStat
     })
 }
 
+fn process_commitpackft_jsonl(job: &ShardJob, decontam: &DecontamIndex) -> Result<ShardStats> {
+    let t0 = Instant::now();
+    let f = File::open(&job.input_path)
+        .with_context(|| format!("open {:?}", job.input_path))?;
+    let reader = BufReader::with_capacity(4 * 1024 * 1024, f);
+    let mut writer = RecordWriter::new(&job.output_zst)?;
+    let mut input_rows = 0u64;
+
+    for line_res in reader.lines() {
+        let ln = line_res?;
+        if ln.trim().is_empty() {
+            continue;
+        }
+        input_rows += 1;
+        let Ok(v) = serde_json::from_str::<Value>(&ln) else {
+            writer.reject("bad_json");
+            continue;
+        };
+        let old_c = v.get("old_contents").and_then(|x| x.as_str()).unwrap_or("").trim();
+        let new_c = v.get("new_contents").and_then(|x| x.as_str()).unwrap_or("").trim();
+        let subj = v.get("subject").and_then(|x| x.as_str()).unwrap_or("").trim();
+        let fname = v.get("new_file").and_then(|x| x.as_str()).unwrap_or("module.py");
+        let commit = v.get("commit").and_then(|x| x.as_str()).unwrap_or("");
+        let lic = v.get("license").and_then(|x| x.as_str()).unwrap_or(&job.license);
+        if old_c.len() < 80 || new_c.len() < 80 || old_c == new_c || subj.len() < 6 {
+            writer.reject("trivial_commit");
+            continue;
+        }
+        let text = format!(
+            "### File: {fname}\n### Change Request\n{subj}\n\n### Before\n```python\n{old_c}\n```\n\n### After\n```python\n{new_c}\n```"
+        );
+        let sid = if commit.is_empty() {
+            format!("cpft:{input_rows}")
+        } else {
+            commit.to_string()
+        };
+        writer.try_emit(job, decontam, &text, None, &sid, "py", lic, true)?;
+    }
+
+    let fin = writer.finish()?;
+    Ok(ShardStats {
+        component_id: job.component_id.clone(),
+        stage: job.stage.clone(),
+        domain: job.domain.clone(),
+        adapter: job.adapter.clone(),
+        upstream_path: job.upstream_path.clone(),
+        output_zst: job.output_zst.display().to_string(),
+        output_sha256: fin.sha256,
+        input_rows,
+        kept_rows: fin.kept_rows,
+        kept_tokens: fin.kept_tokens,
+        hydrated_rows: 0,
+        rejections: fin.rejections,
+        length_buckets: fin.length_buckets,
+        length_bucket_tokens: fin.length_bucket_tokens,
+        elapsed_secs: t0.elapsed().as_secs_f64(),
+    })
+}
+
 pub fn run_batch(jobs: &[ShardJob], decontam: &DecontamIndex) -> Result<Vec<ShardStats>> {
     let results: Vec<Result<ShardStats>> = jobs
         .par_iter()
         .map(|job| {
-            let stats = if job.adapter == "stackv2_edu" {
-                process_stackv2_gz(job, decontam)?
-            } else {
-                process_parquet(job, decontam)?
+            let stats = match job.adapter.as_str() {
+                "stackv2_edu" => process_stackv2_gz(job, decontam)?,
+                "commitpackft_py" => process_commitpackft_jsonl(job, decontam)?,
+                _ => process_parquet(job, decontam)?,
             };
             if let Some(p) = job.stats_json.parent() {
                 fs::create_dir_all(p)?;

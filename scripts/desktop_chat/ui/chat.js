@@ -1,0 +1,482 @@
+'use strict';
+
+const $ = id => document.getElementById(id);
+const {core, event, window: appWindow} = window.__TAURI__;
+const win = appWindow.getCurrentWindow();
+const defaults = {temperature:.7, penalty:1, maxTokens:2048, historySize:6, speed:false};
+const groups = {
+  math:['Calculator','Evaluate arithmetic expressions.'],
+  clock:['Date and time','Look up local time or another time zone.'],
+  files:['Read and search','Find passages in files attached to this chat.'],
+  plan:['Task planning','Create checklists and mark progress.'],
+  notes:['Create notes','Prepare Markdown files for you to save.']
+};
+const names = {calculate_math:'Calculate', get_current_time:'Get time', search_files:'Search attachments',
+  read_file:'Read attachment', update_plan:'Task plan', create_note:'Create note'};
+const prefs = {...defaults, enabled:Object.keys(groups), ...JSON.parse(localStorage.getItem('settings') || '{}')};
+const chats = JSON.parse(localStorage.getItem('chats') || '[]');
+const drafts = new Map(), attachments = new Map();
+let chat, models = [], busy = false, current, toastTimer;
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function button(text, action, image) {
+  const node = el('button', text);
+  if (image) node.prepend(icon(image));
+  node.onclick = action;
+  return node;
+}
+function toast(message) {
+  $('toast').textContent = message;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').hidden = true, 4600);
+}
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch { toast('Local storage is full. Export your chat before closing.'); }
+}
+const settings = () => save('settings', prefs);
+const persist = () => save('chats', chats);
+
+$('minimize').onclick = () => win.minimize();
+$('maximize').onclick = () => win.toggleMaximize();
+$('close').onclick = () => win.close();
+$('expand').onclick = $('collapse').onclick = () => document.body.classList.toggle('compact');
+function theme() {
+  document.documentElement.classList.toggle('dark', !!prefs.dark);
+  $('theme').replaceChildren(icon(prefs.dark ? 'sun' : 'moon'));
+}
+$('theme').onclick = () => { prefs.dark = !prefs.dark; theme(); settings(); };
+theme();
+function openPanel(id) {
+  document.querySelector('dialog[open]')?.close();
+  $(id).showModal();
+}
+for (const dialog of document.querySelectorAll('dialog')) {
+  const close = button('', () => dialog.close(), 'x');
+  close.title = 'Close dialog';
+  close.className = 'dismiss icon';
+  dialog.append(close);
+  dialog.addEventListener('click', e => {
+    if (e.target.closest('[data-dismiss]')) dialog.close();
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+  });
+}
+document.querySelectorAll('button[title]').forEach(b => b.setAttribute('aria-label',b.title));
+
+function controls() {
+  $('controls').replaceChildren();
+  for (const [key, label, min, max, step] of [
+    ['temperature','Temperature',0,1.5,.05], ['penalty','Repetition penalty',1,1.5,.05],
+    ['maxTokens','Max reply tokens',128,16384,128], ['historySize','Previous turns',0,20,1]
+  ]) {
+    const row = el('label', label), input = el('input'), out = el('output', prefs[key]);
+    Object.assign(input,{type:'range', min, max, step, value:prefs[key]});
+    input.oninput = () => { out.textContent = input.value; prefs[key] = Number(input.value); settings(); };
+    row.append(input, out);
+    $('controls').append(row);
+  }
+  $('speed').checked = prefs.speed;
+}
+$('reset').onclick = () => { Object.assign(prefs, defaults); controls(); settings(); };
+$('speed').onchange = () => { prefs.speed = $('speed').checked; settings(); };
+$('settings').onclick = $('tune').onclick = () => { controls(); openPanel('preferences'); };
+$('preferences').onclose = () => { if (!busy) renderThread(); };
+
+function mode(id, on) {
+  if (id === 'agent' && on && !prefs.enabled.length) { $('tools').click(); return; }
+  chat[id] = on;
+  $(id).setAttribute('aria-pressed', on);
+  $('prompt').placeholder = chat.agent ? 'Give Instinct a task…' : 'Message Instinct…';
+  if (chat.turns.length) persist();
+}
+for (const key of ['think','agent']) $(key).onclick = () => mode(key, !chat[key]);
+$('tools').onclick = () => {
+  $('permissions').replaceChildren();
+  for (const [key,[title,description]] of Object.entries(groups)) {
+    const line = el('label'), titleNode = el('span',title), box = el('input');
+    titleNode.append(el('small',description));
+    Object.assign(box,{type:'checkbox', value:key, checked:prefs.enabled.includes(key)});
+    line.append(titleNode,box);
+    $('permissions').append(line);
+  }
+  $('useAgent').textContent = chat.agent ? 'Save tools' : 'Enable Agent';
+  openPanel('toolbox');
+};
+$('useAgent').onclick = () => {
+  prefs.enabled = Array.from($('permissions').querySelectorAll(':checked'), c => c.value);
+  mode('agent', !!prefs.enabled.length);
+  settings();
+  $('toolbox').close();
+};
+
+function modelLabel(path) {
+  if (!path) return 'Select model';
+  const name = path.split('/').pop().replace(/\.(pth|npz)$/i, '');
+  const version = name.match(/v[123](?!\d)/i)?.[0];
+  if (!version) return name;
+  const tag = /sft/i.test(name) ? ' · SFT' : /pretrain/i.test(name) ? ' · Base' : '';
+  return 'Instinct ' + version.toUpperCase() + tag;
+}
+function showModel() {
+  $('modelName').textContent = modelLabel(prefs.model);
+  $('model').title = prefs.model || 'Choose a model';
+  const list = $('weights');
+  list.replaceChildren();
+  for (const path of models.filter(p => p.toLowerCase().includes($('modelFilter').value.toLowerCase()))) {
+    const selected = prefs.model === path;
+    const row = button('', () => {
+      prefs.model = path; settings(); showModel(); $('models').close(); $('prompt').focus();
+    }, selected ? 'check' : 'device');
+    const details = el('span', modelLabel(path));
+    details.append(el('small',path));
+    row.append(details);
+    row.classList.toggle('active',selected);
+    row.disabled = busy;
+    list.append(row);
+  }
+  if (!list.childElementCount) list.append(el('p',models.length ? 'No matching checkpoints.' :
+    'Place local .pth weights with their JSON config or native .npz files in out/ or checkpoints/, then refresh.'));
+}
+$('modelFilter').oninput = showModel;
+$('runtime').onclick = $('model').onclick = () => {
+  $('modelFilter').value = '';
+  showModel(); openPanel('models');
+};
+$('refresh').onclick = () => send({op:'models'});
+$('unload').onclick = () => send({op:'unload'});
+
+function showList() {
+  $('recent').replaceChildren();
+  if (!chats.length) $('recent').append(el('p','Your chats will appear here.'));
+  for (const item of chats) {
+    const row = button('', () => selectChat(item), 'chat');
+    row.append(el('span',item.title));
+    row.classList.toggle('active',item === chat);
+    row.title = item.title;
+    row.disabled = busy;
+    $('recent').append(row);
+  }
+  $('more').hidden = !chat.turns.length;
+}
+function selectChat(next) {
+  if (busy) return;
+  if (chat?.turns.length) drafts.set(chat.id, $('prompt').value);
+  else if (chat) attachments.delete(chat.id);
+  chat = next || {id:crypto.randomUUID(), turns:[], agent:false, think:false};
+  $('prompt').value = drafts.get(chat.id) || '';
+  mode('agent',chat.agent && !!prefs.enabled.length);
+  mode('think',chat.think);
+  showList(); showFiles(); renderThread(); resize(); $('prompt').focus();
+}
+$('new').onclick = () => selectChat();
+$('search').onclick = () => { $('query').value = ''; search(); openPanel('library'); };
+$('query').oninput = search;
+function search() {
+  const query = $('query').value.trim().toLowerCase();
+  $('results').replaceChildren();
+  for (const item of chats) {
+    const text = item.turns.flatMap(t => [t.user, t.answer]).find(s => s?.toLowerCase().includes(query));
+    if (!text && !item.title.toLowerCase().includes(query)) continue;
+    const row = button('', () => { $('library').close(); selectChat(item); },'chat');
+    const block = el('span', item.title);
+    if (text) block.append(el('small',text.slice(0,105)));
+    row.append(block); $('results').append(row);
+  }
+  if (!$('results').childElementCount) $('results').append(el('p','No matching chats.'));
+}
+$('more').onclick = () => { $('rename').value = chat.title; openPanel('options'); };
+$('save').onclick = () => {
+  chat.title = $('rename').value.trim() || chat.title;
+  showList(); persist(); $('options').close();
+};
+$('rename').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('save').click(); };
+$('delete').onclick = () => openPanel('confirm');
+$('remove').onclick = () => {
+  chats.splice(chats.indexOf(chat),1);
+  attachments.delete(chat.id); drafts.delete(chat.id);
+  chat = null; persist(); $('confirm').close(); selectChat();
+};
+function download(filename,text) {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([text],{type:'text/markdown;charset=utf-8'}));
+  a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href),30000);
+}
+$('export').onclick = () => {
+  download('Instinct chat.md','# ' + chat.title + '\n\n' + chat.turns.map(
+    t => '## You\n\n' + t.user + '\n\n## Instinct\n\n' + t.answer).join('\n\n'));
+  $('options').close();
+};
+
+const files = () => attachments.get(chat.id) || [];
+function showFiles() {
+  $('attachments').replaceChildren();
+  for (const file of files()) {
+    const row = button('', () => {
+      attachments.set(chat.id, files().filter(f => f !== file)); showFiles(); resize();
+    },'file');
+    row.title = 'Remove ' + file.name; row.disabled = busy;
+    row.append(el('span',file.name,'clip'), icon('x'));
+    $('attachments').append(row);
+  }
+}
+async function attach(list) {
+  const owner = chat;
+  try {
+    const next = files().slice();
+    for (const file of list) {
+      if (file.size > 262144 || next.length >= 6) throw Error('Attach up to six files of 256 KiB each.');
+      if (next.some(item => item.name === file.name)) throw Error('That filename is already attached.');
+      const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+      if (text.includes('\0')) throw Error('Attach UTF-8 text or code files only.');
+      next.push({name:file.name, text});
+    }
+    if (owner === chat && !busy) {
+      attachments.set(chat.id, next); showFiles(); resize(); $('prompt').focus();
+    }
+  } catch (error) { toast(error.message); }
+}
+$('attach').onclick = () => $('file').click();
+$('file').onchange = () => { attach([...$('file').files]); $('file').value = ''; };
+document.ondragover = e => { e.preventDefault(); $('composer').classList.add('drag'); };
+document.ondragleave = () => $('composer').classList.remove('drag');
+document.ondrop = e => {
+  e.preventDefault(); $('composer').classList.remove('drag');
+  if (!busy) attach(e.dataTransfer.files);
+};
+
+// Model and file text are untrusted. Build DOM nodes for formatting and never
+// interpret HTML, external images, links or scripts from a response.
+function inline(node, text) {
+  for (const piece of text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/)) {
+    if (piece.startsWith('`') && piece.endsWith('`') && piece.length > 1) node.append(el('code',piece.slice(1,-1)));
+    else if (/^\*\*.+\*\*$/.test(piece)) node.append(el('strong',piece.slice(2,-2)));
+    else node.append(piece);
+  }
+}
+function markdown(node,text) {
+  let block, fence, code, thought;
+  for (const line of text.split('\n')) {
+    const ticks = line.match(/^\s*(`{3,}|~{3,})/);
+    if (fence) {
+      if (ticks && ticks[1].startsWith(fence)) { fence = null; block = null; }
+      else code.append(line+'\n');
+      continue;
+    }
+    if (thought) {
+      const end = line.indexOf('</think>');
+      if (end < 0) { thought.append(line+'\n'); continue; }
+      thought.append(line.slice(0,end));
+      thought = null; block = null;
+      inline(node,line.slice(end+8));
+      continue;
+    }
+    if (/^\s*<think>/.test(line)) {
+      const details = el('details');
+      thought = el('pre');
+      details.append(el('summary','Reasoning'),thought); node.append(details);
+      const rest = line.split('<think>')[1].split('</think>');
+      thought.append(rest[0]+'\n');
+      if (rest.length > 1) { thought = null; inline(node,rest[1]); }
+      continue;
+    }
+    if (ticks) { fence = ticks[1]; code = el('pre'); node.append(code); continue; }
+    if (!line.trim()) { block = null; continue; }
+    const heading = line.match(/^(#{1,6})\s+(.*)/);
+    const bullet = line.match(/^\s*([-*+]|\d+\.)\s+(.*)/);
+    if (heading) {
+      const h = el('h'+Math.min(4,1+heading[1].length));
+      inline(h,heading[2]); node.append(h); block = null;
+    } else if (bullet) {
+      const tag = bullet[1].length === 1 ? 'ul' : 'ol';
+      if (block?.localName !== tag) { block = el(tag); node.append(block); }
+      const li = el('li'); inline(li,bullet[2]); block.append(li);
+    } else {
+      if (block?.localName !== 'p') { block = el('p'); node.append(block); }
+      else block.append('\n');
+      inline(block,line);
+    }
+  }
+}
+function toolCard(node,tool) {
+  const details = el('details');
+  const title = names[tool.name] || tool.name || 'Tool request';
+  const summary = el('summary',title + (tool.error ? ' · Failed' : ' · Completed'));
+  if (tool.error) summary.className = 'error';
+  details.append(summary,el('pre',JSON.stringify({arguments:tool.arguments,result:tool.result},null,2)));
+  node.append(details);
+  if (tool.error) return;
+  if (tool.name === 'create_note') {
+    const file = button(tool.result.filename, () => download(tool.result.filename,tool.arguments.content),'download');
+    file.className = 'file';
+    node.append(file);
+  }
+  if (tool.name === 'update_plan') {
+    tool.result.steps.forEach((step,i) => node.append(el('div',(i < tool.result.completed ? '☑ ' : '☐ ')+ step)));
+  }
+}
+function turnNode(turn, last) {
+  const row = el('div',null,'turn'), reply = el('div',null,'reply');
+  const user = el('div',turn.user,'user');
+  if (turn.files.length) user.append(el('small',turn.files.join(' · ')));
+  const author = el('div',null,'author'), mark = el('img');
+  mark.src = 'mark.svg'; mark.alt = '';
+  author.append(mark,'Instinct',el('small',turn.agent ? 'Agent' : ''));
+  reply.append(author);
+  row.append(user,reply);
+  for (const part of turn.parts) {
+    if (part.tool) toolCard(reply,part.tool);
+    else markdown(reply,part.text);
+  }
+  if (turn.error) reply.append(el('div',turn.error,'error'));
+  if (turn.cancelled) reply.append(el('small','Stopped'));
+  if (last && busy) {
+    reply.append(el('div',turn.status || 'Generating…','pending'));
+  } else {
+    const actions = el('div',null,'row');
+    if (turn.answer) actions.append(button('Copy',async () => {
+      try { await navigator.clipboard.writeText(turn.answer); toast('Copied'); }
+      catch { toast('Select the reply and press Ctrl C to copy.'); }
+    },'copy'));
+    if (last) actions.append(button('Regenerate',() => submit(turn),'refresh'));
+    if (prefs.speed && turn.stats) actions.append(el('span',turn.stats.tokens+' tokens · '+
+      turn.stats.tokens_per_second.toFixed(1)+' tokens/s'));
+    reply.append(actions);
+  }
+  return row;
+}
+function renderThread() {
+  const filled = !!chat.turns.length;
+  document.querySelector('main').classList.toggle('filled',filled);
+  $('thread').hidden = !filled;
+  $('messages').replaceChildren(...chat.turns.map((t,i) => turnNode(t,i === chat.turns.length-1)));
+  $('thread').scrollTop = $('thread').scrollHeight;
+}
+function updateLast() {
+  const thread = $('thread'), row = $('messages').lastElementChild;
+  const follow = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 72;
+  const next = turnNode(current,true);
+  const expanded = [...row.querySelectorAll('details')].map(node => node.open);
+  next.querySelectorAll('details').forEach((node,i) => node.open = !!expanded[i]);
+  row.replaceWith(next);
+  if (follow) thread.scrollTop = thread.scrollHeight;
+}
+
+function resize() {
+  const area = $('prompt');
+  area.style.height = 'auto';
+  area.style.height = area.scrollHeight+'px';
+  $('send').disabled = !busy && !area.value.trim() && !files().length;
+}
+function setBusy(value) {
+  busy = value;
+  for (const id of ['new','search','more','prompt','agent','think','attach','tools','model','runtime']) $(id).disabled = value;
+  $('send').replaceChildren(icon(busy ? 'stop' : 'up'));
+  $('send').title = busy ? 'Stop generating' : 'Send message';
+  $('send').setAttribute('aria-label',$('send').title);
+  showList(); showFiles(); resize();
+}
+function submit(retry) {
+  if (busy) return;
+  if (!prefs.model) { $('model').click(); return; }
+  const user = retry?.user || $('prompt').value.trim() || (files().length ? 'Summarize the attached files.' : '');
+  if (!user) return;
+  if (chat.agent && files().length && !prefs.enabled.includes('files')) {
+    toast('Enable Read and search in Agent tools to use attachments.'); return;
+  }
+  if (retry) chat.turns.pop();
+  else { $('prompt').value = ''; drafts.delete(chat.id); }
+  const history = chat.turns.filter(t => t.answer && !t.error && !t.cancelled)
+    .slice(-prefs.historySize).map(t => ({user:t.user, answer:t.answer}));
+  current = {user, files:files().map(f => f.name), parts:[], answer:'', agent:chat.agent, status:'Starting…'};
+  chat.turns.push(current);
+  if (!chat.title) chat.title = user.replace(/\s+/g,' ').slice(0,55);
+  if (chats.includes(chat)) chats.splice(chats.indexOf(chat),1);
+  chats.unshift(chat);
+  setBusy(true); renderThread(); persist();
+  send({op:'generate', text:user, history, files:files(), model:prefs.model,
+    tools:chat.agent ? prefs.enabled : [], thinking:chat.think,
+    temperature:prefs.temperature, penalty:prefs.penalty, maxTokens:prefs.maxTokens, historySize:prefs.historySize});
+}
+function finish(error, result = {}) {
+  if (!busy) { if (error) toast(error); return; }
+  current.answer = current.parts.filter(p => p.text).map(p => p.text).join('\n\n').trim();
+  current.error = error;
+  current.stats = result.stats;
+  current.cancelled = result.cancelled;
+  if (!error && !current.cancelled && !current.parts.some(p => p.tool || p.text?.trim())) {
+    current.error = 'The model returned no text. Try a chat checkpoint or regenerate.';
+  }
+  delete current.status;
+  setBusy(false); updateLast(); persist(); $('prompt').focus();
+}
+async function send(request) {
+  try { await core.invoke('send',{request}); }
+  catch (error) { $('status').textContent = 'Worker unavailable'; finish(String(error)); }
+}
+function handle(message) {
+  switch (message.event) {
+    case 'models':
+      models = message.paths;
+      if (!models.includes(prefs.model)) {
+        prefs.model = models.find(p => /sft/i.test(p) && /\.pth$/.test(p)) || models[0] || '';
+      }
+      if ($('unload').disabled) $('status').textContent = models.length ? 'On device' : 'No models found';
+      showModel(); break;
+    case 'unloaded':
+      $('status').textContent = 'On device'; $('unload').disabled = true; $('backend').textContent = ''; break;
+    case 'loading':
+      $('status').textContent = 'Loading model…'; current.status = 'Loading '+modelLabel(message.path)+'…'; updateLast(); break;
+    case 'ready':
+      $('status').textContent = message.device.toUpperCase() + ' · Model loaded';
+      $('backend').textContent = 'Loaded '+message.path+' · '+message.context+' context tokens'+(message.static ? ' · Static cache' : '');
+      $('unload').disabled = false;
+      current.status = 'Generating…'; updateLast(); break;
+    case 'text': {
+      const last = current.parts.at(-1);
+      if (last?.round === message.round) last.text = message.text;
+      else current.parts.push({round:message.round,text:message.text});
+      current.status = 'Generating…'; updateLast(); break;
+    }
+    case 'tool':
+      current.parts.push({tool:message.tool}); current.status = 'Working…'; updateLast(); break;
+    case 'done': finish(null,message); break;
+    case 'exit':
+      $('status').textContent = 'Worker unavailable';
+      finish('The inference worker exited. Check your Python environment and refresh models.'); break;
+    case 'error':
+      if ($('unload').disabled) $('status').textContent = 'Model not loaded';
+      finish(message.message); break;
+  }
+}
+$('prompt').oninput = resize;
+$('send').onclick = () => {
+  if (!busy) { submit(); return; }
+  current.status = 'Stopping…'; updateLast(); send({op:'stop'});
+};
+$('prompt').onkeydown = e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    e.preventDefault(); submit();
+  }
+};
+document.onkeydown = e => {
+  if (e.isComposing || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape' && busy) $('send').click();
+  if (!e.ctrlKey) return;
+  if (e.key.toLowerCase() === 'n') { e.preventDefault(); $('new').click(); }
+  if (e.key.toLowerCase() === 'k') { e.preventDefault(); $('search').click(); }
+};
+document.querySelectorAll('[data-prompt]').forEach(b => b.onclick = () => {
+  if (b.hasAttribute('data-agent')) mode('agent',true);
+  $('prompt').value = b.dataset.prompt; resize(); $('prompt').focus();
+});
+selectChat();
+event.listen('chat', ({payload}) => handle(payload)).then(() => send({op:'models'})).catch(e => toast(String(e)));

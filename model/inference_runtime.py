@@ -215,6 +215,10 @@ def refresh_fused_decode_projections(model) -> None:
     Preserves exact GPU buffer addresses so previously captured CUDA decode graphs
     remain valid across RLVR optimizer steps.
     """
+    if getattr(model, '_unfused_eval_released', False):
+        raise RuntimeError(
+            'Cannot refresh fused decode projections after release_unfused_eval_projections()'
+        )
     with torch.no_grad():
         for module in model.modules():
             w_qkv = getattr(module, '_fused_qkv_w', None)
@@ -228,6 +232,41 @@ def refresh_fused_decode_projections(model) -> None:
                 g_n = module._fused_gate_up_split
                 w_gu[:g_n].copy_(module.gate_proj.weight.data)
                 w_gu[g_n:].copy_(module.up_proj.weight.data)
+
+
+def release_unfused_eval_projections(model) -> int:
+    """Free redundant unfused Q/K/V and Gate/Up weight tensors during standalone read-only eval.
+
+    Only call on an eval-mode model that will never train, save checkpoints, or call
+    ``refresh_fused_decode_projections()``. Reclaims ~1.22 GiB VRAM on Instinct V3 1B.
+    Returns total bytes freed.
+    """
+    if model.training:
+        raise RuntimeError('release_unfused_eval_projections() requires model.eval()')
+    freed = 0
+    with torch.no_grad():
+        for module in model.modules():
+            if getattr(module, '_fused_qkv_w', None) is not None:
+                for proj in (module.q_proj, module.k_proj, module.v_proj):
+                    if proj.weight.numel() > 0:
+                        freed += proj.weight.numel() * proj.weight.element_size()
+                        proj.weight = nn.Parameter(
+                            torch.empty(0, dtype=proj.weight.dtype, device=proj.weight.device),
+                            requires_grad=False,
+                        )
+            if getattr(module, '_fused_gate_up_w', None) is not None:
+                for proj in (module.gate_proj, module.up_proj):
+                    if proj.weight.numel() > 0:
+                        freed += proj.weight.numel() * proj.weight.element_size()
+                        proj.weight = nn.Parameter(
+                            torch.empty(0, dtype=proj.weight.dtype, device=proj.weight.device),
+                            requires_grad=False,
+                        )
+    if freed:
+        model._unfused_eval_released = True
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    return freed
 
 
 def optimize_inference(model, mode='auto'):
@@ -270,6 +309,28 @@ def optimize_inference(model, mode='auto'):
         qkv_fused, gu_fused = install_fused_decode_projections(model)
         if qkv_fused or gu_fused:
             detail += f', {qkv_fused} fused-QKV, {gu_fused} fused-GateUp'
+    if (mode == 'auto' and type(model).__module__ == 'model.model_instinct'
+            and parameters.dtype in (torch.bfloat16, torch.float16)
+            and os.environ.get('INSTINCT_FUSED_DECODE_KERNELS', '1') != '0'):
+        try:
+            from model.inference_kernels import (
+                fused_add_rmsnorm,
+                fused_qk_norm_rope,
+                fused_qkv_norm_rope_store_mxfp8,
+            )
+        except ImportError:
+            pass
+        else:
+            trunk = getattr(model.model, 'original', model.model)
+            if (getattr(model.config, 'residual_type', 'standard') == 'standard'
+                    and not getattr(model.config, 'use_moe', False)):
+                trunk._fused_add_rmsnorm = fused_add_rmsnorm
+            for layer in trunk.layers:
+                attn = getattr(layer, 'self_attn', None)
+                if attn is not None and type(attn).__name__ == 'Attention':
+                    attn._fused_qk_norm_rope = fused_qk_norm_rope
+                    attn._fused_qkv_norm_rope_store_mxfp8 = fused_qkv_norm_rope_store_mxfp8
+            detail += ', fused-QKNormRoPE+AddNorm'
     _prime_traced_path(model)
     # Fixed-shape decode: generate() uses a preallocated in-place cache so every
     # step has the same shape, which is what the captured graph needs. Only

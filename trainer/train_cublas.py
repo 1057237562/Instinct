@@ -49,8 +49,8 @@ def parser():
     p.add_argument('--kv_cache_dtype',choices=['fp32','bf16','fp16','fp8_e4m3','fp8_e5m2'],default='fp32')
     p.add_argument('--fp8',choices=['auto','0','1'],default='auto')
     p.add_argument('--fp8_filter',choices=['auto','eligible'],default='eligible')
-    p.add_argument('--compute_profile',choices=['tensorwise','v2_mxfp8','v2_mxfp8_sft','v2_mxfp8_16k'],default='tensorwise',
-                   help='Native compute policy; v2_mxfp8 enables the validated SM120 V2 production path')
+    p.add_argument('--compute_profile',choices=['tensorwise','v2_mxfp8','v2_mxfp8_sft','v2_mxfp8_16k','v3_mxfp8_sft_16k'],default='tensorwise',
+                   help='Native compute policy; v2_mxfp8 enables the validated SM120 V2 production path; v3_mxfp8_sft_16k adds ckpt5 + fp32 momentum for 32 GiB 16K SFT')
     p.add_argument('--muon_mantissa',type=int,choices=[0,1],default=0)
     p.add_argument('--muon_momentum_dtype',choices=['fp32','bf16'],default='fp32')
     p.add_argument('--muon_batch_size',type=int,default=16)
@@ -64,6 +64,8 @@ def parser():
     p.add_argument('--lr_schedule',choices=['cosine','constant','linear','sqrt','reciprocal'],default='cosine')
     p.add_argument('--lr_min_ratio',type=float,default=.1)
     p.add_argument('--lr_decay_k',type=float,default=.4)
+    p.add_argument('--lr_warmup_ratio',type=float,default=0.,help='Dimensionless linear warmup fraction in [0, 1) (unit-invariant across token- and step-indexed schedules)')
+    p.add_argument('--lr_init_ratio',type=float,default=.1,help='Initial LR ratio relative to --learning_rate when --lr_warmup_ratio > 0')
     p.add_argument('--epochs',type=int,default=1);p.add_argument('--batch_size',type=int,default=32)
     p.add_argument('--accumulation_steps',type=int,default=8);p.add_argument('--max_seq_len',type=int,default=768)
     p.add_argument('--num_workers',type=int,default=8);p.add_argument('--prefetch_factor',type=int,default=2)
@@ -98,6 +100,9 @@ def parser():
     p.add_argument('--legacy_epochs',type=int)
     p.add_argument('--save_weight');p.add_argument('--lora_name');p.add_argument('--lora_rank',type=int,default=16)
     p.add_argument('--save_dir',default='./out');p.add_argument('--checkpoint_dir',default='./checkpoints')
+    p.add_argument('--milestone_dir',default=None,help='Optional directory for weights-only milestone .npz snapshots (e.g. /root/autodl-tmp/sft_snaps)')
+    p.add_argument('--milestone_fracs',default='',help='Comma-separated progress fractions in (0, 1) for weights-only snapshots, e.g. 0.85,0.90,0.95')
+    p.add_argument('--milestone_every_steps',type=int,default=0,help='Optional micro-step interval for weights-only snapshots into --milestone_dir')
     p.add_argument('--log_interval',type=int,default=10);p.add_argument('--save_interval',type=int,default=100)
     p.add_argument('--max_steps',type=int,default=0);p.add_argument('--use_wandb',action='store_true');p.add_argument('--wandb_project',default='Instinct-cuBLAS')
     p.add_argument('--peak_tflops',type=float,default=0.)
@@ -170,6 +175,18 @@ def read_config(args):
     z_loss_coef=getattr(args,'z_loss_coef',0.)
     if not math.isfinite(z_loss_coef) or z_loss_coef<0.:
         raise ValueError('z_loss_coef must be finite and nonnegative')
+    lr_warmup_ratio=getattr(args,'lr_warmup_ratio',0.)
+    lr_init_ratio=getattr(args,'lr_init_ratio',.1)
+    if not (math.isfinite(lr_warmup_ratio) and 0.<=lr_warmup_ratio<1.):
+        raise ValueError('lr_warmup_ratio must be finite and in [0, 1)')
+    if not (math.isfinite(lr_init_ratio) and 0.<=lr_init_ratio<=1.):
+        raise ValueError('lr_init_ratio must be finite and in [0, 1]')
+    if getattr(args,'milestone_every_steps',0)<0:
+        raise ValueError('milestone_every_steps must be nonnegative')
+    for frac_s in (getattr(args,'milestone_fracs','') or '').split(','):
+        if frac_s.strip():
+            fv=float(frac_s.strip())
+            if not (0.<fv<1.):raise ValueError('milestone_fracs values must be in (0, 1)')
     from model.dense_cublas.training_profile import validate
     validate(args.compute_profile,args,request.model)
     return request.model
@@ -375,7 +392,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                                    or group.world!=1 or args.accumulation_steps%2):
             raise ValueError('paired microbatches require single-GPU native MXFP8 Parquet and even accumulation')
         if streaming and not xz_source and group.world!=1:raise ValueError('bounded native Parquet currently supports one GPU')
-        if args.compute_profile.startswith('v2_mxfp8') and group.world!=1:raise ValueError('v2_mxfp8 currently supports one GPU')
+        if args.compute_profile!='tensorwise' and group.world!=1:raise ValueError(args.compute_profile+' currently supports one GPU')
         training_profile.apply(backend,args.compute_profile,profile,config=config)
         if args.fused_ops:
             if config.get('use_moe') or config.get('model_architecture','standard')!='standard':
@@ -597,6 +614,31 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                                 on_complete=on_complete)
         prefetch=DevicePrefetch(e,args.batch_size*(2 if args.train_type=='dpo' or merge_packed_pairs else 1),args.max_seq_len,args.copy_prefetch,fields=3 if args.packed_attention else 2)
         next_save=(progress['steps']//args.save_interval+1)*args.save_interval
+        milestone_dir=Path(args.milestone_dir) if getattr(args,'milestone_dir',None) else None
+        milestone_fracs=sorted({float(x.strip()) for x in (getattr(args,'milestone_fracs','') or '').split(',') if x.strip()})
+        milestone_every=int(getattr(args,'milestone_every_steps',0) or 0)
+        fired_milestones=set(progress.setdefault('milestones_saved',[]))
+        next_milestone_step=((progress['steps']//milestone_every)+1)*milestone_every if milestone_every>0 else 0
+        def maybe_save_milestones():
+            nonlocal next_milestone_step
+            if milestone_dir is None or group.rank!=0 or optimizer.accumulated!=0:return
+            frac=(progress.get('processed_tokens',0)/max(data.plan['tokens']*args.epochs,1)) if streaming else (progress['steps']/max(total_steps,1))
+            to_tag=[]
+            for mf in milestone_fracs:
+                tag=f'p{int(round(mf*1000)):04d}'
+                if tag not in fired_milestones and frac>=mf:
+                    to_tag.append(tag)
+            if milestone_every>0 and progress['steps']>=next_milestone_step:
+                tag=f'step{progress["steps"]:07d}'
+                if tag not in fired_milestones:
+                    to_tag.append(tag)
+                next_milestone_step=((progress['steps']//milestone_every)+1)*milestone_every
+            for tag in to_tag:
+                out_path=milestone_dir/f'{stem}_{tag}_step{progress["steps"]}.npz'
+                saver.save(out_path,model,progress=progress)
+                fired_milestones.add(tag)
+                progress['milestones_saved']=sorted(fired_milestones)
+                print(f'[Native Milestone] queued weights-only snapshot -> {out_path}',flush=True)
         step_graph=None
         try:
             for epoch in range(progress['epoch'],args.epochs):
@@ -629,8 +671,10 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                     last_batch=begin['group']>=data.group_end if streaming else begin+args.batch_size>=len(order)
                     next_cursor=progress['cursor']+source_rows if streaming else min(begin+args.batch_size,len(order))
                     schedule=progress.get('legacy_schedule')
-                    current_lr=cosine_lr(progress['steps']+1,schedule['total'],schedule['maximum']) if schedule else scheduled_lr(progress['steps'],total_steps,lr,args.lr_schedule,args.lr_min_ratio,args.lr_decay_k)
-                    if streaming:current_lr=scheduled_lr(progress['processed_tokens']+valid_tokens,data.plan['tokens']*args.epochs,lr,args.lr_schedule,args.lr_min_ratio,args.lr_decay_k)
+                    warmup_r=float(getattr(args,'lr_warmup_ratio',0.))
+                    init_r=float(getattr(args,'lr_init_ratio',.1))
+                    current_lr=cosine_lr(progress['steps']+1,schedule['total'],schedule['maximum']) if schedule else scheduled_lr(progress['steps'],total_steps,lr,args.lr_schedule,args.lr_min_ratio,args.lr_decay_k,warmup_ratio=warmup_r,init_ratio=init_r)
+                    if streaming:current_lr=scheduled_lr(progress['processed_tokens']+valid_tokens,data.plan['tokens']*args.epochs,lr,args.lr_schedule,args.lr_min_ratio,args.lr_decay_k,warmup_ratio=warmup_r,init_ratio=init_r)
                     if optimizer.scheduler:current_lr=optimizer.scheduler['_last_lr'][0]
                     if learning_rate_schedule is not None:
                         current_lr=learning_rate_schedule(progress['steps'])
@@ -667,8 +711,9 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                             else:
                                 loss=supervised_step(args,model,device_batch,reference,teacher)
                                 optimizer.backward(loss)
-                            if args.train_type!='pretrain':last_loss=e.item(loss)
-                        tokens=int(np.count_nonzero(batch[1][:,1:]!=-100)) if args.train_type=='pretrain' else batch[0].size
+                            deferred_loss=args.train_type in ('pretrain','full_sft')
+                            if not deferred_loss:last_loss=e.item(loss)
+                        tokens=int(np.count_nonzero(batch[1][:,1:]!=-100)) if args.train_type=='pretrain' else (int(np.count_nonzero(batch[2]>=0)) if packed_sft else batch[0].size)
                     if not graph_used and args.train_type in ('pretrain','full_sft','lora'):
                         # Gradients have reached persistent optimizer buffers.
                         # Release checkpoint activations before allocating NS
@@ -696,16 +741,18 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                     limit_reached=group.any(bool(args.max_steps and progress['steps']>=args.max_steps))
                     stopping=(pause_requested or limit_reached) and optimizer.accumulated==0
                     reporting=group.rank==0 and (progress['steps']//args.log_interval!=previous_steps//args.log_interval or last_batch)
-                    # Pretraining only downloads the loss when it is consumed.
-                    # This also completes queued work before reporting/stopping.
+                    # Pretrain and full_sft only download the loss when it is consumed.
+                    # This avoids per-microstep host/device stalls while still completing
+                    # queued work before reporting or stopping.
+                    deferred_loss=args.train_type in ('pretrain','full_sft')
                     if not graph_used:
-                        if args.train_type=='pretrain':
+                        if deferred_loss:
                             if reporting or last_batch or stopping:last_loss=e.item(loss)
                         else:backend.synchronize()
                     now=time.perf_counter();elapsed=now-wall_start;wall_start=now
                     rate=tokens/max(elapsed,1e-9)
                     report_tokens+=tokens
-                    if reporting and args.train_type=='pretrain':
+                    if reporting and deferred_loss:
                         rate=report_tokens/max(now-report_started,1e-9)
                         report_tokens=0;report_started=now
                     backend.release_since(mark)
@@ -724,6 +771,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                         if args.peak_tflops:
                             metrics['estimated_mfu']=6*sum(p.size for p in model.parameters(False))*rate/(args.peak_tflops*1e12)
                         if logger:logger.log(metrics)
+                    maybe_save_milestones()
                     due=(progress['steps']>=next_save and optimizer.accumulated==0)
                     if due and not stopping:
                         save_all(include_weights=False)

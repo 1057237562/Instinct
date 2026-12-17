@@ -288,20 +288,25 @@ def cosine_lr(step,total,maximum):
     return maximum*(.1+.45*(1.+math.cos(math.pi*min(step/max(total,1),1.))))
 
 
-def scheduled_lr(step,total,maximum,schedule='cosine',min_ratio=.1,decay_k=.4):
+def scheduled_lr(step,total,maximum,schedule='cosine',min_ratio=.1,decay_k=.4,warmup_ratio=0.,init_ratio=.1):
     if not 0.<=min_ratio<=1.:raise ValueError('lr_min_ratio must be in [0, 1]')
-    if schedule=='constant':return float(maximum)
+    if not 0.<=warmup_ratio<1.:raise ValueError('lr_warmup_ratio must be in [0, 1)')
+    if not 0.<=init_ratio<=1.:raise ValueError('lr_init_ratio must be in [0, 1]')
     u=min(max(step/max(total,1),0.),1.)
+    if warmup_ratio>0. and u<warmup_ratio:
+        return float(maximum)*(init_ratio+(1.-init_ratio)*(u/warmup_ratio))
+    if schedule=='constant':return float(maximum)
+    u_decay=(u-warmup_ratio)/(1.-warmup_ratio) if warmup_ratio>0. else u
     if schedule=='cosine':
-        if min_ratio==.1:return cosine_lr(step,total,maximum)
-        factor=.5*(1.+math.cos(math.pi*u))
+        if min_ratio==.1 and warmup_ratio==0.:return cosine_lr(step,total,maximum)
+        factor=.5*(1.+math.cos(math.pi*u_decay))
     elif schedule=='linear':
-        factor=1.-u
+        factor=1.-u_decay
     elif schedule=='sqrt':
-        factor=1.-math.sqrt(u)
+        factor=1.-math.sqrt(u_decay)
     elif schedule=='reciprocal':
         if decay_k<=0.:raise ValueError('lr_decay_k must be positive')
-        factor=decay_k*(1.-u)/(u+decay_k)
+        factor=decay_k*(1.-u_decay)/(u_decay+decay_k)
     else:
         raise ValueError('unknown lr_schedule: '+str(schedule))
     return float(maximum)*(min_ratio+(1.-min_ratio)*factor)

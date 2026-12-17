@@ -43,6 +43,7 @@ import warnings
 import numpy as np
 import torch
 import torch.nn.functional as F
+import torch.utils.checkpoint
 from transformers import AutoTokenizer
 
 from eval_batch import generate_batches_tokens
@@ -57,14 +58,38 @@ warnings.filterwarnings("ignore")
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _lm_head_chunk_logp_and_ent(
+    h_chunk: torch.Tensor,
+    t_chunk: torch.Tensor,
+    weight: torch.Tensor,
+    use_cuda_amp: bool,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=use_cuda_amp):
+        logits = F.linear(h_chunk.to(weight.dtype), weight).float()
+    lse = torch.logsumexp(logits, dim=-1)
+    target_logit = logits.gather(-1, t_chunk.unsqueeze(-1)).squeeze(-1)
+    logp = target_logit - lse
+    with torch.no_grad():
+        log_probs = logits - lse.unsqueeze(-1)
+        probs = torch.exp(log_probs)
+        ent = -(probs * log_probs).sum(dim=-1)
+    return logp, ent
+
+
 def _chunked_lm_head_logps_and_ent(
     comp_hidden: torch.Tensor,
     comp_targets: torch.Tensor,
     weight: torch.Tensor,
     chunk_size: int = 256,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Compute per-token log_probs and entropy from hidden states without [B, T, V] fp32 logits."""
+    """Compute per-token log_probs and entropy without retaining [B, C, V] fp32 logits.
+
+    Checkpointing each chunk ensures autograd discards each chunk's [B, chunk_size, V]
+    FP32 logits during forward and recomputes only one chunk at a time during backward
+    (~25 MB vs. ~1.50 GiB at C=16384, V=24576).
+    """
     use_cuda_amp = comp_hidden.device.type == "cuda"
+    use_ckpt = torch.is_grad_enabled() and (comp_hidden.requires_grad or weight.requires_grad)
     C = comp_hidden.shape[1]
     logps_list = []
     ent_list = []
@@ -72,15 +97,17 @@ def _chunked_lm_head_logps_and_ent(
         end = min(C, start + chunk_size)
         h_chunk = comp_hidden[:, start:end, :]
         t_chunk = comp_targets[:, start:end]
-        with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=use_cuda_amp):
-            logits = F.linear(h_chunk.to(weight.dtype), weight).float()
-        lse = torch.logsumexp(logits, dim=-1)
-        target_logit = logits.gather(-1, t_chunk.unsqueeze(-1)).squeeze(-1)
-        logp = target_logit - lse
-        with torch.no_grad():
-            log_probs = logits - lse.unsqueeze(-1)
-            probs = torch.exp(log_probs)
-            ent = -(probs * log_probs).sum(dim=-1)
+        if use_ckpt:
+            logp, ent = torch.utils.checkpoint.checkpoint(
+                _lm_head_chunk_logp_and_ent,
+                h_chunk,
+                t_chunk,
+                weight,
+                use_cuda_amp,
+                use_reentrant=False,
+            )
+        else:
+            logp, ent = _lm_head_chunk_logp_and_ent(h_chunk, t_chunk, weight, use_cuda_amp)
         logps_list.append(logp)
         ent_list.append(ent)
     return torch.cat(logps_list, dim=1), torch.cat(ent_list, dim=1)
@@ -259,6 +286,72 @@ def packed_dapo_block_backward(
     block_loss.backward()
     loss_val = float(block_loss.detach().item())
     return loss_val, ent_contrib, clip_count
+
+
+def build_rlvr_step_trajectories(
+    gens: list[tuple[list[int], list[int], bool]],
+    scored: list[dict],
+    *,
+    problems_per_step: int,
+    num_generations: int,
+    max_total_len: int,
+    neg_ratio: float = 0.05,
+    skip_all_pass: bool = True,
+    per_problem_norm: bool = True,
+    min_rep_ratio: float = 0.88,
+) -> tuple[list[tuple[list[int], list[int], float]], list[float]]:
+    """Construct boundary-filtered, mass-balanced RLVR trajectories for one step.
+
+    Online dynamic boundary filtering skips trivial all-pass (n_pass == G) and
+    zero-pass problems for positive reinforcement. When ``per_problem_norm`` is
+    enabled, each passing problem's total positive token mass is normalized to
+    ``pos_w * avg_prob_tok`` so long traces cannot drown out concise passes.
+    """
+    G = num_generations
+    per_prob_pos: list[tuple[list[tuple[list[int], list[int], float]], int]] = []
+    neg_trajs: list[tuple[list[int], list[int], float]] = []
+    group_pass_rates: list[float] = []
+
+    for p_idx in range(problems_per_step):
+        sl = slice(p_idx * G, (p_idx + 1) * G)
+        g_scored = scored[sl]
+        n_pass = sum(bool(s["passed"]) for s in g_scored)
+        group_pass_rates.append(n_pass / max(G, 1))
+        if skip_all_pass and n_pass >= G:
+            continue
+        pos_w = 1.0 / math.sqrt(max(n_pass, 1)) if n_pass > 0 else 0.0
+        prob_pos: list[tuple[list[int], list[int], float]] = []
+        for offset in range(G):
+            idx = p_idx * G + offset
+            p_ids, c_ids, _ = gens[idx]
+            if len(c_ids) < 2 or len(p_ids) + len(c_ids) > max_total_len:
+                continue
+            sc = g_scored[offset]
+            if sc["passed"] and sc["rep_ratio"] >= min_rep_ratio:
+                prob_pos.append((p_ids, c_ids, pos_w))
+            elif neg_ratio > 0.0 and sc["status"] in ("unclosed_think", "no_code"):
+                neg_trajs.append((p_ids, c_ids, -1.0))
+        if prob_pos:
+            per_prob_pos.append((prob_pos, sum(len(c) for _, c, _ in prob_pos)))
+
+    pos_trajs: list[tuple[list[int], list[int], float]] = []
+    if per_prob_pos:
+        avg_prob_tok = sum(tok for _, tok in per_prob_pos) / len(per_prob_pos)
+        for prob_pos, prob_tok in per_prob_pos:
+            scale = (avg_prob_tok / max(prob_tok, 1)) if per_problem_norm else 1.0
+            pos_trajs.extend((p, c, w * scale) for p, c, w in prob_pos)
+
+    active_trajs: list[tuple[list[int], list[int], float]] = []
+    if pos_trajs:
+        pos_mass = sum(len(c) * w for _, c, w in pos_trajs)
+        active_trajs.extend(pos_trajs)
+        if neg_trajs and neg_ratio > 0.0:
+            raw_neg_mass = sum(len(c) * abs(w) for _, c, w in neg_trajs)
+            neg_scale = min(1.0, (neg_ratio * pos_mass) / max(raw_neg_mass, 1.0))
+            if neg_scale > 1e-4:
+                for p_ids, c_ids, w in neg_trajs:
+                    active_trajs.append((p_ids, c_ids, w * neg_scale))
+    return active_trajs, group_pass_rates
 
 
 def load_problems(path: Path, difficulties: set[str] | None = None) -> list[dict]:
@@ -572,6 +665,8 @@ def main():
     ap.add_argument("--val_difficulties", default="", help="Optional comma-separated difficulty filter for val_pool")
     ap.add_argument("--keep_kv_cache", type=int, default=1, help="Keep MXFP8 static KV cache and captured CUDA decode graph alive across steps (auto-clears on OOM)")
     ap.add_argument("--pack_update_tokens", type=int, default=8192, help="Pack active trajectories up to N tokens per FlexAttention forward/backward block (0 disables packing)")
+    ap.add_argument("--skip_all_pass", type=int, default=1, help="Online dynamic boundary filter: skip trivial n_pass == G (all-pass) problems from policy updates")
+    ap.add_argument("--per_problem_norm", type=int, default=1, help="Normalize positive token mass per problem so long traces cannot drown out concise verified passes")
     args = ap.parse_args()
 
     random.seed(args.seed)
@@ -621,8 +716,12 @@ def main():
         weight_decay=0.0,
     )
 
-    diffs = {d.strip() for d in args.difficulties.split(",") if d.strip()}
-    val_diffs = {d.strip() for d in args.val_difficulties.split(",") if d.strip()} or None
+    diffs = {d.strip().lower() for d in args.difficulties.split(",") if d.strip()}
+    if "all" in diffs or "*" in diffs:
+        diffs = None
+    val_diffs = {d.strip().lower() for d in args.val_difficulties.split(",") if d.strip()} or None
+    if val_diffs and ("all" in val_diffs or "*" in val_diffs):
+        val_diffs = None
     train_pool = load_problems(args.train_data, diffs)
     val_pool = load_problems(args.val_data, val_diffs)[:100]
     print(
@@ -769,41 +868,20 @@ def main():
                         total_verified_saved += 1
 
             # Online RFT / Balanced-Negative RLVR advantage construction
-            # Key invariant: NEVER let negative unlearning token mass exceed neg_ratio * positive verified-pass token mass!
-            G = args.num_generations
-            pos_trajs = []
-            neg_trajs = []
-            group_pass_rates = []
-            for p_idx in range(args.problems_per_step):
-                sl = slice(p_idx * G, (p_idx + 1) * G)
-                g_scored = scored[sl]
-                n_pass = sum(s["passed"] for s in g_scored)
-                g_pass = n_pass / G
-                group_pass_rates.append(g_pass)
-                # Positive verified-pass weight: rarer passes get higher weight (1 / sqrt(n_pass))
-                pos_w = 1.0 / math.sqrt(max(n_pass, 1)) if n_pass > 0 else 0.0
-                for offset in range(G):
-                    idx = p_idx * G + offset
-                    p_ids, c_ids, _ = gens[idx]
-                    if len(c_ids) < 2 or len(p_ids) + len(c_ids) > args.max_total_len:
-                        continue
-                    sc = g_scored[offset]
-                    if sc["passed"] and sc["rep_ratio"] >= 0.88:
-                        pos_trajs.append((p_ids, c_ids, pos_w))
-                    elif args.neg_ratio > 0.0 and sc["status"] in ("unclosed_think", "no_code"):
-                        # Mild loop/format suppression only (never unlearn valid Python syntax!)
-                        neg_trajs.append((p_ids, c_ids, -1.0))
-
-            active_trajs = []
-            if pos_trajs:
-                pos_mass = sum(len(c) * w for _, c, w in pos_trajs)
-                active_trajs.extend(pos_trajs)
-                if neg_trajs and args.neg_ratio > 0.0:
-                    raw_neg_mass = sum(len(c) * abs(w) for _, c, w in neg_trajs)
-                    neg_scale = min(1.0, (args.neg_ratio * pos_mass) / max(raw_neg_mass, 1.0))
-                    if neg_scale > 1e-4:
-                        for p_ids, c_ids, w in neg_trajs:
-                            active_trajs.append((p_ids, c_ids, w * neg_scale))
+            # Key invariants:
+            # 1) Online boundary filter skips trivial all-pass (n_pass == G) problems
+            # 2) Per-problem token-mass normalization prevents long traces from drowning crisp passes
+            # 3) Negative unlearning token mass never exceeds neg_ratio * positive token mass
+            active_trajs, group_pass_rates = build_rlvr_step_trajectories(
+                gens,
+                scored,
+                problems_per_step=args.problems_per_step,
+                num_generations=args.num_generations,
+                max_total_len=args.max_total_len,
+                neg_ratio=args.neg_ratio,
+                skip_all_pass=bool(args.skip_all_pass),
+                per_problem_norm=bool(args.per_problem_norm),
+            )
 
             all_rewards = [s["reward"] for s in scored]
             pass_rate = sum(s["passed"] for s in scored) / max(len(scored), 1)

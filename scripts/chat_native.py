@@ -49,9 +49,10 @@ def discover_chat_weights(repo_root):
         directory = root / folder
         if not directory.is_dir():
             continue
-        paths.extend(p for p in directory.glob('*.pth') if '_resume' not in p.name)
-        paths.extend(p for p in directory.rglob('*.npz')
-                     if not any(part.startswith(('_', '.')) for part in p.relative_to(directory).parts[:-1]))
+        for parent, folders, files in os.walk(directory):
+            folders[:] = [name for name in folders if not name.startswith(('_', '.'))]
+            paths.extend(Path(parent) / name for name in files
+                         if name.endswith('.npz') or (name.endswith('.pth') and '_resume' not in name))
     entries = []
     for path in paths:
         try:
