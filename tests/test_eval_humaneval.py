@@ -98,6 +98,53 @@ def test_base_stops_before_trailing_top_level_assert():
     assert he.check_sample(PROBLEM, completion, 2) == 'passed'
 
 
+def test_base_extracts_fenced_solution_after_pass_stub_and_ignores_unit_tests():
+    response = (
+        '    pass\n\n'
+        '### Solution\n'
+        '```python\n'
+        'def add(a, b):\n'
+        '    return a + b\n\n'
+        'print(add(1, 2))\n'
+        '```\n\n'
+        '### Unit Tests\n'
+        '```python\n'
+        'from solution import add\n'
+        'def test_add():\n'
+        '    assert add(2, 3) == 5\n'
+        '```\n'
+    )
+    completion = he.extract_completion(response, PROBLEM['prompt'], 'base', entry_point='add')
+    assert he.check_sample(PROBLEM, completion, 2) == 'passed'
+
+
+def test_base_extracts_fenced_solution_after_ellipsis_stub_with_unclosed_fence():
+    response = (
+        '    ...\n\n'
+        '### Solution\n'
+        '```python\n'
+        'def add(a, b):\n'
+        '    return a + b\n\n'
+        'assert add(2, 3) == (5'
+    )
+    completion = he.extract_completion(response, PROBLEM['prompt'], 'base', entry_point='add')
+    assert he.check_sample(PROBLEM, completion, 2) == 'passed'
+
+
+def test_base_does_not_fallback_when_body_is_real_buggy_implementation():
+    response = (
+        '    return a - b\n\n'
+        '### Solution\n'
+        '```python\n'
+        'def add(a, b):\n'
+        '    return a + b\n'
+        '```\n'
+    )
+    completion = he.extract_completion(response, PROBLEM['prompt'], 'base', entry_point='add')
+    assert completion == '    return a - b\n'
+    assert he.check_sample(PROBLEM, completion, 2) == 'failed'
+
+
 def test_pass_at_k():
     assert he.estimate_pass_at_k(10, 2, 2) == pytest.approx(17 / 45)
     assert he.estimate_pass_at_k(10, 0, 10) == 0

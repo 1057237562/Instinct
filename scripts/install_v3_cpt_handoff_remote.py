@@ -547,8 +547,9 @@ Safety invariants:
 - Never interrupts, signals, or touches the live Stage 2 Decay trainer (`pretrain_v3_wsd_decay_16k_v2`).
 - Never patches `/root/autodl-tmp/` until Stage 2 passes all 6 completion checks.
 - Archives Stage 2 final weights (`stage2_final/`) + verifies SHA-256 before freeing `/` overlay.
-- Builds 4-way recency-weighted Stage 2 Model Soup (`0.10/0.20/0.30/0.40`) if 85/90/95%
-  soup snapshots exist, falling back cleanly to archived Stage 2 final weights otherwise.
+- Initializes CPT directly from the latest 100% Stage 2 Decay final checkpoint
+  (`/root/autodl-tmp/stage2_final/pretrain_v3_wsd_decay_16k_v2_1536.npz`), keeping any
+  `stage2_soup/` snapshots untouched on disk for optional offline comparison.
 - Never overwrites an existing CPT resume checkpoint with `steps > 0` (automatically switches
   from `--from_weight <init> --from_resume 0` to `--from_weight none --from_resume 1`).
 - Never calls system power-off commands; after CPT finishes, automatically builds the 4-way
@@ -899,46 +900,11 @@ def archive_stage2_and_build_soup(state: dict) -> Path:
             old.unlink()
             log_msg(f"Freed root overlay checkpoint: {old}")
 
-    # 3. Build 4-way recency-weighted Stage 2 soup if late-Decay snapshots exist
-    soup_inputs: list[Path] = []
-    if STAGE2_SOUP_MANIFEST.is_file():
-        try:
-            sm = json.loads(STAGE2_SOUP_MANIFEST.read_text(encoding="utf-8"))
-            snaps = sm.get("snapshots") or {}
-            for m_key in ("85", "90", "95"):
-                entry = snaps.get(m_key)
-                if entry and entry.get("path"):
-                    sp = Path(entry["path"])
-                    if sp.is_file():
-                        read_npz_meta(sp)
-                        soup_inputs.append(sp)
-        except Exception as exc:
-            log_msg(f"Warning inspecting Stage 2 soup_manifest.json ({exc}); will use available snapshots.")
-
+    # 3. Initialize CPT directly from latest 100% Stage 2 Decay final weights
+    #    (skipping Stage 2 soup averaging; stage2_soup/p85,p90,p95 remain intact on disk).
     init_weights = STAGE2_ARCHIVE_WEIGHTS
-    if soup_inputs:
-        all_inputs = [*soup_inputs, STAGE2_ARCHIVE_WEIGHTS]
-        if len(all_inputs) == 4:
-            mix_w = ["0.10", "0.20", "0.30", "0.40"]
-        else:
-            mix_w = [str(i + 1) for i in range(len(all_inputs))]
-        cmd = [
-            PYTHON, str(AVERAGE_SCRIPT),
-            "--inputs", *[str(p) for p in all_inputs],
-            "--weights", *mix_w,
-            "--output", str(STAGE2_SOUP_OUT),
-            "--force",
-        ]
-        log_msg(f"Building {len(all_inputs)}-way Stage 2 Model Soup ({mix_w}) -> {STAGE2_SOUP_OUT}...")
-        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
-        if res.returncode == 0 and STAGE2_SOUP_OUT.is_file():
-            read_npz_meta(STAGE2_SOUP_OUT)
-            init_weights = STAGE2_SOUP_OUT
-            log_msg(f"Built Stage 2 soup successfully: {STAGE2_SOUP_OUT} ({STAGE2_SOUP_OUT.stat().st_size / 1024**3:.2f} GiB)")
-        else:
-            log_msg(f"Warning: Stage 2 soup averaging failed (rc={res.returncode}: {res.stderr.strip()}); falling back to {STAGE2_ARCHIVE_WEIGHTS}")
-    else:
-        log_msg(f"No 85/90/95% Stage 2 soup snapshots found; initializing CPT from archived final weights {STAGE2_ARCHIVE_WEIGHTS}.")
+    read_npz_meta(init_weights)
+    log_msg(f"Initializing CPT directly from latest 100% Stage 2 Decay checkpoint: {init_weights}")
 
     # 4. Ensure ample headroom on /root/autodl-tmp for CPT milestones (3 x 2.15 GiB) + CPT soup (2.15 GiB)
     free_tmp = shutil.disk_usage(REPO).free
@@ -1083,7 +1049,7 @@ def run_cpt_loop(state: dict) -> int:
     tier_idx = int(state.get("tier_idx", 0))
     release_override = state.get("release_override")
     frag_retry_step = state.get("frag_retry_step")
-    init_weights = Path(state.get("init_weights") or STAGE2_SOUP_OUT)
+    init_weights = Path(state.get("init_weights") or STAGE2_ARCHIVE_WEIGHTS)
     if not init_weights.is_file():
         init_weights = STAGE2_ARCHIVE_WEIGHTS
 

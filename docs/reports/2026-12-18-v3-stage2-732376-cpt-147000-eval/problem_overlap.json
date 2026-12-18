@@ -1,0 +1,172 @@
+{
+  "cpt": {
+    "steps": 147000,
+    "windows": 182427,
+    "epoch": 0,
+    "processed": 2408448000,
+    "cursor_offset": 2408301000,
+    "manifest_tokens": 2988708027,
+    "matched_fingerprint": "34488d5c9b21bde67dcac76c3da627e6e1497094ca6692356d0e1afc50a4e81b"
+  },
+  "stage2": {
+    "steps": 732376,
+    "windows": 732376,
+    "epoch": 1,
+    "processed": 11999248384,
+    "cursor_offset": 0,
+    "manifest_tokens": 11998528634,
+    "matched_fingerprint": "5160f7cc8383cd8066fa359c2296dcd6f76d26a33ddc8875b545dc3e44db17b9"
+  },
+  "complete_rows_to_cursor": 2101205,
+  "complete_tokens_to_cursor": 2408300995,
+  "stage2_ocr": {
+    "rows": 272024,
+    "tokens": 1799999907,
+    "unique": 37374,
+    "median_copies": 7.0,
+    "max_copies": 61,
+    "tokens_at_least_10": 791691171,
+    "analysis_rows": 243829,
+    "analysis_row_tokens": 1761526445,
+    "image_rows": 27554,
+    "unit_test_rows": 0,
+    "import_solution_rows": 0,
+    "stub_prompt_rows": 3734
+  },
+  "ocr": {
+    "full": {
+      "rows": 634816,
+      "tokens": 844460841,
+      "unique": 38052,
+      "median_copies": 15.0,
+      "max_copies": 178,
+      "tokens_at_least_10": 747665617,
+      "analysis_rows": 158357,
+      "analysis_row_tokens": 374367526,
+      "image_rows": 78352,
+      "unit_test_rows": 0,
+      "import_solution_rows": 0,
+      "stub_prompt_rows": 10120,
+      "match_s2": {
+        "rows": 626629,
+        "tokens": 834020162,
+        "unique": 36052
+      },
+      "unseen_in_s2_ocr": {
+        "rows": 8187,
+        "tokens": 10440679,
+        "unique": 2000
+      },
+      "same_solution_hash_and_prompt": {
+        "rows": 41542,
+        "tokens": 70462921,
+        "unique": 7439
+      }
+    },
+    "prefix": {
+      "rows": 511217,
+      "tokens": 680161680,
+      "unique": 37791,
+      "median_copies": 12.0,
+      "max_copies": 147,
+      "tokens_at_least_10": 575898286,
+      "analysis_rows": 127637,
+      "analysis_row_tokens": 301636859,
+      "image_rows": 63133,
+      "unit_test_rows": 0,
+      "import_solution_rows": 0,
+      "stub_prompt_rows": 8164,
+      "match_s2": {
+        "rows": 504635,
+        "tokens": 671807742,
+        "unique": 35923
+      },
+      "unseen_in_s2_ocr": {
+        "rows": 6582,
+        "tokens": 8353938,
+        "unique": 1868
+      },
+      "same_solution_hash_and_prompt": {
+        "rows": 33568,
+        "tokens": 56876855,
+        "unique": 7014
+      }
+    }
+  },
+  "kodcode": {
+    "full": {
+      "rows": 199092,
+      "tokens": 177414890,
+      "unique": 199087,
+      "median_copies": 1.0,
+      "max_copies": 2,
+      "tokens_at_least_10": 0,
+      "analysis_rows": 15,
+      "analysis_row_tokens": 19620,
+      "image_rows": 0,
+      "unit_test_rows": 199092,
+      "import_solution_rows": 175202,
+      "stub_prompt_rows": 24901
+    },
+    "prefix": {
+      "rows": 160508,
+      "tokens": 143094463,
+      "unique": 160505,
+      "median_copies": 1.0,
+      "max_copies": 2,
+      "tokens_at_least_10": 0,
+      "analysis_rows": 12,
+      "analysis_row_tokens": 15351,
+      "image_rows": 0,
+      "unit_test_rows": 160508,
+      "import_solution_rows": 141203,
+      "stub_prompt_rows": 20053
+    }
+  },
+  "trace_signals": {
+    "full": [
+      {
+        "component_id": "cpt:anchor:ultradata_l3_py",
+        "rows": 152598,
+        "tokens": 232926504,
+        "has_assert": 152547,
+        "has_other": 8785,
+        "only_assert_signal": 143774,
+        "only_assert_tokens": 220649889,
+        "core_algorithm": 13682
+      },
+      {
+        "component_id": "cpt:exec:py_trace_and_unittest",
+        "rows": 485144,
+        "tokens": 739096489,
+        "has_assert": 485097,
+        "has_other": 28019,
+        "only_assert_signal": 457125,
+        "only_assert_tokens": 700521704,
+        "core_algorithm": 42798
+      }
+    ],
+    "prefix": [
+      {
+        "component_id": "cpt:anchor:ultradata_l3_py",
+        "rows": 122947,
+        "tokens": 187625615,
+        "has_assert": 122905,
+        "has_other": 7074,
+        "only_assert_signal": 115841,
+        "only_assert_tokens": 177769980,
+        "core_algorithm": 11032
+      },
+      {
+        "component_id": "cpt:exec:py_trace_and_unittest",
+        "rows": 390864,
+        "tokens": 595733972,
+        "has_assert": 390824,
+        "has_other": 22615,
+        "only_assert_signal": 368249,
+        "only_assert_tokens": 564672043,
+        "core_algorithm": 34406
+      }
+    ]
+  }
+}

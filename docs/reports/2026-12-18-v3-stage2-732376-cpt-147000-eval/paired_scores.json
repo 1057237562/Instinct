@@ -1,0 +1,117 @@
+{
+  "original": {
+    "HumanEval": {
+      "n": 164,
+      "first": 79,
+      "second": 63,
+      "gained": 14,
+      "lost": 30,
+      "exact_p": 0.0226288
+    },
+    "MBPP_base": {
+      "n": 378,
+      "first": 245,
+      "second": 239,
+      "gained": 30,
+      "lost": 36,
+      "exact_p": 0.5385828
+    },
+    "MBPP_plus": {
+      "n": 378,
+      "first": 201,
+      "second": 194,
+      "gained": 25,
+      "lost": 32,
+      "exact_p": 0.4270429
+    },
+    "gsm8k": [
+      {
+        "correct": 123,
+        "formatted": 287,
+        "n": 300
+      },
+      {
+        "correct": 75,
+        "formatted": 287,
+        "n": 300
+      }
+    ]
+  },
+  "revised": {
+    "HumanEval": {
+      "n": 164,
+      "first": 79,
+      "second": 80,
+      "gained": 19,
+      "lost": 18,
+      "exact_p": 1
+    },
+    "MBPP_base": {
+      "n": 378,
+      "first": 245,
+      "second": 240,
+      "gained": 30,
+      "lost": 35,
+      "exact_p": 0.6201448
+    },
+    "MBPP_plus": {
+      "n": 378,
+      "first": 201,
+      "second": 195,
+      "gained": 25,
+      "lost": 31,
+      "exact_p": 0.5044038
+    },
+    "gsm8k": [
+      {
+        "correct": 119,
+        "formatted": 269,
+        "n": 300
+      },
+      {
+        "correct": 124,
+        "formatted": 279,
+        "n": 300
+      }
+    ]
+  },
+  "v3_stage2_step732376": {
+    "identical_raw_across_graders": true,
+    "human_regrade": {
+      "n": 164,
+      "first": 79,
+      "second": 79,
+      "gained": 0,
+      "lost": 0,
+      "exact_p": 1
+    },
+    "human_stub": 0,
+    "human_stub_passed_revised": 0,
+    "human_unit_tests": 0,
+    "human_imports": 0,
+    "human_limit": 43,
+    "mbpp_core_algorithm": 1
+  },
+  "v3_cpt_algo_3b_step147000": {
+    "identical_raw_across_graders": true,
+    "human_regrade": {
+      "n": 164,
+      "first": 63,
+      "second": 80,
+      "gained": 17,
+      "lost": 0,
+      "exact_p": 1.53e-05
+    },
+    "human_stub": 38,
+    "human_stub_passed_revised": 17,
+    "human_unit_tests": 119,
+    "human_imports": 118,
+    "human_limit": 74,
+    "mbpp_core_algorithm": 57
+  },
+  "cpt_gsm8k_hash": {
+    "pred_1_or_10": 89,
+    "gold_1_or_10": 8,
+    "wrong_with_gold_before_marker": 43
+  }
+}

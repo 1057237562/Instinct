@@ -11,7 +11,7 @@
 <body>
   <aside>
     <div class="brand" data-tauri-drag-region>
-      <img src="mark.svg" alt="">Instinct
+      <img src="webui_logo.png" alt="">Instinct
       <button class="icon" id="collapse" title="Hide sidebar" data-icon="sidebar"></button>
     </div>
     <nav>
@@ -43,10 +43,18 @@
         <button id="close" title="Close" data-icon="x"></button>
       </div>
     </header>
-    <section id="thread" tabindex="0" aria-label="Conversation" hidden><div id="messages"></div></section>
+    <section id="thread" tabindex="0" aria-label="Conversation" hidden>
+      <div id="messages">
+        <div id="turns"></div>
+        <div id="pending" role="status" hidden>
+          <!-- halo -->
+          <span id="pendingText"></span>
+        </div>
+      </div>
+    </section>
     <section id="entry">
       <div class="welcome">
-        <img src="flight.svg" alt="">
+        <img src="webui_logo.png" alt="Instinct">
         <h1>How can I help you today?</h1>
       </div>
       <div id="composer">

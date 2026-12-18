@@ -1,6 +1,8 @@
 """One local model per desktop window. UTF-8 JSON lines on stdin/stdout."""
 import gc
 import importlib
+import importlib.machinery
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -9,6 +11,30 @@ import sys
 import threading
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def setup_imports():
+    """Allow direct launch even when another Windows process locks root enumeration."""
+    sys.path.insert(0, str(ROOT))
+    try:
+        with os.scandir(ROOT):
+            return
+    except PermissionError as exc:
+        if getattr(exc, 'winerror', None) != 32:
+            raise
+    # A sharing violation on the parent can still leave the package folders readable.
+    for name in ('scripts', 'trainer', 'model'):
+        folder = ROOT / name
+        init = folder / '__init__.py'
+        if init.is_file():
+            spec = importlib.util.spec_from_file_location(name, init)
+        else:
+            spec = importlib.machinery.ModuleSpec(name, loader=None, is_package=True)
+            spec.submodule_search_locations.append(str(folder))
+        package = importlib.util.module_from_spec(spec)
+        sys.modules[name] = package
+        if init.is_file():
+            spec.loader.exec_module(package)
 
 
 def models():
@@ -117,7 +143,11 @@ def generate(runtime, request, cancelled, emit):
                 task.thread.join()
         stats.append(streamer.snapshot())
         budget -= stats[-1]['tokens']
-        if cancelled.is_set() or not calls:
+        if cancelled.is_set():
+            break
+        if not calls:
+            if tools and (proposal := agent.proposal(visible, tools)):
+                emit('proposal', action=proposal)
             break
         if not tools:
             raise ValueError('This response requested a tool. Enable Agent and try again.')
@@ -191,6 +221,12 @@ def serve(source, output):
                 available = models()
                 emit('models', paths=available)
                 continue
+            if op == 'run':
+                import trainer.compile_cache  # noqa: F401
+                import datasets  # noqa: F401 -- Windows DLL ordering on a reopened chat
+                from scripts.desktop_chat.agent import approved_action
+                emit('approved', tool=approved_action(request))
+                continue
             if op not in ('generate', 'unload'):
                 raise ValueError('Unknown operation')
             path = request.get('model')
@@ -220,4 +256,5 @@ def serve(source, output):
 
 if __name__ == '__main__':
     protocol, sys.stdout = sys.stdout, sys.stderr  # keep library logging out of the protocol
+    setup_imports()
     serve(read_commands(), protocol)

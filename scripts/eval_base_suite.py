@@ -15,12 +15,13 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -106,7 +107,7 @@ MMLU_SUBCATEGORIES = {
     "world_religions": "Humanities",
 }
 
-GSM8K_4SHOT_PREFIX = (
+GSM8K_4SHOT_HASH_PREFIX = (
     "Question: There are 15 trees in the grove. Grove workers will plant trees in the grove today. "
     "After they are done, there will be 21 trees. How many trees did the grove workers plant today?\n"
     "Answer: There are 15 trees originally. Then there were 21 trees after some more were planted. "
@@ -121,6 +122,47 @@ GSM8K_4SHOT_PREFIX = (
     "Answer: Jason started with 20 lollipops. Then he had 12 after giving some to Denny. "
     "So he gave Denny 20 - 12 = 8.\n#### 8\n\n"
 )
+
+# Standard non-Markdown 4-shot delimiter ("The answer is <N>.") avoids collisions with
+# Markdown H4 headings (`#### 1`, `#### 10`, `#### Solution`) present in STEM/code CPT corpora.
+GSM8K_4SHOT_PREFIX = (
+    "Question: There are 15 trees in the grove. Grove workers will plant trees in the grove today. "
+    "After they are done, there will be 21 trees. How many trees did the grove workers plant today?\n"
+    "Answer: There are 15 trees originally. Then there were 21 trees after some more were planted. "
+    "So there must have been 21 - 15 = 6.\nThe answer is 6.\n\n"
+    "Question: If there are 3 cars in the parking lot and 2 more cars arrive, how many cars are in the parking lot?\n"
+    "Answer: There are originally 3 cars. 2 more cars arrive. 3 + 2 = 5.\nThe answer is 5.\n\n"
+    "Question: Leah had 32 chocolates and her sister had 42. If they ate 35, how many pieces do they have left in total?\n"
+    "Answer: Originally, Leah had 32 chocolates. Her sister had 42. So in total they had 32 + 42 = 74. "
+    "After eating 35, they had 74 - 35 = 39.\nThe answer is 39.\n\n"
+    "Question: Jason had 20 lollipops. He gave Denny some lollipops. Now Jason has 12 lollipops. "
+    "How many lollipops did Jason give to Denny?\n"
+    "Answer: Jason started with 20 lollipops. Then he had 12 after giving some to Denny. "
+    "So he gave Denny 20 - 12 = 8.\nThe answer is 8.\n\n"
+)
+
+_ANSWER_IS_RE = re.compile(
+    r"(?i)the\s+answer\s+is\s+\$?([+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+))\.?(?=\s|$)"
+)
+
+
+def extract_gsm8k_answer_is(text: str) -> str | None:
+    """Strictly extract the final numeric value following `The answer is [$]<number>.`."""
+    matches = list(_ANSWER_IS_RE.finditer(text))
+    if not matches:
+        return None
+    raw = matches[-1].group(1).replace(",", "")
+    try:
+        value = Decimal(raw)
+        return str(value) if value else "0"
+    except InvalidOperation:
+        return None
+
+
+def strip_markdown_unit_tests(raw_response: str) -> str:
+    """Strip trailing markdown `### Unit Tests` scaffolding (e.g. `from solution import ...`) before MBPP sanitize."""
+    m = re.search(r"(?im)\r?\n```[ \t]*\r?\n+#{1,4}\s+Unit\s+Tests?\b|\r?\n#{1,4}\s+Unit\s+Tests?\b", raw_response)
+    return raw_response[: m.start()] if m else raw_response
 
 
 def sha256_file(path: Path) -> str:
@@ -520,12 +562,21 @@ def eval_mmlu(model, tokenizer, device: str, max_tokens_per_batch: int = 6144) -
     return res
 
 
-def eval_gsm8k_4shot(model, tokenizer, base_args, limit: int = 300, batch_size: int = 8) -> dict:
+def eval_gsm8k_4shot(
+    model,
+    tokenizer,
+    base_args,
+    limit: int = 300,
+    batch_size: int = 8,
+    delimiter: str = "answer_is",
+) -> dict:
     t0 = time.monotonic()
     problems = gsm8k_load_problems(limit=limit)
+    prefix = GSM8K_4SHOT_HASH_PREFIX if delimiter == "hash" else GSM8K_4SHOT_PREFIX
+    extractor = gsm8k_extract_answer if delimiter == "hash" else extract_gsm8k_answer_is
     jobs = []
     for idx, (task_id, prob) in enumerate(problems.items()):
-        text = GSM8K_4SHOT_PREFIX + f"Question: {prob['question']}\nAnswer:"
+        text = prefix + f"Question: {prob['question']}\nAnswer:"
         jobs.append({"task_id": task_id, "text": text, "index": idx, "gold": prob["gold_answer"], "q": prob["question"]})
 
     gen_args = argparse.Namespace(**vars(base_args))
@@ -540,7 +591,7 @@ def eval_gsm8k_4shot(model, tokenizer, base_args, limit: int = 300, batch_size: 
         for marker in ("\nQuestion:", "\n\nQuestion:"):
             if marker in cut:
                 cut = cut.split(marker, 1)[0]
-        pred = gsm8k_extract_answer(cut)
+        pred = extractor(cut)
         if pred is not None:
             formatted += 1
         if pred is not None and Decimal(pred) == Decimal(job["gold"]):
@@ -551,6 +602,7 @@ def eval_gsm8k_4shot(model, tokenizer, base_args, limit: int = 300, batch_size: 
     n = len(jobs)
     res = {
         "n": n,
+        "delimiter": delimiter,
         "acc": round(correct / n, 4),
         "correct": correct,
         "format_rate": round(formatted / n, 4),
@@ -558,7 +610,7 @@ def eval_gsm8k_4shot(model, tokenizer, base_args, limit: int = 300, batch_size: 
         "samples": samples,
     }
     print(
-        f"[GSM8K 4-shot base CoT] n={n} acc={res['acc']*100:.2f}% ({correct}/{n}) "
+        f"[GSM8K 4-shot base CoT ({delimiter})] n={n} acc={res['acc']*100:.2f}% ({correct}/{n}) "
         f"format={res['format_rate']*100:.1f}% ({res['elapsed_s']}s)",
         flush=True,
     )
@@ -607,7 +659,8 @@ def eval_mbpp_plus_base(model, tokenizer, base_args, out_dir: Path, batch_size: 
     def grade_one(row):
         key = row["task_id"]
         prob = tasks[key]
-        solution = sanitize(row["raw_response"], entrypoint=prob["entry_point"])
+        cleaned_raw = strip_markdown_unit_tests(row["raw_response"])
+        solution = sanitize(cleaned_raw, entrypoint=prob["entry_point"])
         grades = {}
         for suite in mbpp_score.SUITES:
             if suite == "plus" and grades["base"]["result"] != "passed":
@@ -677,6 +730,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--humaneval_batch_size", type=int, default=16, help="Generation batch size for HumanEval")
     p.add_argument("--max_tokens_per_batch", type=int, default=6144, help="Dynamic token cap for MC log-likelihood batching")
     p.add_argument("--wasi_workers", type=int, default=8, help="Parallel WASI workers for MBPP+ grading")
+    p.add_argument("--gsm8k_delimiter", choices=("answer_is", "hash"), default="answer_is",
+                   help="4-shot GSM8K final-answer delimiter (default: answer_is; hash = legacy ####)")
     return p
 
 
@@ -751,7 +806,7 @@ def main():
             torch.cuda.empty_cache()
         elif task == "gsm8k":
             summary["benchmarks"]["gsm8k_4shot_300"] = eval_gsm8k_4shot(
-                model, tokenizer, llm_args, limit=300, batch_size=args.batch_size
+                model, tokenizer, llm_args, limit=300, batch_size=args.batch_size, delimiter=args.gsm8k_delimiter
             )
             torch.cuda.empty_cache()
         elif task == "mmlu":

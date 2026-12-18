@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-500 -500 1000 1000" width="20" height="20" aria-hidden="true">
+<defs>
+  <radialGradient id="st-fill" cx="0" cy="0" r="430" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f7faff"/>
+    <stop offset=".82" stop-color="#d2e3ff"/><stop offset="1" stop-color="#8fb6f6"/>
+  </radialGradient>
+  <radialGradient id="st-orb" cx="0" cy="0" r="1">
+    <stop offset="0" stop-color="#fff"/><stop offset=".42" stop-color="#e4f1ff"/>
+    <stop offset=".8" stop-color="#6fb0ff"/><stop offset="1" stop-color="#2f78e6"/>
+  </radialGradient>
+  <radialGradient id="st-halo" cx="0" cy="0" r="1">
+    <stop offset="0" stop-color="#8cc2ff" stop-opacity=".9"/><stop offset=".5" stop-color="#4d92ff" stop-opacity=".3"/>
+    <stop offset="1" stop-color="#2f6fe0" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="st-tile" cx="0" cy="0" r="520" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#091024"/><stop offset="1" stop-color="#03050a"/>
+  </radialGradient>
+  <filter id="st-glow" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="12" result="b"/>
+    <feColorMatrix in="b" type="matrix" values="0.4 0 0 0 0  0 0.65 0 0 0.05  0 0 1 0 0.15  0 0 0 1 0" result="c"/>
+    <feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="st-edge" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="10"/></filter>
+  <mask id="st-m" maskUnits="userSpaceOnUse" x="-500" y="-500" width="1000" height="1000">
+    <g style="isolation:isolate">
+      <rect x="-500" y="-500" width="1000" height="1000" fill="#000"/>
+      <circle cx="181.00" cy="0" r="245" transform="rotate(0.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="0.000 0 0" to="180.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="181.00" cy="0" r="245" transform="rotate(180.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="180.000 0 0" to="360.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="177.00" cy="0" r="242" transform="rotate(0.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="0.000 0 0" to="180.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="177.00" cy="0" r="242" transform="rotate(180.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="180.000 0 0" to="360.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="263.00" cy="0" r="156" transform="rotate(0.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="0.000 0 0" to="180.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="263.00" cy="0" r="156" transform="rotate(180.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="180.000 0 0" to="360.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="179.00" cy="0" r="245" transform="rotate(90.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="90.000 0 0" to="270.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="179.00" cy="0" r="245" transform="rotate(-90.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="-90.000 0 0" to="90.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="259.00" cy="0" r="165" transform="rotate(90.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="90.000 0 0" to="270.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="259.00" cy="0" r="165" transform="rotate(-90.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="-90.000 0 0" to="90.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="180.00" cy="0" r="86" transform="rotate(0.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="0.000 0 0" to="-180.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="180.00" cy="0" r="86" transform="rotate(180.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="180.000 0 0" to="0.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="172.00" cy="0" r="95" transform="rotate(90.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="90.000 0 0" to="-90.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="172.00" cy="0" r="95" transform="rotate(-90.000)" fill="#fff" style="mix-blend-mode:difference"><animateTransform attributeName="transform" type="rotate" from="-90.000 0 0" to="-270.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+
+      <circle r="170" fill="#fff" style="mix-blend-mode:difference"/><circle r="84" fill="#fff" style="mix-blend-mode:difference"/><circle r="67" fill="#fff" style="mix-blend-mode:difference"/>
+    </g>
+  </mask>
+</defs>
+
+<g transform="translate(0 -1) scale(0.944)">
+  <g filter="url(#st-glow)">
+    <rect x="-500" y="-500" width="1000" height="1000" fill="url(#st-fill)" mask="url(#st-m)"/>
+    <circle cx="181.00" cy="0" r="245" transform="rotate(0.000)" fill="none" stroke="#d6e6ff" stroke-width="3" stroke-opacity=".85"><animateTransform attributeName="transform" type="rotate" from="0.000 0 0" to="180.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="181.00" cy="0" r="245" transform="rotate(180.000)" fill="none" stroke="#d6e6ff" stroke-width="3" stroke-opacity=".85"><animateTransform attributeName="transform" type="rotate" from="180.000 0 0" to="360.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="177.00" cy="0" r="242" transform="rotate(0.000)" fill="none" stroke="#d6e6ff" stroke-width="3" stroke-opacity=".85"><animateTransform attributeName="transform" type="rotate" from="0.000 0 0" to="180.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="177.00" cy="0" r="242" transform="rotate(180.000)" fill="none" stroke="#d6e6ff" stroke-width="3" stroke-opacity=".85"><animateTransform attributeName="transform" type="rotate" from="180.000 0 0" to="360.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="179.00" cy="0" r="245" transform="rotate(90.000)" fill="none" stroke="#d6e6ff" stroke-width="3" stroke-opacity=".85"><animateTransform attributeName="transform" type="rotate" from="90.000 0 0" to="270.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="179.00" cy="0" r="245" transform="rotate(-90.000)" fill="none" stroke="#d6e6ff" stroke-width="3" stroke-opacity=".85"><animateTransform attributeName="transform" type="rotate" from="-90.000 0 0" to="90.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+    <circle cx="180.00" cy="0" r="86" transform="rotate(0.000)" fill="none" stroke="#cfe0ff" stroke-width="2" stroke-opacity=".5"><animateTransform attributeName="transform" type="rotate" from="0.000 0 0" to="-180.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="180.00" cy="0" r="86" transform="rotate(180.000)" fill="none" stroke="#cfe0ff" stroke-width="2" stroke-opacity=".5"><animateTransform attributeName="transform" type="rotate" from="180.000 0 0" to="0.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="172.00" cy="0" r="95" transform="rotate(90.000)" fill="none" stroke="#cfe0ff" stroke-width="2" stroke-opacity=".5"><animateTransform attributeName="transform" type="rotate" from="90.000 0 0" to="-90.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+      <circle cx="172.00" cy="0" r="95" transform="rotate(-90.000)" fill="none" stroke="#cfe0ff" stroke-width="2" stroke-opacity=".5"><animateTransform attributeName="transform" type="rotate" from="-90.000 0 0" to="-270.000 0 0" dur="3.6s" repeatCount="indefinite" calcMode="linear"/></circle>
+    <circle r="170" fill="none" stroke="#cfe0ff" stroke-width="2" stroke-opacity=".5"/>
+  </g>
+  <g>
+    <circle r="130" fill="url(#st-halo)"><animateTransform attributeName="transform" type="scale" values="1;1.16;1" keyTimes="0;0.5;1" dur="3.6s" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/><animate attributeName="opacity" values=".5;1;.5" keyTimes="0;0.5;1" dur="3.6s" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/></circle>
+    <circle r="84" fill="none" stroke="#a9ceff" stroke-width="2.5" stroke-opacity=".75"><animateTransform attributeName="transform" type="scale" values="1;1.05;1" keyTimes="0;0.5;1" dur="3.6s" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/></circle>
+    <circle r="61" fill="url(#st-orb)"><animateTransform attributeName="transform" type="scale" values="1;1.12;1" keyTimes="0;0.5;1" dur="3.6s" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/></circle>
+  </g>
+</g>
+</svg>

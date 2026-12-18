@@ -2,7 +2,7 @@
   "productName": "Instinct Chat",
   "version": "0.1.0",
   "identifier": "com.instinct.localchat",
-  "build": { "frontendDist": "ui" },
+  "build": { "frontendDist": "gen/ui" },
   "app": {
     "withGlobalTauri": true,
     "windows": [{

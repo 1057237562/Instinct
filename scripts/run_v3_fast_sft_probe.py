@@ -19,7 +19,8 @@ if str(REPO_ROOT) not in sys.path:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--from_weight", required=True, help="Input base/CPT weights (.npz or .pth)")
+    p.add_argument("--from_weight", default="none", help="Input base/CPT weights (.npz or .pth; ignored when --from_resume 1)")
+    p.add_argument("--from_resume", type=int, default=0, help="Resume from checkpoints/<save_weight>/*_resume.npz (0 or 1)")
     p.add_argument("--save_weight", required=True, help="Output weight stem (e.g. v3_step690k_fast_sft_probe)")
     p.add_argument("--data_path", default="tmp/v3_fast_sft_probe/native_packed_16k/manifest.json",
                    help="Packed 16K compact v2 SFT manifest.json (model_v3, empty-think masked)")
@@ -64,6 +65,7 @@ def main():
         "--tokenizer_path", args.tokenizer_path,
         "--data_path", args.data_path,
         "--from_weight", args.from_weight,
+        "--from_resume", str(args.from_resume),
         "--save_weight", args.save_weight,
         "--save_dir", save_dir,
         "--checkpoint_dir", ckpt_dir,

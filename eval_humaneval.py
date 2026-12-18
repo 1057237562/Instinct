@@ -95,11 +95,70 @@ def _strip_chat_top_level_tests(code):
     return ''.join(line for idx, line in enumerate(lines, 1) if idx not in remove)
 
 
+def _is_stub_body(body):
+    """Return True if a base-style indented function body is empty or only a pass/... stub."""
+    lines = []
+    for raw in body.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        lines.append(stripped)
+    return not lines or all(line in ('pass', '...') for line in lines)
+
+
+def _extract_fenced_solution(response, prompt, entry_point=None):
+    if not entry_point and prompt:
+        defs = re.findall(r'^(?:async )?def (\w+)\(', prompt, re.M)
+        entry_point = defs[-1] if defs else None
+    # Prefer any markdown ### Solution section (excluding trailing ### Unit Tests) when present.
+    search_text = response
+    sol_match = re.search(r'(?im)^#{1,4}\s+Solution\b[^\n]*\n', response)
+    if sol_match:
+        seg = response[sol_match.end():]
+        ut_match = re.search(r'(?im)^#{1,4}\s+Unit\s+Tests?\b', seg)
+        if ut_match:
+            seg = seg[:ut_match.start()]
+        if '```' in seg:
+            search_text = seg
+    blocks = re.findall(r'```(?:python|py)?[ \t]*\r?\n(.*?)```', search_text, re.S)
+    if blocks:
+        code = None
+        if entry_point:
+            ep_pat = re.compile(rf'^(?:async )?def {re.escape(entry_point)}\b', re.M)
+            ep_blocks = [b for b in blocks if ep_pat.search(b)]
+            if ep_blocks:
+                code = ep_blocks[-1]
+        if code is None:
+            def_blocks = [b for b in blocks if re.search(r'^(?:async )?def \w+\(', b, re.M)]
+            code = def_blocks[-1] if def_blocks else blocks[-1]
+    else:
+        unclosed = re.search(r'```(?:python|py)?[ \t]*\r?\n(.*)', search_text, re.S)
+        if not unclosed:
+            return None
+        code = unclosed.group(1)
+    has_top_def = bool(re.search(r'^(?:async )?def \w+\(', code, re.M))
+    if has_top_def:
+        code = _strip_chat_top_level_tests(code)
+    if code.startswith(prompt):
+        return code[len(prompt):]
+    if has_top_def:
+        return '    pass\n\n' + code.lstrip('\r\n') + '\n'
+    return None
+
+
 def extract_completion(response, prompt, style, entry_point=None):
     if style == 'base':
         # Stop before any unindented top-level line (e.g. assert, def, class, #, print),
         # preserving body indentation.
-        return re.split(r'\r?\n(?=[^\s])', response)[0]
+        body = re.split(r'\r?\n(?=[^\s])', response)[0]
+        # If a CPT/base model closes the signature as a stub (`pass`/`...`/empty) and places
+        # its single implementation in a fenced markdown block (e.g. `### Solution`), extract
+        # that fenced definition rather than grading the empty stub.
+        if _is_stub_body(body) and '```' in response:
+            fenced = _extract_fenced_solution(response, prompt, entry_point=entry_point)
+            if fenced is not None:
+                return fenced
+        return body
     if '<think>' in response and '</think>' not in response:
         return ''
     response = response.rsplit('</think>', 1)[-1]

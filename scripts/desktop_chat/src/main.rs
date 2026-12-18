@@ -45,7 +45,7 @@ fn start(app: AppHandle) -> Result<ChildStdin, String> {
     }
     let mut child = cmd
         .current_dir(root)
-        .args(["-u", "-m", "scripts.desktop_chat.worker"])
+        .args(["-u", "scripts/desktop_chat/worker.py"])
         .env("PYTHONUTF8", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -73,7 +73,9 @@ fn send(app: AppHandle, worker: State<'_, Worker>, request: Value) -> Result<(),
     if pipe.is_none() {
         *pipe = Some(start(app)?);
     }
-    if let Err(e) = writeln!(pipe.as_mut().unwrap(), "{request}") {
+    let mut line = request.to_string();
+    line.push('\n');
+    if let Err(e) = pipe.as_mut().unwrap().write_all(line.as_bytes()) {
         *pipe = None;
         return Err(format!(
             "Inference worker unavailable. Retry to restart it. {e}"
@@ -82,10 +84,50 @@ fn send(app: AppHandle, worker: State<'_, Worker>, request: Value) -> Result<(),
     Ok(())
 }
 
-fn main() {
+fn desktop() -> tauri::Builder<tauri::Wry> {
     tauri::Builder::default()
         .manage(Worker::default())
         .invoke_handler(tauri::generate_handler![send])
+}
+
+fn main() {
+    desktop()
         .run(tauri::generate_context!())
         .expect("Could not start Instinct Chat");
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires WebView2 and the project's Python environment"]
+fn desktop_startup() {
+    use tauri::Listener;
+    let mut context = tauri::generate_context!();
+    context.config_mut().identifier.push_str(".test");
+    context.config_mut().app.windows[0].visible = false;
+    let app = desktop()
+        .any_thread()
+        .setup(|app| {
+            let handle = app.handle().clone();
+            app.once("startup-verified", move |_| handle.exit(0));
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(25));
+                handle.exit(1);
+            });
+            Ok(())
+        })
+        .on_page_load(|webview, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                webview
+                    .eval(include_str!("../../../tests/desktop_chat_ui.js"))
+                    .unwrap();
+            }
+        })
+        .build(context)
+        .unwrap();
+    assert_eq!(
+        app.run_return(|_, _| {}),
+        0,
+        "No reply from the embedded chat UI"
+    );
 }

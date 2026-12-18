@@ -1,0 +1,46 @@
+{
+  "all": [
+    {
+      "context": 4096,
+      "nominal": 191889152,
+      "expected": 143925648.52444607
+    },
+    {
+      "context": 8192,
+      "nominal": 41768572,
+      "expected": 20885560.753463957
+    },
+    {
+      "context": 12288,
+      "nominal": 6768361,
+      "expected": 1692193.53329671
+    },
+    {
+      "context": 15360,
+      "nominal": 329242,
+      "expected": 20578.881035219434
+    }
+  ],
+  "python": [
+    {
+      "context": 4096,
+      "nominal": 98110592,
+      "expected": 73587435.42061894
+    },
+    {
+      "context": 8192,
+      "nominal": 20442211,
+      "expected": 10221729.38485015
+    },
+    {
+      "context": 12288,
+      "nominal": 3336706,
+      "expected": 834227.4172007568
+    },
+    {
+      "context": 15360,
+      "nominal": 159280,
+      "expected": 9955.607642067996
+    }
+  ]
+}

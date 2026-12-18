@@ -1131,8 +1131,8 @@ def generate_continuous_greedy(
             if paged:
                 need_p = math.ceil((L + check_interval) / PAGED_KV_BLOCK_SIZE)
                 # Keep headroom so running slots can grow cleanly without preemption.
-                reserve = (active_count + 16) if active_count > 0 else 0
-                if len(free_pages) < need_p + reserve:
+                watermark = min(num_pages // 4, active_count * 8 + 16) if active_count > 0 else 0
+                if len(free_pages) < need_p + watermark:
                     return False
                 queue.popleft()
                 pages = [free_pages.pop() for _ in range(need_p)]

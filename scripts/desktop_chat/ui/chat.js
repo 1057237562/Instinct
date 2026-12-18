@@ -262,54 +262,117 @@ function inline(node, text) {
     else node.append(piece);
   }
 }
-function markdown(node,text) {
-  let block, fence, code, thought;
-  for (const line of text.split('\n')) {
-    const ticks = line.match(/^\s*(`{3,}|~{3,})/);
+function codeBlock(language, source) {
+  const box = el('div', null, 'code-block'), bar = el('div', null, 'code-bar');
+  const pre = el('pre', source);
+  const copy = button('Copy', async () => {
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      toast('Code selected. Press Ctrl C to copy.');
+      return;
+    }
+    copy.replaceChildren(icon('check'),'Copied');
+    copy.disabled = true;
+    setTimeout(() => {
+      copy.replaceChildren(icon('copy'),'Copy');
+      copy.disabled = false;
+    }, 1600);
+  }, 'copy');
+  copy.setAttribute('aria-label', 'Copy code');
+  copy.disabled = !source;
+  bar.append(el('span', language || 'Code', 'clip'), copy);
+  box.append(bar,pre);
+  return box;
+}
+
+const reasoningOpen = new WeakMap();
+function reasoningPanel(part, index, streaming) {
+  const panel = el('details',null,'reasoning'), summary = el('summary');
+  const body = el('div', null, 'reasoning-body');
+  body.tabIndex = 0;
+  summary.append(icon('think'),'Reasoning',el('small',streaming ? 'Thinking…' : 'Incomplete'),icon('down'));
+  panel.append(summary,body);
+  if (!reasoningOpen.has(part)) reasoningOpen.set(part, []);
+  const choices = reasoningOpen.get(part);
+  panel.open = choices[index] ?? streaming;
+  summary.onclick = () => { choices[index] = !panel.open; };
+  return panel;
+}
+
+function markdown(node,part,streaming) {
+  let block, fence, thought, language, start, offset = 0, index = 0;
+  const text = part.text;
+  // Slice the original text so blank lines, indentation and CRLF survive copying.
+  for (const raw of text.split(/(?<=\n)/)) {
+    const lineStart = offset;
+    offset += raw.length;
+    let line = raw.replace(/\r?\n$/, '');
+    const ticks = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
     if (fence) {
-      if (ticks && ticks[1].startsWith(fence)) { fence = null; block = null; }
-      else code.append(line+'\n');
+      if (ticks && ticks[1].startsWith(fence) && !ticks[2].trim()) {
+        (thought || node).append(codeBlock(language,text.slice(start,lineStart)));
+        fence = null;
+      }
       continue;
     }
-    if (thought) {
-      const end = line.indexOf('</think>');
-      if (end < 0) { thought.append(line+'\n'); continue; }
-      thought.append(line.slice(0,end));
-      thought = null; block = null;
-      inline(node,line.slice(end+8));
+    if (ticks) {
+      fence = ticks[1];
+      language = ticks[2].trim().split(/\s+/)[0];
+      start = offset;
+      block = null;
       continue;
     }
-    if (/^\s*<think>/.test(line)) {
-      const details = el('details');
-      thought = el('pre');
-      details.append(el('summary','Reasoning'),thought); node.append(details);
-      const rest = line.split('<think>')[1].split('</think>');
-      thought.append(rest[0]+'\n');
-      if (rest.length > 1) { thought = null; inline(node,rest[1]); }
-      continue;
+    if (!thought && /^\s*<think>/.test(line)) {
+      const panel = reasoningPanel(part,index++,streaming);
+      node.append(panel);
+      thought = panel.lastElementChild;
+      line = line.replace(/^\s*<think>/,'');
+      block = null;
     }
-    if (ticks) { fence = ticks[1]; code = el('pre'); node.append(code); continue; }
+    // An inline example like `</think>` is part of the explanation.
+    const end = thought ? line.replace(/`[^`]*`/g, s => ' '.repeat(s.length)).indexOf('</think>') : -1;
+    if (end >= 0) {
+      if (line.slice(0,end).trim()) inline(thought,line.slice(0,end));
+      const panel = thought.parentElement;
+      if (!thought.hasChildNodes()) panel.remove();
+      else {
+        panel.querySelector('small').remove();
+        panel.open = reasoningOpen.get(part)?.[index-1] ?? false;
+      }
+      line = line.slice(end+8);
+      thought = block = null;
+    }
+    const target = thought || node;
     if (!line.trim()) { block = null; continue; }
     const heading = line.match(/^(#{1,6})\s+(.*)/);
     const bullet = line.match(/^\s*([-*+]|\d+\.)\s+(.*)/);
     if (heading) {
       const h = el('h'+Math.min(4,1+heading[1].length));
-      inline(h,heading[2]); node.append(h); block = null;
+      inline(h,heading[2]); target.append(h); block = null;
     } else if (bullet) {
       const tag = bullet[1].length === 1 ? 'ul' : 'ol';
-      if (block?.localName !== tag) { block = el(tag); node.append(block); }
+      if (block?.localName !== tag) { block = el(tag); target.append(block); }
       const li = el('li'); inline(li,bullet[2]); block.append(li);
     } else {
-      if (block?.localName !== 'p') { block = el('p'); node.append(block); }
+      if (block?.localName !== 'p') { block = el('p'); target.append(block); }
       else block.append('\n');
       inline(block,line);
     }
   }
+  if (fence) (thought || node).append(codeBlock(language,text.slice(start)));
 }
 function toolCard(node,tool) {
   const details = el('details');
   const title = names[tool.name] || tool.name || 'Tool request';
-  const summary = el('summary',title + (tool.error ? ' · Failed' : ' · Completed'));
+  const progress = !tool.error && tool.name === 'update_plan'
+    ? tool.result.completed + ' of ' + tool.result.steps.length + ' done' : 'Completed';
+  const summary = el('summary',title + ' · ' + (tool.error ? 'Failed' : progress));
   if (tool.error) summary.className = 'error';
   details.append(summary,el('pre',JSON.stringify({arguments:tool.arguments,result:tool.result},null,2)));
   node.append(details);
@@ -328,19 +391,28 @@ function turnNode(turn, last) {
   const user = el('div',turn.user,'user');
   if (turn.files.length) user.append(el('small',turn.files.join(' · ')));
   const author = el('div',null,'author'), mark = el('img');
-  mark.src = 'mark.svg'; mark.alt = '';
+  mark.src = 'webui_logo.png'; mark.alt = '';
   author.append(mark,'Instinct',el('small',turn.agent ? 'Agent' : ''));
   reply.append(author);
   row.append(user,reply);
   for (const part of turn.parts) {
     if (part.tool) toolCard(reply,part.tool);
-    else markdown(reply,part.text);
+    else markdown(reply,part,last && busy && part === turn.parts.at(-1));
+  }
+  if (last && !busy && turn.proposal) {
+    const run = button('Run · ' + names[turn.proposal.name], () => {
+      if (!chat.agent) { toast('Enable Agent to run this tool.'); return; }
+      current = turn;
+      current.status = 'Running tool…';
+      setBusy(true); updateLast();
+      send({op:'run', action:turn.proposal, files:files(), tools:prefs.enabled});
+    }, 'bot');
+    run.className = 'run-tool';
+    reply.append(run);
   }
   if (turn.error) reply.append(el('div',turn.error,'error'));
   if (turn.cancelled) reply.append(el('small','Stopped'));
-  if (last && busy) {
-    reply.append(el('div',turn.status || 'Generating…','pending'));
-  } else {
+  if (!last || !busy) {
     const actions = el('div',null,'row');
     if (turn.answer) actions.append(button('Copy',async () => {
       try { await navigator.clipboard.writeText(turn.answer); toast('Copied'); }
@@ -353,20 +425,44 @@ function turnNode(turn, last) {
   }
   return row;
 }
+// Keep the halo outside the turn that is replaced for each streamed block.
+const halo = $('pending').querySelector('svg');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function updatePending() {
+  $('pending').hidden = !busy;
+  const label = busy ? current.status || 'Generating…' : '';
+  if ($('pendingText').textContent !== label) $('pendingText').textContent = label;
+  if (!busy || reducedMotion.matches) halo.pauseAnimations();
+  else if (halo.animationsPaused()) halo.unpauseAnimations();
+}
+reducedMotion.addEventListener('change', updatePending);
 function renderThread() {
   const filled = !!chat.turns.length;
   document.querySelector('main').classList.toggle('filled',filled);
   $('thread').hidden = !filled;
-  $('messages').replaceChildren(...chat.turns.map((t,i) => turnNode(t,i === chat.turns.length-1)));
+  $('turns').replaceChildren(...chat.turns.map((t,i) => turnNode(t,i === chat.turns.length-1)));
+  updatePending();
   $('thread').scrollTop = $('thread').scrollHeight;
 }
 function updateLast() {
-  const thread = $('thread'), row = $('messages').lastElementChild;
+  const thread = $('thread'), row = $('turns').lastElementChild;
   const follow = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 72;
   const next = turnNode(current,true);
-  const expanded = [...row.querySelectorAll('details')].map(node => node.open);
-  next.querySelectorAll('details').forEach((node,i) => node.open = !!expanded[i]);
+  const expanded = [...row.querySelectorAll('details:not(.reasoning)')].map(node => node.open);
+  next.querySelectorAll('details:not(.reasoning)').forEach((node,i) => node.open = !!expanded[i]);
+  const scroll = [...row.querySelectorAll('.reasoning-body')].map(body =>
+    body.scrollTop + body.clientHeight >= body.scrollHeight - 16 ? null : body.scrollTop);
+  const oldCode = row.querySelectorAll('.code-block');
+  next.querySelectorAll('.code-block').forEach((box,i) => {
+    const old = oldCode[i];
+    if (old && old.querySelector('.clip').textContent === box.querySelector('.clip').textContent &&
+        old.lastElementChild.textContent === box.lastElementChild.textContent) box.replaceWith(old);
+  });
   row.replaceWith(next);
+  next.querySelectorAll('.reasoning-body').forEach((body,i) => {
+    body.scrollTop = scroll[i] ?? body.scrollHeight;
+  });
+  updatePending();
   if (follow) thread.scrollTop = thread.scrollHeight;
 }
 
@@ -394,8 +490,8 @@ function submit(retry) {
   }
   if (retry) chat.turns.pop();
   else { $('prompt').value = ''; drafts.delete(chat.id); }
-  const history = chat.turns.filter(t => t.answer && !t.error && !t.cancelled)
-    .slice(-prefs.historySize).map(t => ({user:t.user, answer:t.answer}));
+  const history = prefs.historySize ? chat.turns.filter(t => t.answer && !t.error && !t.cancelled)
+    .slice(-prefs.historySize).map(t => ({user:t.user, answer:t.answer})) : [];
   current = {user, files:files().map(f => f.name), parts:[], answer:'', agent:chat.agent, status:'Starting…'};
   chat.turns.push(current);
   if (!chat.title) chat.title = user.replace(/\s+/g,' ').slice(0,55);
@@ -448,6 +544,16 @@ function handle(message) {
     }
     case 'tool':
       current.parts.push({tool:message.tool}); current.status = 'Working…'; updateLast(); break;
+    case 'proposal':
+      current.proposal = message.action; break;
+    case 'approved': {
+      delete current.proposal;
+      const result = message.tool.result;
+      const text = String(result.result ?? result.time ?? result.text ?? result.filename ??
+        JSON.stringify(result,null,2));
+      current.parts.push({tool:message.tool},{text});
+      finish(); break;
+    }
     case 'done': finish(null,message); break;
     case 'exit':
       $('status').textContent = 'Worker unavailable';
