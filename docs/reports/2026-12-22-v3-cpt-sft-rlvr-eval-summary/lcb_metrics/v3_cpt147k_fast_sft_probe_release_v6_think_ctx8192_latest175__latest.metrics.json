@@ -1,0 +1,120 @@
+{
+  "checkpoint": "out\\v3_cpt147k_fast_sft_probe\\v3_cpt147k_fast_sft_probe_1536.pth",
+  "checkpoint_sha256": "8a88633d00c665b2c4a658fe3d4bf4bb06f517eb33fbd333632b354967e44392",
+  "model_config": "out\\v3_cpt147k_fast_sft_probe\\v3_cpt147k_fast_sft_probe_1536.json",
+  "model_config_sha256": "8295cce71a3dfb9f9a72f128f2093bc5f3928adba82f90726ebf2d844786458c",
+  "tokenizer": "D:\\AI\\Instinct\\model_v3",
+  "generation": {
+    "samples_per_task": 1,
+    "temperature": 0.0,
+    "open_thinking": true,
+    "prompt_style": "chat",
+    "context_tokens": 8192,
+    "batch_size": 70,
+    "continuous_batching": true,
+    "paged_kv_cache": true,
+    "kv_cache": "MXFP8 E4M3 with one UE8M0 scale per 32 values (model/mxfp8_cache.py)",
+    "seed": 42,
+    "dtype": "bfloat16",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "extraction": "last fenced block after first </think>"
+  },
+  "generation_sha256": "58a05fd77eecb14cdbd4fb9e070f41b3c6b665f5ead7007355fdfd6ec3cbe7cd",
+  "responses_sha256": "afe88e87340cdb125c3e2cf585254056c154fa6af7aa9de56071fe75fc8e5908",
+  "model_load_seconds": 10.395561699999234,
+  "generation_seconds": 248.34952189999967,
+  "generated_tokens": 815384,
+  "generated_tokens_per_second": 3283.2114745456292,
+  "token_limit_hits": 94,
+  "response_counts": {
+    "nonempty_thinking": 175,
+    "closed_thinking": 82,
+    "nonempty_closed_thinking": 82,
+    "has_final_code": 81,
+    "reached_context_limit": 94
+  },
+  "repetition_diagnostics": {
+    "capped_severe_loop_lt_0_70": 94,
+    "capped_median_uniq5": 0.1309,
+    "closed_median_uniq5": 0.8529
+  },
+  "prompt_tokens_min": 283,
+  "prompt_tokens_max": 1790,
+  "peak_gpu_allocated_bytes": 13810505216,
+  "benchmark": "LiveCodeBench code generation",
+  "release": "v6",
+  "split": "latest175",
+  "dataset_sha256": {
+    "test6.jsonl": "bb4c364f71921c4495a6ad15abe1a927350b720009f4933e2e71f8af0f6fd1f5"
+  },
+  "metrics": {
+    "tasks": 175,
+    "passed": 32,
+    "pass@1": 0.18285714285714286,
+    "outcomes": {
+      "failed": 47,
+      "passed": 32,
+      "timeout": 2,
+      "no_code": 94
+    }
+  },
+  "breakdown": {
+    "difficulty": {
+      "easy": {
+        "tasks": 43,
+        "passed": 25,
+        "pass@1": 0.5813953488372093,
+        "outcomes": {
+          "failed": 10,
+          "passed": 25,
+          "no_code": 7,
+          "timeout": 1
+        }
+      },
+      "hard": {
+        "tasks": 80,
+        "passed": 0,
+        "pass@1": 0.0,
+        "outcomes": {
+          "failed": 19,
+          "timeout": 1,
+          "no_code": 60
+        }
+      },
+      "medium": {
+        "tasks": 52,
+        "passed": 7,
+        "pass@1": 0.1346153846153846,
+        "outcomes": {
+          "passed": 7,
+          "failed": 18,
+          "no_code": 27
+        }
+      }
+    },
+    "platform": {
+      "atcoder": {
+        "tasks": 112,
+        "passed": 22,
+        "pass@1": 0.19642857142857142,
+        "outcomes": {
+          "failed": 22,
+          "passed": 22,
+          "no_code": 68
+        }
+      },
+      "leetcode": {
+        "tasks": 63,
+        "passed": 10,
+        "pass@1": 0.15873015873015872,
+        "outcomes": {
+          "failed": 25,
+          "timeout": 2,
+          "no_code": 26,
+          "passed": 10
+        }
+      }
+    }
+  },
+  "scoring_seconds": 0.0
+}

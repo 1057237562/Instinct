@@ -1,0 +1,13 @@
+{
+  "n": 300,
+  "delimiter": "hash",
+  "correct": 132,
+  "acc": 0.44,
+  "formatted": 296,
+  "format_rate": 0.9867,
+  "pred_1_or_10": 7,
+  "pred_starts_1": 75,
+  "gold_1_or_10": 8,
+  "wrong_with_gold_before_hash": 2,
+  "elapsed_s": 63.0
+}

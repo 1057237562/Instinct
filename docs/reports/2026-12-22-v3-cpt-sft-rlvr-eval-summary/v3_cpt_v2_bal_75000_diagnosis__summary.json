@@ -1,0 +1,451 @@
+{
+  "suite": "Greedy HumanEval base, 164 tasks, one response, model_v3, 512 generated tokens, 3 s grading timeout",
+  "task_cache_sha256": "b796127e635a67f93fb35c04f4cb03cf06f38c8072ee7cee8833d7bee06979ef",
+  "evidence": {
+    "stage2": {
+      "name": "v3_stage2_step732376",
+      "step": 732376,
+      "processed_tokens": 11999248384,
+      "xz_cursor": [
+        0,
+        0
+      ],
+      "xz_fingerprint": "5160f7cc8383cd8066fa359c2296dcd6f76d26a33ddc8875b545dc3e44db17b9",
+      "npz": "9f86f00812d0a9631b31cd8558e38af889fbfe10860fede9cf068871cf14690b",
+      "pth": "157c0735896c3079f4dcdce29888efed31074a7cd5249cd07aebad46158d9e74",
+      "direct_pass": 79,
+      "graded_pass": 79,
+      "stub": 0,
+      "fenced": 4,
+      "followed_by_def": 14,
+      "one_line_return": 23,
+      "capped": 43,
+      "cap_no_boundary": 8,
+      "mbpp": 245,
+      "mbpp_plus": 201,
+      "gsm8k": 119,
+      "mmlu": 0.2774,
+      "wt2_2k": 11.797,
+      "wt2_16k": 11.457,
+      "WASI_sanitizer_gained": [],
+      "WASI_sanitizer_lost": [
+        50
+      ],
+      "referenced_tail_helpers": {}
+    },
+    "v1": {
+      "name": "v3_cpt_algo_3b_step147000",
+      "step": 147000,
+      "processed_tokens": 2408448000,
+      "xz_cursor": [
+        4,
+        260817352
+      ],
+      "xz_fingerprint": "34488d5c9b21bde67dcac76c3da627e6e1497094ca6692356d0e1afc50a4e81b",
+      "npz": "e6b8b20348b303c38b67d06cb4159d307e2509ea45ca9d688c09e6a93bcaaa52",
+      "pth": "206c46a80e529c3b00e23c4867fc842b4f0ff6770dfc610a7c6e086cc0414a33",
+      "direct_pass": 63,
+      "graded_pass": 80,
+      "stub": 38,
+      "fenced": 135,
+      "followed_by_def": 39,
+      "one_line_return": 47,
+      "capped": 74,
+      "cap_no_boundary": 2,
+      "mbpp": 240,
+      "mbpp_plus": 195,
+      "gsm8k": 124,
+      "mmlu": 0.2621,
+      "wt2_2k": 10.75,
+      "wt2_16k": 10.629
+    },
+    "balanced": {
+      "name": "v3_cpt_v2_16k_bal_3b_step75000",
+      "step": 75000,
+      "processed_tokens": 1228800000,
+      "xz_cursor": [
+        2,
+        154983176
+      ],
+      "xz_fingerprint": "cbeb00e3d70fb261f167af4eec282e770544e78c42966e9910820c3b77f2bd84",
+      "npz": "b9f47c6aa81d16c74d372fc48681851537d709dff8a7574f70c53f667746b1e7",
+      "pth": "211c57ee2a2035c3a366e037f07b24de3aae77f8357ff8d168108f7699a072f0",
+      "direct_pass": 62,
+      "graded_pass": 62,
+      "stub": 6,
+      "fenced": 0,
+      "followed_by_def": 125,
+      "one_line_return": 46,
+      "capped": 122,
+      "cap_no_boundary": 11,
+      "mbpp": 231,
+      "mbpp_plus": 191,
+      "gsm8k": 123,
+      "mmlu": 0.2935,
+      "wt2_2k": 11.377,
+      "wt2_16k": 11.032,
+      "WASI_sanitizer_gained": [
+        143
+      ],
+      "WASI_sanitizer_lost": [
+        50
+      ],
+      "referenced_tail_helpers": {
+        "HumanEval/143": {
+          "helpers": [
+            "is_prime"
+          ],
+          "result": "passed"
+        }
+      }
+    }
+  },
+  "paired": {
+    "stage2_to_balanced": {
+      "HumanEval": {
+        "n": 164,
+        "first": 79,
+        "second": 62,
+        "gained": 12,
+        "lost": 29,
+        "exact_p": 0.0115078
+      },
+      "MBPP_base": {
+        "n": 378,
+        "first": 245,
+        "second": 231,
+        "gained": 25,
+        "lost": 39,
+        "exact_p": 0.1034219
+      },
+      "MBPP_plus": {
+        "n": 378,
+        "first": 201,
+        "second": 191,
+        "gained": 26,
+        "lost": 36,
+        "exact_p": 0.2528544
+      }
+    },
+    "v1_to_balanced": {
+      "HumanEval": {
+        "n": 164,
+        "first": 80,
+        "second": 62,
+        "gained": 8,
+        "lost": 26,
+        "exact_p": 0.0029351
+      },
+      "MBPP_base": {
+        "n": 378,
+        "first": 240,
+        "second": 231,
+        "gained": 33,
+        "lost": 42,
+        "exact_p": 0.3556992
+      },
+      "MBPP_plus": {
+        "n": 378,
+        "first": 195,
+        "second": 191,
+        "gained": 34,
+        "lost": 38,
+        "exact_p": 0.7239481
+      }
+    },
+    "with_doctest": {
+      "n": 76,
+      "first": 49,
+      "second": 48,
+      "gained": 6,
+      "lost": 7,
+      "exact_p": 1
+    },
+    "without_doctest": {
+      "n": 88,
+      "first": 30,
+      "second": 14,
+      "gained": 6,
+      "lost": 22,
+      "exact_p": 0.0037192
+    },
+    "lost": [
+      6,
+      19,
+      24,
+      49,
+      57,
+      59,
+      71,
+      79,
+      80,
+      86,
+      88,
+      95,
+      98,
+      105,
+      106,
+      107,
+      111,
+      112,
+      121,
+      122,
+      123,
+      124,
+      127,
+      128,
+      144,
+      153,
+      154,
+      158,
+      161
+    ],
+    "gained": [
+      1,
+      14,
+      21,
+      27,
+      36,
+      70,
+      76,
+      97,
+      136,
+      142,
+      152,
+      156
+    ],
+    "errors_on_lost": {
+      "AssertionError": 22,
+      "RecursionError": 2,
+      "NameError": 3,
+      "SyntaxError": 2
+    },
+    "lost_at_cap_before_boundary": [
+      6,
+      88,
+      105,
+      112,
+      127
+    ],
+    "lost_stubs": [
+      6,
+      112,
+      127
+    ]
+  },
+  "teacher_forcing": {
+    "base_stage2": {
+      "mean_task_nll": 0.533053,
+      "top_def": 20,
+      "top_assert": 58,
+      "mean_p_def": 0.12628
+    },
+    "base_balanced": {
+      "mean_task_nll": 0.469834,
+      "top_def": 132,
+      "top_assert": 4,
+      "mean_p_def": 0.455727
+    },
+    "comment_stage2": {
+      "mean_task_nll": 0.50872,
+      "top_def": 7,
+      "top_assert": 78,
+      "mean_p_def": 0.05158
+    },
+    "comment_balanced": {
+      "mean_task_nll": 0.469869,
+      "top_def": 110,
+      "top_assert": 36,
+      "mean_p_def": 0.330631
+    }
+  },
+  "first_different_token": {
+    "changed": {
+      "n": 41,
+      "by_token_3": 26,
+      "both_rank_own_higher": 41,
+      "top_reproduced": {
+        "stage2": 39,
+        "balanced": 41
+      }
+    },
+    "lost": {
+      "n": 29,
+      "by_token_3": 19,
+      "both_rank_own_higher": 29,
+      "top_reproduced": {
+        "stage2": 28,
+        "balanced": 29
+      }
+    }
+  },
+  "mix": {
+    "shards": 6,
+    "record_starts": 2242447,
+    "record_ends": 2242447,
+    "retokenized": 120,
+    "prefix": 1228725000,
+    "complete_rows": 918376,
+    "partial": 655,
+    "component_tokens": {
+      "chinese": 18425512,
+      "chinese_long": 18624083,
+      "cosmopedia": 36746595,
+      "english": 63344743,
+      "english_long": 10133608,
+      "math_discrete": 168426627,
+      "math_exercise": 65640935,
+      "math_long": 73856474,
+      "math_numina": 40885151,
+      "python_algo": 98380668,
+      "python_function": 169712104,
+      "python_long": 62952953,
+      "python_source": 215268200,
+      "python_test": 14502292,
+      "source_algo": 16429465,
+      "source_long": 55117526,
+      "source_test": 63426287,
+      "wikipedia": 36851777
+    },
+    "max_pp": 0.04323,
+    "max_pp_per_fifth": 0.30161,
+    "L2": {
+      "rows": 262361,
+      "tokens": 350241478,
+      "tok_multiple": 219204852,
+      "tok_one_doc": 14600421,
+      "tok_multi_doc": 90415953,
+      "rows_multiple": 148577,
+      "rows_one_doc": 13421,
+      "rows_multi_doc": 48715,
+      "rows_doc_early": 8738,
+      "rows_doc_early_single": 2601,
+      "rows_doc_early_many": 6137
+    },
+    "L3": {
+      "rows": 205827,
+      "tokens": 345548017,
+      "tok_multiple": 67383257,
+      "tok_one_doc": 254019820,
+      "tok_multi_doc": 39975959,
+      "rows_multiple": 28825,
+      "rows_one_doc": 165665,
+      "rows_multi_doc": 16525,
+      "rows_doc_early": 0,
+      "rows_doc_early_single": 0,
+      "rows_doc_early_many": 0
+    },
+    "stage2_same_budget": {
+      "prefix": 1228723218,
+      "tok_multiple": 147588266,
+      "tok_multi_doc": 29819669,
+      "tok_one_doc": 196270115
+    }
+  },
+  "selfcheck": {
+    "cpt:exec:py_trace_and_unittest": {
+      "drawn": 400,
+      "attempted": 255,
+      "status": {
+        "passed": 124,
+        "other_assertion_failed": 6,
+        "no_top_level_assert_or_def": 112,
+        "direct_assertion_failed": 96,
+        "no_direct_test": 23,
+        "ValueError": 4,
+        "NameError": 14,
+        "ResolutionError": 1,
+        "Timeout": 3,
+        "IndexError": 1,
+        "AttributeError": 1,
+        "unparsed": 10,
+        "TypeError": 1,
+        "SyntaxError": 1,
+        "KeyError": 2,
+        "UnboundLocalError": 1
+      }
+    },
+    "python_algo": {
+      "drawn": 400,
+      "attempted": 283,
+      "status": {
+        "direct_assertion_failed": 136,
+        "no_top_level_assert_or_def": 95,
+        "NameError": 15,
+        "passed": 118,
+        "no_direct_test": 13,
+        "other_assertion_failed": 9,
+        "RecursionError": 1,
+        "unparsed": 9,
+        "Timeout": 1,
+        "ValueError": 1,
+        "FileNotFoundError": 1,
+        "AttributeError": 1
+      }
+    },
+    "python_function": {
+      "drawn": 400,
+      "attempted": 275,
+      "status": {
+        "no_top_level_assert_or_def": 94,
+        "direct_assertion_failed": 109,
+        "no_direct_test": 21,
+        "passed": 141,
+        "unparsed": 10,
+        "TypeError": 3,
+        "NameError": 9,
+        "KeyError": 2,
+        "other_assertion_failed": 7,
+        "IndexError": 3,
+        "ValueError": 1
+      }
+    },
+    "python_test": {
+      "drawn": 400,
+      "attempted": 275,
+      "status": {
+        "passed": 153,
+        "direct_assertion_failed": 84,
+        "no_top_level_assert_or_def": 108,
+        "no_direct_test": 9,
+        "other_assertion_failed": 7,
+        "IndexError": 1,
+        "unparsed": 8,
+        "NameError": 17,
+        "ValueError": 3,
+        "RecursionError": 1,
+        "AttributeError": 1,
+        "ModuleNotFoundError": 2,
+        "FileNotFoundError": 1,
+        "Timeout": 2,
+        "TypeError": 2,
+        "SympifyError": 1
+      }
+    },
+    "s2:l3:py": {
+      "drawn": 400,
+      "attempted": 269,
+      "status": {
+        "no_top_level_assert_or_def": 97,
+        "direct_assertion_failed": 107,
+        "no_direct_test": 31,
+        "other_assertion_failed": 15,
+        "RecursionError": 1,
+        "passed": 118,
+        "IndexError": 2,
+        "NameError": 13,
+        "unparsed": 3,
+        "FileNotFoundError": 1,
+        "EOFError": 2,
+        "Timeout": 1,
+        "NotImplementedError": 1,
+        "ImportError": 1,
+        "ModuleNotFoundError": 2,
+        "TypeError": 1,
+        "ValueError": 2,
+        "RuntimeError": 1,
+        "ZeroDivisionError": 1
+      }
+    }
+  }
+}
