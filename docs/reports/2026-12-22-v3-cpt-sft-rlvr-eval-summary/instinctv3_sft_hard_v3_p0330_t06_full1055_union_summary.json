@@ -1,0 +1,39 @@
+{
+  "split": "full",
+  "tasks": 1055,
+  "samples_per_task_per_mode": 1,
+  "modes": {
+    "nothink": 217,
+    "think": 237
+  },
+  "union_passed": 301,
+  "union_pass1": 0.2853,
+  "by_difficulty": {
+    "easy": {
+      "passed": 224,
+      "tasks": 322
+    },
+    "medium": {
+      "passed": 70,
+      "tasks": 383
+    },
+    "hard": {
+      "passed": 7,
+      "tasks": 350
+    }
+  },
+  "by_platform": {
+    "atcoder": {
+      "passed": 169,
+      "tasks": 602
+    },
+    "codeforces": {
+      "passed": 3,
+      "tasks": 9
+    },
+    "leetcode": {
+      "passed": 129,
+      "tasks": 444
+    }
+  }
+}

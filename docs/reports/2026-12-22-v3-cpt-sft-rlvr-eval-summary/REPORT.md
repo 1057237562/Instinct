@@ -53,12 +53,14 @@ Comprehensive evaluation archive covering V3 Stage 2 Decay (`step 732,376`), Con
 | `sft_ud_s1_soup3` (nothink, pass@1) | 30 (`0.1714`) | — | — | — | — |
 | `sft_ud_s2_p0330` (t=0.6 think, pass@1) | 33 | 34 | 42 / 175 | 0.2400 | 36/43, 6/52, 0/80 |
 | `sft_crisp_v1_final` (pass@1) | 28 | 31 | 39 / 175 | 0.2229 | 31/43, 8/52, 0/80 |
+| `sft_hard_v3_p0330` (t=0.6 think16k, pass@1) | 30 | 33 | 40 / 175 | 0.2286 | 32/43, 8/52, 0/80 |
 
 ### Full `release_v6` Split (1,055 tasks)
 
 | Checkpoint / Run | NoThink | Think | Union Passed | Union Pass@1 | Easy / Med / Hard |
 |---|---:|---:|---:|---:|---|
-| `sft_ud_s1_p0500` | 216 | 220 | 299 / 1055 | 0.2834 | 211/322, 80/383, 8/350 |
+| `sft_ud_s1_p0500` (`think16k`) | 216 | 220 | 299 / 1055 | 0.2834 | 211/322, 80/383, 8/350 |
+| `sft_hard_v3_p0330` (`think8k`, pure-SFT record) | 217 | 237 (`77.7%` given closure) | 301 / 1055 | 0.2853 | 224/322, 70/383, 7/350 |
 
 ---
 
@@ -83,4 +85,5 @@ RLVR training logs recorded in `eval/`:
 
 | Checkpoint / Run | NoThink | Think | Union Passed | Union Pass@1 | Easy / Med / Hard |
 |---|---:|---:|---:|---:|---|
-| `rlvr_v2_stage3a_s50` (t=0.6) | 228 (`0.2161`) | 281 (`0.2664`) | 328 / 1055 | 0.3109 | 226/322, 93/383, 9/350 |
+| `rlvr_v2_stage3a_s50` (`think8k`, t=0.6) | 228 (`0.2161`) | 281 (`0.2664`) | 328 / 1055 | 0.3109 | 226/322, 93/383, 9/350 |
+| **`rlvr_v2_stage3a_s50` (`think16k`, t=0.6) ★** | **228 (`0.2161`)** | **287 (`0.2720`)** | **338 / 1055** | **0.3204** | **231/322, 95/383, 12/350** |

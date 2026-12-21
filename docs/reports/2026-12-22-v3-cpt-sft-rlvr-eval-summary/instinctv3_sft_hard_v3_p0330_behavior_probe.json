@@ -1,0 +1,60 @@
+{
+  "weights": "D:\\AI\\Instinct\\out\\sft_hard_v3\\instinctv3_sft_hard_v3_1536_p0330_step26928.pth",
+  "elapsed_s": 36.7,
+  "cases": [
+    {
+      "name": "identity_en_nothink",
+      "open_thinking": false,
+      "gen_tokens": 32,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 1.0,
+      "response": "I am Instinct, a language model trained from scratch by L1bra as an independent personal project. I am not affiliated with any commercial organization."
+    },
+    {
+      "name": "identity_zh_nothink",
+      "open_thinking": false,
+      "gen_tokens": 30,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 1.0,
+      "response": "我是 Instinct，一个从头训练的语言模型，由 L1bra 个人独立开发和训练，不隶属于任何商业组织。"
+    },
+    {
+      "name": "math_think",
+      "open_thinking": true,
+      "gen_tokens": 312,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 0.8947,
+      "response": "We are given: \"A train travels 120 km in 1.5 hours, then 180 km in 2.5 hours. What is its average speed for the entire trip in km/h?\"\n\nWe need to compute the average speed for the entire trip. The average speed is total distance divided by total time.\n\nTotal distance = 120 km + 180 km = 300 km.\nTotal time = 1.5 hours + 2.5 hours = 4 hours.\n\nAverage speed = 300 km / 4 hours = 75 km/h.\n\nSo the answer is 75 km/h.\n\nBut let's double-check: The problem says \"average speed for the entire trip\". That is indeed total distance divided by total time.\n\nThus, the answer is 75 km/h.\n</think>\n\nThe total distance traveled is \\(120 \\text{ km} + 180 \\text{ km} = 300 \\text{ km}\\).  \nThe total time taken is \\(1.5 \\text{ hours} + 2.5 \\text{ hours} = 4 \\text{ hours}\\).  \nThe average speed is \\(\\frac{300 \\text{ km}}{4 \\text{ hours}} = 75 \\text{ km/h}\\).\n\nThus, the average speed for the entire trip is \\(75 \\text{ km/h}\\)."
+    },
+    {
+      "name": "direct_nothink",
+      "open_thinking": false,
+      "gen_tokens": 9,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 1.0,
+      "response": "The capital of Japan is Tokyo."
+    },
+    {
+      "name": "tool_call_think",
+      "open_thinking": true,
+      "gen_tokens": 200,
+      "format_ok": true,
+      "tool_ok": true,
+      "unique_5gram": 0.9701,
+      "response": "Okay, the user is asking for the current weather in Tokyo. Let me think about how to approach this. The available tool is get_weather, which takes a city as input. So I need to call that function with the city parameter set to \"Tokyo\".\n\nWait, the function description says the parameters are an object with a 'city' property. So the function call should be straightforward. Let me check the function signature again. Yes, the function is called get_weather, and the parameters are an object with a 'city' key. So the function call would be get_weather(city=\"Tokyo\"). \n\nI should make sure to format the JSON correctly. The tool_call should have the name as 'get_weather' and the arguments as the city parameter. That should do it. Let me put that together.\n</think>\n\n<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Tokyo\"}}\n</tool_call>"
+    },
+    {
+      "name": "code_think",
+      "open_thinking": true,
+      "gen_tokens": 768,
+      "format_ok": false,
+      "tool_ok": null,
+      "unique_5gram": 0.972,
+      "response": "Okay, I need to write a Python function called is_palindrome that checks if a string is a palindrome, ignoring case and non-alphanumeric characters. Let's start by understanding what a palindrome is. A palindrome is a string that reads the same forwards and backwards. But here, we have to ignore case and non-alphanumeric characters. So first, I need to process the input string to remove those non-alphanumeric characters and convert everything to the same case, like lowercase.\n\nHmm, step one: process the string. Let's see. Alphanumeric characters are letters (a-z, A-Z) and digits (0-9). So I need to filter out any characters that are not alphanumeric. How to do that in Python? Oh right, the isalnum() method. So for each character in the input string s, I can check if it's alphanumeric. If it is, keep it; else, skip. Then, convert the remaining characters to lowercase (or uppercase, doesn't matter as long as consistent).\n\nSo first, process the string: filtered = [c.lower() for c in s if c.isalnum()]. Then, join them into a string. Like ''.join(filtered). That should remove non-alphanumeric and make it lowercase.\n\nOnce I have the cleaned string, I need to check if it's a palindrome. How to check that? Well, a string is a palindrome if it's equal to its reverse. So, cleaned_str == cleaned_str[::-1]. That's a simple way.\n\nWait, but what about empty string? Like, if the input is \"!!!\", then after processing, it's an empty string. An empty string is considered a palindrome, right? Because reversing it gives the same. So that's handled.\n\nLet me test some examples. Let's take \"A man, a plan, a canal: Panama\". The cleaned string would be \"amanaplanacanalpanama\", which reversed is the same. So the function should return True. Another example: \"race a car\" → cleaned is \"raceacar\", reversed is \"racar ecar\" (wait, no, \"raceacar\" reversed is \"racacar\", which is not equal. So returns False. That's correct.\n\nSo putting it all together:\n\nFunction steps:\n\n1. Preprocess the input string:\n   a. Iterate over each character in s.\n   b. For each character, check if it's alphanumeric (using c.isalnum()).\n   c. If yes, convert to lowercase and collect.\n2. Join the collected characters into a cleaned string.\n3. Check if the cleaned string is equal to its reverse.\n4. Return True if equal, else False.\n\nNow, code:\n\ndef is_palindrome(s: str) -> bool:\n    # Preprocess the string: filter alnum and lowercase\n    cleaned = [c.lower() for c in s if c.isalnum()]\n    # Join the list into a string\n    cleaned_str = ''.join(cleaned)\n    # Check if it's a palindrome\n    return cleaned_str == cleaned_str[::-1]\n\nWait, that's straightforward. Let's test some cases.\n\nTest case 1: s = \"A man, a plan, a canal: Panama\" → cleaned_str is \"amanaplan"
+    }
+  ]
+}
