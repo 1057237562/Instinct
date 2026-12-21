@@ -1,0 +1,32 @@
+{
+  "modes": {
+    "nothink": 25,
+    "think": 30
+  },
+  "union_passed": 38,
+  "union_pass1": 0.2171,
+  "by_difficulty": {
+    "easy": {
+      "passed": 31,
+      "tasks": 43
+    },
+    "medium": {
+      "passed": 7,
+      "tasks": 52
+    },
+    "hard": {
+      "passed": 0,
+      "tasks": 80
+    }
+  },
+  "by_platform": {
+    "atcoder": {
+      "passed": 26,
+      "tasks": 112
+    },
+    "leetcode": {
+      "passed": 12,
+      "tasks": 63
+    }
+  }
+}

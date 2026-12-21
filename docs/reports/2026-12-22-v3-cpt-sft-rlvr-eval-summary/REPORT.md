@@ -1,0 +1,86 @@
+# Instinct V3 Evaluation Summary: Stage 2 Decay -> CPT -> SFT -> RLVR (2026-12-22)
+
+Comprehensive evaluation archive covering V3 Stage 2 Decay (`step 732,376`), Continual Pretraining (CPT v1/v2/v3), Supervised Fine-Tuning (SFT), and Reinforcement Learning with Verifiable Rewards (RLVR). All source summary JSONs are archived alongside this report.
+
+---
+
+## 1. Base & CPT Benchmark Progression
+
+| Checkpoint | WikiText-2 PPL (ctx 2048) | WikiText-2 PPL (ctx 4096 / 8192 / 16384) | ARC-C (acc / acc_norm) | BoolQ (acc / acc_norm) | MMLU 0-shot (n=14042) | GSM8K 4-shot (n=300) | MBPP Base / MBPP+ (n=378) | HumanEval Base (n=164) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Stage 2 step 732,376 (`fixed`) | 11.797 | 12.302 / 11.628 / 11.457 | 0.3140 / 0.3387 | 0.6269 / 0.6214 | 0.2774 | 0.3967 (`answer_is`) / 0.4100 (`default`) | 0.6481 / 0.5317 | 0.4817 |
+| CPT Algo 3B step 147,000 (`fixed`) | 10.750 | 11.211 / 10.669 / 10.629 | 0.3038 / 0.3379 | 0.6226 / 0.6214 | 0.2621 | 0.4133 (`answer_is`) | 0.6349 / 0.5159 | 0.4878 |
+| CPT v2 16k Bal 3B step 75,000 | 11.377 | 11.819 / 11.196 / 11.032 | 0.3191 / 0.3302 | 0.6346 / 0.6217 | 0.2935 | 0.4100 (`answer_is`) | 0.6111 / 0.5053 | 0.3780 |
+| CPT v2 16k Bal 3B step 111,000 | 11.197 | 11.629 / 11.033 / 10.874 | 0.3080 / 0.3268 | 0.6269 / 0.6226 | 0.2878 | 0.4200 (`answer_is`) | 0.6508 / 0.5370 | 0.4268 |
+| CPT v3 Verified 3B step 155,640 | 11.048 | 11.491 / 10.866 / 10.693 | 0.3089 / 0.3336 | 0.6248 / 0.6226 | 0.2771 | 0.4500 (`answer_is`) / 0.4767 (`hash`) | 0.6455 / 0.5450 | 0.5000 |
+
+---
+
+## 2. LiveCodeBench `release_v6` — CPT Fast SFT Probes
+
+### `latest175` Split (175 tasks: 43 easy, 52 medium, 80 hard)
+
+| Probe | NoThink | Think | Union Passed | Union Rate | Easy / Med / Hard |
+|---|---:|---:|---:|---:|---|
+| Stage 2 step 690k (pass@1) | 25 | 30 | 38 / 175 | 0.2171 | 31/43, 7/52, 0/80 |
+| Stage 2 step 732,376 (pass@1) | 26 | 27 | 37 / 175 | 0.2114 | 29/43, 6/52, 2/80 |
+| Stage 2 step 732,376 (pass@10) | 45 | 51 | 57 / 175 | 0.3257 | 40/43, 15/52, 2/80 |
+| CPT Algo 147k (pass@1) | 32 | 32 | 42 / 175 | 0.2400 | 31/43, 11/52, 0/80 |
+| CPT v3 step 155,640 (pass@1) | 27 | 33 | 43 / 175 | 0.2457 | 33/43, 9/52, 1/80 |
+| CPT v3 step 155,640 (pass@10) | 44 | 50 | 54 / 175 | 0.3086 | 41/43, 12/52, 1/80 |
+| CPT v3 Soup (pass@1) | 30 | 32 | 44 / 175 | 0.2514 | 34/43, 9/52, 1/80 |
+
+### Full `release_v6` Split (1,055 tasks: 322 easy, 383 medium, 350 hard)
+
+| Probe | NoThink | Think | Union Passed | Union Pass@1 | Easy / Med / Hard |
+|---|---:|---:|---:|---:|---|
+| Stage 2 step 690k | 176 | 221 | 270 / 1055 | 0.2559 | 196/322, 69/383, 5/350 |
+| CPT v3 step 155,640 | 191 | 233 | 290 / 1055 | 0.2749 | 210/322, 75/383, 5/350 |
+
+---
+
+## 3. LiveCodeBench `release_v6` — SFT Stage
+
+### `latest175` Split (175 tasks)
+
+| Checkpoint / Run | NoThink | Think | Union Passed | Union Rate | Easy / Med / Hard |
+|---|---:|---:|---:|---:|---|
+| `sft_s1_p0100` (pass@1) | 29 | 31 | 36 / 175 | 0.2057 | 32/43, 4/52, 0/80 |
+| `sft_s1_p0250` (pass@1) | 21 | 30 | 33 / 175 | 0.1886 | 29/43, 4/52, 0/80 |
+| `sft_ud_s1_p0500` (pass@1) | 33 | 27 | 39 / 175 | 0.2229 | 33/43, 6/52, 0/80 |
+| `sft_ud_s1_p0500` (pass@10) | 50 | 47 | 56 / 175 | 0.3200 | 40/43, 14/52, 2/80 |
+| `sft_ud_s1_final` (pass@1) | 33 (`0.1886`) | 29 (`0.1657`) | — | — | — |
+| `sft_ud_s1_soup3` (nothink, pass@1) | 30 (`0.1714`) | — | — | — | — |
+| `sft_ud_s2_p0330` (t=0.6 think, pass@1) | 33 | 34 | 42 / 175 | 0.2400 | 36/43, 6/52, 0/80 |
+| `sft_crisp_v1_final` (pass@1) | 28 | 31 | 39 / 175 | 0.2229 | 31/43, 8/52, 0/80 |
+
+### Full `release_v6` Split (1,055 tasks)
+
+| Checkpoint / Run | NoThink | Think | Union Passed | Union Pass@1 | Easy / Med / Hard |
+|---|---:|---:|---:|---:|---|
+| `sft_ud_s1_p0500` | 216 | 220 | 299 / 1055 | 0.2834 | 211/322, 80/383, 8/350 |
+
+---
+
+## 4. LiveCodeBench `release_v6` — RLVR Stage
+
+RLVR training logs recorded in `eval/`:
+- `rlvr_v1_backup/rlvr_metrics.jsonl`: 57 rows (steps 1–55)
+- `rlvr_v2_stage3a_backup/rlvr_metrics.jsonl`: 112 rows (steps 1–108)
+- `rlvr_v2_stage3b_backup/rlvr_metrics.jsonl`: 54 rows (steps 1–52)
+
+### `latest175` Split (175 tasks)
+
+| Checkpoint / Run | NoThink | Think | Union Passed | Union Rate | Easy / Med / Hard |
+|---|---:|---:|---:|---:|---|
+| `rlvr_v2_pilot_s20` (pass@1) | 33 (`0.1886`) | 31 (`0.1771`) | — | — | — |
+| `rlvr_v2_stage3a_s50` (t=0.6, pass@1) | 35 (`0.2000`) | 35 (`0.2000`) | 44 / 175 | 0.2514 | 32/43, 11/52, 1/80 |
+| `rlvr_v2_stage3a_s50` (think pass@10) | — | 55 (`0.3143`, `pass@1=0.1983`, `pass@5=0.2820`) | — | — | — |
+| `rlvr_v2_stage3a_s100` (t=0.6, pass@1) | 36 (`0.2057`) | 32 (`0.1829`) | 42 / 175 | 0.2400 | 33/43, 8/52, 1/80 |
+| `rlvr_v2_stage3a_soup50_100` (t=0.6, pass@1) | 32 (`0.1829`) | 34 (`0.1943`) | 41 / 175 | 0.2343 | 32/43, 8/52, 1/80 |
+
+### Full `release_v6` Split (1,055 tasks)
+
+| Checkpoint / Run | NoThink | Think | Union Passed | Union Pass@1 | Easy / Med / Hard |
+|---|---:|---:|---:|---:|---|
+| `rlvr_v2_stage3a_s50` (t=0.6) | 228 (`0.2161`) | 281 (`0.2664`) | 328 / 1055 | 0.3109 | 226/322, 93/383, 9/350 |

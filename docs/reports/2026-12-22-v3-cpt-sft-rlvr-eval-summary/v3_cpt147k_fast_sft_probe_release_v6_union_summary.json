@@ -1,0 +1,34 @@
+{
+  "split": "latest175",
+  "tasks": 175,
+  "modes": {
+    "nothink": 32,
+    "think": 32
+  },
+  "union_passed": 42,
+  "union_pass1": 0.24,
+  "by_difficulty": {
+    "easy": {
+      "passed": 31,
+      "tasks": 43
+    },
+    "medium": {
+      "passed": 11,
+      "tasks": 52
+    },
+    "hard": {
+      "passed": 0,
+      "tasks": 80
+    }
+  },
+  "by_platform": {
+    "atcoder": {
+      "passed": 28,
+      "tasks": 112
+    },
+    "leetcode": {
+      "passed": 14,
+      "tasks": 63
+    }
+  }
+}

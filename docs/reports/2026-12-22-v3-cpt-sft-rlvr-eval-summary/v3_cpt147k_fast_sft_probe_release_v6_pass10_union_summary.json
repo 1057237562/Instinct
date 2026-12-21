@@ -1,0 +1,51 @@
+{
+  "split": "latest175",
+  "tasks": 175,
+  "samples_per_task_per_mode": 10,
+  "modes": {
+    "nothink": 46,
+    "think": 51
+  },
+  "union_passed": 57,
+  "union_pass_rate": 0.3257,
+  "by_difficulty": {
+    "easy": {
+      "passed": 41,
+      "tasks": 43
+    },
+    "medium": {
+      "passed": 14,
+      "tasks": 52
+    },
+    "hard": {
+      "passed": 2,
+      "tasks": 80
+    }
+  },
+  "by_platform": {
+    "atcoder": {
+      "passed": 38,
+      "tasks": 112
+    },
+    "leetcode": {
+      "passed": 19,
+      "tasks": 63
+    }
+  },
+  "mode_pass_k": {
+    "nothink": {
+      "passed_samples": 264,
+      "tasks_passed": 46,
+      "pass@1": 0.15085714285714286,
+      "pass@5": 0.2388888888888889,
+      "pass@10": 0.26285714285714284
+    },
+    "think": {
+      "passed_samples": 303,
+      "tasks_passed": 51,
+      "pass@1": 0.17314285714285715,
+      "pass@5": 0.26861678004535144,
+      "pass@10": 0.2914285714285714
+    }
+  }
+}
