@@ -21,6 +21,8 @@ const paths = {
   shield:'M12 3q4 3 8 3v5q0 7-8 10-8-3-8-10V6q4 0 8-3M8.5 12l2.5 2.5 4.5-5',
   refresh:'M21 5v6h-6M3 19v-6h6M5 8a8 8 0 0 1 14-1l2 4M3 13l2 4a8 8 0 0 0 14-1',
   trash:'M3 6h18M10 3h4M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
+  restore:'M3 4h18v4H3zM5 8v12h14V8M12 17v-6m-3 3 3-3 3 3',
   download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
   chat:'M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 3V6q0-2 2-2',
   copy:'M9 9h11v12H9zM5 15H3V3h11v2',

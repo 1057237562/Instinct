@@ -27,7 +27,10 @@ repository's Python dependencies and PyTorch. The shell uses
   `CUDA_VISIBLE_DEVICES=-1` before launching to force CPU. No model loads at startup.
 - Enter sends, Shift+Enter inserts a newline, and Esc requests cancellation at
   the next token block. Ctrl+N opens a chat and Ctrl+K searches local history.
-  The chat menu offers rename, Markdown export and deletion. Chats and settings
+- Hover over a chat or focus it with Tab to archive or delete it. Open
+  **Archived** to restore a chat to **Recent**. Archived chats remain searchable.
+  Deletion requires confirmation and leaves original files on disk.
+- The chat menu also offers rename and Markdown export. Chats and settings
   persist in the local WebView profile. They are not encrypted by the app.
 
 ## Agent
@@ -52,6 +55,6 @@ python -m pytest tests/test_desktop_chat.py tests/test_chat_native.py tests/test
 cargo test --release --locked --manifest-path scripts/desktop_chat/Cargo.toml -- --ignored
 ```
 
-The Windows test opens an invisible, separate WebView2 profile, waits for the
-model list and checks that the project logo loads and Agent can be enabled.
-It does not load model weights.
+The Windows test opens an invisible, separate WebView2 profile. It checks the
+model list, logo, Agent toggle, generation halo, reasoning, code copying and
+chat history actions without loading model weights.

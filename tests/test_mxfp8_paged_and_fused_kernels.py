@@ -152,3 +152,107 @@ def test_fused_qkv_norm_rope_store_and_paged_decode_parity(head_dim: int):
         pc.block_table, pad_s, pos, fin, cap,
     )
     assert torch.equal(out_c, out_p)
+
+
+@pytest.mark.gpu
+def test_generate_continuous_sampled_cuda_graph_determinism_and_diversity():
+    from model.inference_runtime import optimize_inference
+    from model.mxfp8_cache import generate_continuous
+
+    class _DummyTokenizer:
+        eos_token_id = 2
+
+        def __call__(self, text, truncation=False):
+            return {"input_ids": [int(x) for x in text.split()]}
+
+        def decode(self, ids, skip_special_tokens=True):
+            toks = [i for i in ids if not (skip_special_tokens and i == self.eos_token_id)]
+            return " ".join(str(i) for i in toks)
+
+    torch.manual_seed(123)
+    model = _tiny_dense_model("cuda", torch.bfloat16)
+    model = optimize_inference(model, "auto")
+    tok = _DummyTokenizer()
+    jobs = [
+        {"task_id": "p0", "sample": s, "text": "10 11 12 13 14 15 16 17"}
+        for s in range(6)
+    ]
+
+    run1 = {
+        j["sample"]: (resp, cnt)
+        for j, resp, cnt, _ in generate_continuous(
+            model, tok, jobs, context=48, batch_size=4,
+            temperature=0.8, top_p=0.95, seed=42, check_interval=4, paged=True, verbose=False,
+        )
+    }
+    run2 = {
+        j["sample"]: (resp, cnt)
+        for j, resp, cnt, _ in generate_continuous(
+            model, tok, jobs, context=48, batch_size=4,
+            temperature=0.8, top_p=0.95, seed=42, check_interval=4, paged=True, verbose=False,
+        )
+    }
+    assert run1 == run2, "Same seed must produce identical sampled outputs"
+    assert len({resp for resp, _ in run1.values()}) > 1, "Sampling must produce diverse replies across samples"
+
+    # Greedy mode remains exact and identical across identical prompts.
+    greedy_run = {
+        j["sample"]: resp
+        for j, resp, _, _ in generate_continuous(
+            model, tok, jobs[:3], context=48, batch_size=3,
+            temperature=0.0, top_p=1.0, seed=42, check_interval=4, paged=True, verbose=False,
+        )
+    }
+    assert len(set(greedy_run.values())) == 1
+
+
+@pytest.mark.gpu
+def test_persistent_paged_rollout_engine_broadcast_temp_and_refresh(monkeypatch):
+    from model.inference_runtime import optimize_inference, refresh_fused_decode_projections
+    from model.mxfp8_cache import PersistentPagedRolloutEngine
+    from trainer.trainer_utils import cast_training_parameters
+
+    class _DummyTokenizer:
+        eos_token_id = 2
+
+        def __call__(self, text, add_special_tokens=False):
+            return {"input_ids": [int(x) for x in text.split()]}
+
+    monkeypatch.setenv("INSTINCT_MUON_BACKEND", "batched")
+    monkeypatch.setenv("INSTINCT_MUON_MANTISSA", "1")
+    torch.manual_seed(321)
+    model = _tiny_dense_model("cuda", torch.float32)
+    cast_training_parameters(model, "bf16")
+    model = optimize_inference(model, "auto")
+    assert hasattr(model.model, "_fused_add_rmsnorm")
+    assert hasattr(model.model, "_fused_embed_w")
+    assert getattr(model, "_fused_lm_head_w", None) is model.model._fused_embed_w
+
+    tok = _DummyTokenizer()
+    engine = PersistentPagedRolloutEngine(
+        model, tok, context=64, batch_size=6, check_interval=4, kv_budget_gb=0.1, verbose=False,
+    )
+    prompts = ["10 11 12 13 14 15"] * 4 + ["20 21 22 23"] * 4
+    seen = []
+    out1 = engine.generate_tokens(
+        prompts, max_new_tokens=12, temperature=0.85, top_p=0.95, seed=7,
+        on_complete=lambda idx, item: seen.append(idx),
+    )
+    assert len(seen) == len(prompts)
+    assert all(1 <= len(c) <= 12 for _, c, _ in out1)
+    # Different temperatures must reuse the EXACT same sampled CUDA graph without recapturing
+    g_ref = engine._sampled_graph
+    out2 = engine.generate_tokens(prompts, max_new_tokens=10, temperature=1.05, top_p=0.95, seed=8)
+    assert engine._sampled_graph is g_ref
+    assert all(1 <= len(c) <= 10 for _, c, _ in out2)
+    # Greedy validation graph works on the exact same engine
+    g_out = engine.generate_tokens(["10 11 12 13 14 15"] * 3, max_new_tokens=8, temperature=0.0)
+    assert g_out[0][1] == g_out[1][1] == g_out[2][1]
+    # Simulated in-place optimizer step + refresh keeps CUDA graph valid
+    with torch.no_grad():
+        model.model.layers[0].self_attn.q_proj.weight.add_(0.05)
+        model.model.embed_tokens.weight.add_(0.05)
+    refresh_fused_decode_projections(model)
+    g_out_after = engine.generate_tokens(["10 11 12 13 14 15"] * 2, max_new_tokens=8, temperature=0.0)
+    assert g_out_after[0][1] == g_out_after[1][1]
+    engine.clear()

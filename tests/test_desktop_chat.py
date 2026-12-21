@@ -61,6 +61,17 @@ def test_plain_chat_stream_and_greedy_path(tokenizer):
                                      'temperature', 'top_p', 'repetition_penalty', 'stream_chunk_size'}
 
 
+def test_max_tokens_budget_up_to_64k_and_context_bound(tokenizer):
+    for requested in (65536, 100000):
+        wide = ScriptedModel(tokenizer, 'Ok')
+        wide.config = SimpleNamespace(max_position_embeddings=131072)
+        run(wide, maxTokens=requested)
+        assert wide.options[0]['max_new_tokens'] == 65536
+    narrow = ScriptedModel(tokenizer, 'Ok')
+    run(narrow, maxTokens=65536)
+    assert 0 < narrow.options[0]['max_new_tokens'] < 4096
+
+
 def test_agent_search_calculate_prepare_note_and_answer(tokenizer):
     model = ScriptedModel(tokenizer, call('search_files', query='cost'),
                           call('calculate_math', expression='6*7'),

@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
 
-use super::decontam::{hash_words, is_cjk, normalize_words_v3};
+use super::decontam::{is_cjk, FlatWords};
 
 pub const EXTERNAL_IDENTITY_PATTERNS: &[&str] = &[
     "qwen",
@@ -25,8 +25,12 @@ pub const EXTERNAL_IDENTITY_PATTERNS: &[&str] = &[
     "created by deepseek",
     "developed by deepseek",
     "deepseek-r1",
+    "deepseek-v3",
+    "deepseek-coder",
     "i am chatgpt",
     "i'm chatgpt",
+    "as chatgpt",
+    "you are chatgpt",
     "created by openai",
     "developed by openai",
     "as an ai developed by openai",
@@ -35,10 +39,12 @@ pub const EXTERNAL_IDENTITY_PATTERNS: &[&str] = &[
     "created by anthropic",
     "developed by anthropic",
     "i am gemini",
+    "i'm gemini",
     "created by google",
     "developed by google",
     "i am llama",
     "created by meta",
+    "developed by meta",
     "i am kimi",
     "moonshot ai",
     "智谱清言",
@@ -46,6 +52,24 @@ pub const EXTERNAL_IDENTITY_PATTERNS: &[&str] = &[
     "讯飞星火",
     "腾讯混元",
     "华为盘古",
+    "豆包",
+    "字节跳动",
+    "百川智能",
+    "书生浦语",
+    "零一万物",
+    "as a large language model",
+    "as an ai language model",
+    "as an artificial intelligence",
+    "i am a large language model",
+    "i'm a large language model",
+    "i am an ai language model",
+    "i'm an ai language model",
+    "i am an ai text model",
+    "i am an ai assistant",
+    "my knowledge cutoff",
+    "as of my last knowledge",
+    "last knowledge update",
+    "my training data only goes up",
 ];
 
 pub const LEGACY_INSTINCT_PATTERNS: &[&str] = &[
@@ -132,20 +156,566 @@ pub fn sanitize_crlf(s: &str) -> String {
     }
 }
 
-/// Strip trailing `/no_think` or `/think` control markers from UltraData-SFT-2605 turns.
+/// Strip BOTH leading and trailing `/no_think` or `/think` control markers from UltraData-SFT-2605 turns.
 pub fn sanitize_ultradata_turn(s: &str) -> String {
     let mut cur = sanitize_crlf(s);
     loop {
-        let trimmed = cur.trim_end();
-        if let Some(rest) = trimmed.strip_suffix("/no_think") {
+        let mut changed = false;
+        let trimmed_end = cur.trim_end();
+        if let Some(rest) = trimmed_end.strip_suffix("/no_think") {
             cur = rest.trim_end().to_string();
-        } else if let Some(rest) = trimmed.strip_suffix("/think") {
+            changed = true;
+        } else if let Some(rest) = trimmed_end.strip_suffix("/think") {
             cur = rest.trim_end().to_string();
-        } else {
+            changed = true;
+        }
+        let trimmed_start = cur.trim_start();
+        if let Some(rest) = trimmed_start.strip_prefix("/no_think") {
+            if rest.is_empty() || rest.starts_with(char::is_whitespace) {
+                cur = rest.trim_start().to_string();
+                changed = true;
+            }
+        } else if let Some(rest) = trimmed_start.strip_prefix("/think") {
+            if rest.is_empty() || rest.starts_with(char::is_whitespace) {
+                cur = rest.trim_start().to_string();
+                changed = true;
+            }
+        }
+        if !changed {
             break;
         }
     }
     cur.trim().to_string()
+}
+
+const SPECIAL_TOK_PATTERNS: &[&str] = &[
+    "<|im_start|>",
+    "<|im_end|>",
+    "<|endoftext|>",
+    "<|eot_id|>",
+    "<|begin_of_text|>",
+    "<|start_header_id|>",
+    "<|end_header_id|>",
+    "<|assistant|>",
+    "<|user|>",
+    "<|system|>",
+    "[inst]",
+    "[/inst]",
+    "<<sys>>",
+    "<</sys>>",
+    "<think>",
+    "</think>",
+    "<tool_call>",
+    "</tool_call>",
+    "<tool_response>",
+    "</tool_response>",
+    "<tools>",
+    "</tools>",
+    "/no_think",
+    "/think",
+];
+
+fn special_tok_ac() -> &'static AhoCorasick {
+    static AC: OnceLock<AhoCorasick> = OnceLock::new();
+    AC.get_or_init(|| {
+        AhoCorasickBuilder::new()
+            .ascii_case_insensitive(true)
+            .build(SPECIAL_TOK_PATTERNS)
+            .unwrap()
+    })
+}
+
+/// Reject corrupt Unicode (U+FFFD / NUL) or raw chat/control/tool XML tags leaking inside text.
+pub fn has_special_token_or_corrupt(s: &str) -> bool {
+    if s.contains('\u{FFFD}') || s.contains('\0') {
+        return true;
+    }
+    for m in special_tok_ac().find_iter(s) {
+        let pat = SPECIAL_TOK_PATTERNS[m.pattern().as_usize()];
+        if pat == "/think" || pat == "/no_think" {
+            let prev_alnum = m
+                .start()
+                .checked_sub(1)
+                .and_then(|i| s.as_bytes().get(i))
+                .map(|b| b.is_ascii_alphanumeric())
+                .unwrap_or(false);
+            if prev_alnum {
+                continue;
+            }
+        }
+        return true;
+    }
+    false
+}
+
+const EDITORIAL_LEAK_PATTERNS: &[&str] = &[
+    "the editorial",
+    "editorial says",
+    "editorial suggests",
+    "editorial mentions",
+    "editorial explains",
+    "editorial gives",
+    "editorial states",
+    "editorial approach",
+    "editorial solution",
+    "editorial's",
+    "according to the editorial",
+    "from the editorial",
+    "in the editorial",
+    "given editorial",
+    "provided editorial",
+    "the tutorial says",
+    "the hint says",
+    "from the hint",
+    "given hint",
+    "official solution says",
+    "author's solution",
+    "solution hint",
+];
+
+fn editorial_ac() -> &'static AhoCorasick {
+    static AC: OnceLock<AhoCorasick> = OnceLock::new();
+    AC.get_or_init(|| {
+        AhoCorasickBuilder::new()
+            .ascii_case_insensitive(true)
+            .build(EDITORIAL_LEAK_PATTERNS)
+            .unwrap()
+    })
+}
+
+pub fn has_editorial_leak(s: &str) -> bool {
+    editorial_ac().is_match(s)
+}
+
+const IMAGE_DEP_HARD_PATTERNS: &[&str] = &[
+    "![",
+    "<img ",
+    "[asy]",
+    "\\includegraphics",
+    "as shown in figure",
+    "as shown in the figure",
+    "shown in the figure",
+    "in the figure below",
+    "see the figure",
+    "in the diagram below",
+    "shown in the diagram",
+    "in the picture below",
+    "shown in the picture",
+    "attached image",
+    "from the graph below",
+];
+
+const IMAGE_DEP_MATH_EXTRA: &[&str] = &[
+    "the figure shown",
+    "the figure shows",
+    "the figure above",
+    "of the figure,",
+    "of the figure.",
+    "of the figure ",
+    "the diagram",
+    "shaded region",
+    "in the figure,",
+    "in the figure ",
+    "the picture below",
+    "(fig.",
+    "fig. ",
+];
+
+fn img_hard_ac() -> &'static AhoCorasick {
+    static AC: OnceLock<AhoCorasick> = OnceLock::new();
+    AC.get_or_init(|| {
+        AhoCorasickBuilder::new()
+            .ascii_case_insensitive(true)
+            .build(IMAGE_DEP_HARD_PATTERNS)
+            .unwrap()
+    })
+}
+
+fn img_math_ac() -> &'static AhoCorasick {
+    static AC: OnceLock<AhoCorasick> = OnceLock::new();
+    AC.get_or_init(|| {
+        AhoCorasickBuilder::new()
+            .ascii_case_insensitive(true)
+            .build(IMAGE_DEP_MATH_EXTRA)
+            .unwrap()
+    })
+}
+
+pub fn has_image_or_diagram_dep(user: &str, is_math: bool) -> bool {
+    if img_hard_ac().is_match(user) {
+        return true;
+    }
+    if is_math && img_math_ac().is_match(user) {
+        return true;
+    }
+    false
+}
+
+const REFUSAL_MISSING_CTX_PATTERNS: &[&str] = &[
+    "please provide the text",
+    "please provide the passage",
+    "please provide the article",
+    "please provide the code",
+    "please share the text",
+    "please paste the",
+    "no text was provided",
+    "without the provided text",
+    "you did not provide",
+    "you didn't provide",
+    "you haven't provided",
+    "i do not have access to real-time",
+    "i don't have access to real-time",
+    "i do not have access to the internet",
+    "i don't have access to the internet",
+    "i cannot browse the internet",
+    "i can't browse the internet",
+    "i cannot access external",
+    "i cannot view images",
+    "i cannot see the image",
+    "i can't see the image",
+    "i'm unable to view images",
+    "sorry, i cannot assist",
+    "i'm sorry, but i cannot",
+    "i apologize, but i cannot",
+    "cannot fulfill this request",
+];
+
+fn refusal_ac() -> &'static AhoCorasick {
+    static AC: OnceLock<AhoCorasick> = OnceLock::new();
+    AC.get_or_init(|| {
+        AhoCorasickBuilder::new()
+            .ascii_case_insensitive(true)
+            .build(REFUSAL_MISSING_CTX_PATTERNS)
+            .unwrap()
+    })
+}
+
+pub fn has_refusal_or_missing_ctx(s: &str) -> bool {
+    refusal_ac().is_match(s)
+}
+
+const GIVE_UP_PATTERNS: &[&str] = &[
+    "i give up",
+    "i'm completely stuck",
+    "i am completely stuck",
+    "i cannot solve this",
+    "i can't solve this",
+    "this is impossible to solve",
+];
+
+fn give_up_ac() -> &'static AhoCorasick {
+    static AC: OnceLock<AhoCorasick> = OnceLock::new();
+    AC.get_or_init(|| {
+        AhoCorasickBuilder::new()
+            .ascii_case_insensitive(true)
+            .build(GIVE_UP_PATTERNS)
+            .unwrap()
+    })
+}
+
+pub fn has_give_up_trace(rc: &str) -> bool {
+    give_up_ac().is_match(rc)
+}
+
+const CJK_INTENT_PATTERNS: &[&str] = &[
+    "chinese",
+    "mandarin",
+    "cantonese",
+    "japanese",
+    "korean",
+    "kanji",
+    "hanzi",
+    "pinyin",
+    "hiragana",
+    "katakana",
+    "hangul",
+    "translate",
+    "translation",
+    "unicode",
+    "utf-8",
+    "utf8",
+    "in zh",
+    "zh language",
+    "zh-cn",
+    "cjk",
+];
+
+fn cjk_intent_ac() -> &'static AhoCorasick {
+    static AC: OnceLock<AhoCorasick> = OnceLock::new();
+    AC.get_or_init(|| {
+        AhoCorasickBuilder::new()
+            .ascii_case_insensitive(true)
+            .build(CJK_INTENT_PATTERNS)
+            .unwrap()
+    })
+}
+
+/// Catch QwQ/R1 code-switching corruption: English prompt (0 CJK chars, not requesting
+/// Chinese/Japanese/Korean/translation) whose reasoning or answer leaks >= 3 CJK chars.
+pub fn has_unrequested_cjk_leak(user: &str, response_text: &str) -> bool {
+    if response_text.is_empty() {
+        return false;
+    }
+    let resp_cjk = response_text.chars().filter(|&c| is_cjk(c)).take(3).count();
+    if resp_cjk < 3 {
+        return false;
+    }
+    if user.chars().any(is_cjk) {
+        return false;
+    }
+    if cjk_intent_ac().is_match(user) {
+        return false;
+    }
+    true
+}
+
+/// Extract `(lang, body)` for every fenced block and return whether an unclosed fence remains.
+pub fn extract_fenced_blocks_with_lang(s: &str) -> (Vec<(String, String)>, bool) {
+    let mut blocks = Vec::new();
+    let mut in_block = false;
+    let mut lang = String::new();
+    let mut cur = String::new();
+    for line in s.lines() {
+        let t = line.trim();
+        if t.starts_with("```") {
+            if in_block {
+                blocks.push((std::mem::take(&mut lang), std::mem::take(&mut cur)));
+                in_block = false;
+            } else {
+                in_block = true;
+                lang = t.trim_start_matches('`').trim().to_lowercase();
+                cur.clear();
+            }
+        } else if in_block {
+            cur.push_str(line);
+            cur.push('\n');
+        }
+    }
+    (blocks, in_block)
+}
+
+pub fn has_unclosed_code_fence(s: &str) -> bool {
+    let mut open = false;
+    for line in s.lines() {
+        if line.trim().starts_with("```") {
+            open = !open;
+        }
+    }
+    open
+}
+
+/// Calibrated degenerate repetition detector for assistant `content` (avoids false positives on
+/// normal Flask endpoints or unit-test boilerplate).
+pub fn has_content_repetition(s: &str) -> bool {
+    if s.len() < 400 {
+        return false;
+    }
+    let mut prev = "";
+    let mut run = 0usize;
+    let mut line_cnt: HashMap<&str, usize> = HashMap::new();
+    for line in s.lines() {
+        let t = line.trim();
+        if t.len() >= 20 {
+            if t == prev {
+                run += 1;
+                if run >= 4 {
+                    return true;
+                }
+            } else {
+                prev = t;
+                run = 1;
+            }
+        }
+        if t.len() >= 48 {
+            let c = line_cnt.entry(t).or_insert(0);
+            *c += 1;
+            if *c >= 6 {
+                return true;
+            }
+        }
+    }
+    let words = FlatWords::from_text(s);
+    if words.len() >= 320 {
+        let start = words.len() - 256;
+        let tot = 256 - 4;
+        let mut uniq = HashSet::with_capacity(tot);
+        for i in start..words.len() - 4 {
+            uniq.insert(words.hash_range(i, i + 5));
+        }
+        if (uniq.len() as f64 / tot as f64) < 0.50 {
+            return true;
+        }
+    }
+    false
+}
+
+const NON_PY_LANG_FENCES: &[&str] = &[
+    "```cpp",
+    "```c++",
+    "```java",
+    "```javascript",
+    "```typescript",
+    "```js\n",
+    "```ts\n",
+    "```jsx",
+    "```tsx",
+    "```rust",
+    "```go\n",
+    "```golang",
+    "```csharp",
+    "```c#",
+    "```cs\n",
+    "```php",
+    "```ruby",
+    "```swift",
+    "```kotlin",
+    "```scala",
+    "```perl",
+    "```lua",
+    "```dart",
+    "```matlab",
+    "```sql",
+    "```html",
+    "```css",
+    "```c\n",
+    "```r\n",
+    "#include <iostream>",
+    "#include <bits/stdc++.h>",
+    "public static void main",
+];
+
+const SHELL_FENCES: &[&str] = &["```bash", "```shell", "```sh\n", "```powershell"];
+
+fn non_py_ac() -> &'static AhoCorasick {
+    static AC: OnceLock<AhoCorasick> = OnceLock::new();
+    AC.get_or_init(|| {
+        AhoCorasickBuilder::new()
+            .ascii_case_insensitive(true)
+            .build(NON_PY_LANG_FENCES)
+            .unwrap()
+    })
+}
+
+fn shell_fence_ac() -> &'static AhoCorasick {
+    static AC: OnceLock<AhoCorasick> = OnceLock::new();
+    AC.get_or_init(|| {
+        AhoCorasickBuilder::new()
+            .ascii_case_insensitive(true)
+            .build(SHELL_FENCES)
+            .unwrap()
+    })
+}
+
+pub fn has_non_python_fence(answer: &str, reject_shell: bool) -> bool {
+    if non_py_ac().is_match(answer) {
+        return true;
+    }
+    if reject_shell && shell_fence_ac().is_match(answer) {
+        return true;
+    }
+    false
+}
+
+const CODE_STUB_PATTERNS: &[&str] = &[
+    "# your code here",
+    "# write your code",
+    "# implement here",
+    "# add your code",
+    "# fill in",
+];
+
+fn code_stub_ac() -> &'static AhoCorasick {
+    static AC: OnceLock<AhoCorasick> = OnceLock::new();
+    AC.get_or_init(|| {
+        AhoCorasickBuilder::new()
+            .ascii_case_insensitive(true)
+            .build(CODE_STUB_PATTERNS)
+            .unwrap()
+    })
+}
+
+pub fn has_code_stub_placeholder(answer: &str) -> bool {
+    code_stub_ac().is_match(answer)
+}
+
+pub fn has_nothink_dangling_ref(content: &str) -> bool {
+    let head: String = content.trim_start().chars().take(64).collect::<String>().to_lowercase();
+    head.starts_with("based on the above")
+        || head.starts_with("from the above")
+        || head.starts_with("as shown above")
+        || head.starts_with("as derived above")
+        || head.starts_with("therefore, the final")
+}
+
+fn starter_def_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?m)^\s*(?:async\s+)?def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(").unwrap())
+}
+
+/// Validate that a competitive-coding answer's LAST fenced block (which LCB extracts) is clean
+/// Python matching the prompt's interface (stdin I/O vs starter class/def) and not a trailing
+/// example/doctest/output snippet.
+pub fn check_lcb_interface(
+    answer: &str,
+    starter_code: Option<&str>,
+    require_stdio_io: bool,
+) -> bool {
+    let (blocks, unclosed) = extract_fenced_blocks_with_lang(answer);
+    if unclosed || blocks.is_empty() {
+        return false;
+    }
+    let (last_lang, last_code) = &blocks[blocks.len() - 1];
+    if !matches!(last_lang.as_str(), "python" | "py" | "python3" | "") {
+        return false;
+    }
+    let trimmed = last_code.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    // Reject trailing doctest/example/snippet blocks when multiple blocks exist
+    if blocks.len() >= 2 {
+        let non_empty_lines = trimmed.lines().filter(|l| !l.trim().is_empty()).count();
+        if trimmed.starts_with(">>>") {
+            return false;
+        }
+        if non_empty_lines <= 3 && !trimmed.contains("def ") && !trimmed.contains("input") && !trimmed.contains("stdin") {
+            return false;
+        }
+        let has_earlier_def = blocks[..blocks.len() - 1].iter().any(|(_, c)| c.contains("def "));
+        if has_earlier_def
+            && !trimmed.contains("def ")
+            && !trimmed.contains("input")
+            && !trimmed.contains("stdin")
+            && (trimmed.contains("assert ") || trimmed.contains("print("))
+        {
+            return false;
+        }
+    }
+    if let Some(sc) = starter_code {
+        let sc_t = sc.trim();
+        if !sc_t.is_empty() {
+            if sc_t.contains("class Solution") && !last_code.contains("class Solution") {
+                return false;
+            }
+            if let Some(cap) = starter_def_re().captures(sc_t) {
+                let fnm = &cap[1];
+                if !last_code.contains(&format!("def {fnm}")) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+    if require_stdio_io {
+        let uses_io = last_code.contains("input")
+            || last_code.contains("stdin")
+            || last_code.contains("sys.")
+            || last_code.contains("open(0");
+        if !uses_io {
+            return false;
+        }
+    }
+    true
 }
 
 fn leading_empty_think_re() -> &'static Regex {
@@ -293,8 +863,9 @@ pub fn check_reasoning_quality(rc: &str, strict: bool) -> Result<(), &'static st
 
     // English / Code reasoning branch (calibrated on real rStar-Coder + step-546k loops:
     // true greedy loops sit at uniq5 ~ 0.15-0.72, while healthy long R1/QwQ DP traces sit at 0.86-0.96).
-    let words = normalize_words_v3(&norm);
-    if words.len() < 20 {
+    let words = FlatWords::from_text(&norm);
+    let n_words = words.len();
+    if n_words < 20 {
         return Err("en_too_short");
     }
 
@@ -302,17 +873,18 @@ pub fn check_reasoning_quality(rc: &str, strict: bool) -> Result<(), &'static st
     let min_window_uniq = if strict { 0.80 } else { 0.78 };
     let max_pp_density = if strict { 2.0 } else { 2.6 };
 
-    if words.len() >= 30 {
-        let total = words.len() - 4;
+    if n_words >= 30 {
+        let total = n_words - 4;
         let mut uniq: HashSet<u64> = HashSet::with_capacity(total);
-        for w in words.windows(5) {
-            uniq.insert(hash_words(w));
+        for i in 0..=n_words - 5 {
+            uniq.insert(words.hash_range(i, i + 5));
             // Numeric-exempt 5x contiguous repeat check (allows `0 0 0 0 0` sample grids)
-            if w[0] == w[1]
-                && w[1] == w[2]
-                && w[2] == w[3]
-                && w[3] == w[4]
-                && !is_all_digits(&w[0])
+            let w0 = words.word(i);
+            if w0 == words.word(i + 1)
+                && w0 == words.word(i + 2)
+                && w0 == words.word(i + 3)
+                && w0 == words.word(i + 4)
+                && !is_all_digits(w0)
             {
                 return Err("contiguous_word_loop");
             }
@@ -322,14 +894,13 @@ pub fn check_reasoning_quality(rc: &str, strict: bool) -> Result<(), &'static st
         }
 
         // Sliding 512-word window check (step 256) to catch late-trace tail loops
-        if words.len() >= 512 {
+        if n_words >= 512 {
             let mut start = 0usize;
-            while start + 512 <= words.len() {
-                let slice = &words[start..start + 512];
-                let w_tot = slice.len() - 4;
+            while start + 512 <= n_words {
+                let w_tot = 512 - 4;
                 let mut w_uniq: HashSet<u64> = HashSet::with_capacity(w_tot);
-                for g in slice.windows(5) {
-                    w_uniq.insert(hash_words(g));
+                for i in start..start + 512 - 4 {
+                    w_uniq.insert(words.hash_range(i, i + 5));
                 }
                 if (w_uniq.len() as f64 / w_tot as f64) < min_window_uniq {
                     return Err("window_5gram_loop");
@@ -337,11 +908,11 @@ pub fn check_reasoning_quality(rc: &str, strict: bool) -> Result<(), &'static st
                 start += 256;
             }
             // Always check the tail window too
-            let tail = &words[words.len() - 512..];
-            let w_tot = tail.len() - 4;
+            let tail_start = n_words - 512;
+            let w_tot = 512 - 4;
             let mut w_uniq: HashSet<u64> = HashSet::with_capacity(w_tot);
-            for g in tail.windows(5) {
-                w_uniq.insert(hash_words(g));
+            for i in tail_start..n_words - 4 {
+                w_uniq.insert(words.hash_range(i, i + 5));
             }
             if (w_uniq.len() as f64 / w_tot as f64) < min_window_uniq {
                 return Err("tail_5gram_loop");
@@ -369,7 +940,7 @@ pub fn check_reasoning_quality(rc: &str, strict: bool) -> Result<(), &'static st
     if ping_pong > abs_cap {
         return Err("ping_pong_cap");
     }
-    if words.len() >= 200 && (ping_pong as f64 / (words.len() as f64 / 100.0)) > max_pp_density {
+    if n_words >= 200 && (ping_pong as f64 / (n_words as f64 / 100.0)) > max_pp_density {
         return Err("ping_pong_density");
     }
 
@@ -377,22 +948,12 @@ pub fn check_reasoning_quality(rc: &str, strict: bool) -> Result<(), &'static st
 }
 
 /// Check that an assistant answer contains a balanced fenced Python code block
-/// and does not look like C++/Java/Rust.
+/// and does not look like C++/Java/Rust/Ruby/JS/C#/etc.
 pub fn is_valid_python_solution(answer: &str) -> bool {
-    let lower = answer.to_lowercase();
-    // Reject obvious non-Python solutions
-    if lower.contains("```cpp")
-        || lower.contains("```c++")
-        || lower.contains("```java")
-        || lower.contains("```rust")
-        || lower.contains("```go\n")
-        || lower.contains("#include <iostream>")
-        || lower.contains("#include <bits/stdc++.h>")
-        || lower.contains("public static void main")
-    {
+    if has_non_python_fence(answer, false) || has_unclosed_code_fence(answer) {
         return false;
     }
-    // Check balanced ``` fences
+    let lower = answer.to_lowercase();
     let fence_count = answer.lines().filter(|l| l.trim_start().starts_with("```")).count();
     if fence_count < 2 || fence_count % 2 != 0 {
         return false;
@@ -438,11 +999,36 @@ mod tests {
     #[test]
     fn ultradata_sanitizers_strip_control_tags_and_empty_think() {
         assert_eq!(sanitize_ultradata_turn("D: infrared /no_think\r\n"), "D: infrared");
-        assert_eq!(sanitize_ultradata_turn("Solve 2+2 /think  \n"), "Solve 2+2");
+        assert_eq!(sanitize_ultradata_turn("/no_think Which process is primary?"), "Which process is primary?");
+        assert_eq!(sanitize_ultradata_turn("/think\nSolve 2+2 /think  \n"), "Solve 2+2");
         assert_eq!(
             strip_leading_empty_think("<think>\n\n</think>\n\nThe answer is 42."),
             "The answer is 42."
         );
+    }
+
+    #[test]
+    fn denoise_detectors_precision_and_recall() {
+        // Editorial leak
+        assert!(has_editorial_leak("Wait, the editorial mentions that n <= 10."));
+        assert!(!has_editorial_leak("We use dynamic programming on the tree."));
+        // Image dep
+        assert!(has_image_or_diagram_dep("Find area ![](https://cdn.mathpix.com/x.png)", false));
+        assert!(has_image_or_diagram_dep("In the diagram, EFGH is a square.", true));
+        assert!(!has_image_or_diagram_dep("Each player picks one of the figures: rock, scissors.", true));
+        // CJK in EN prompt
+        assert!(has_unrequested_cjk_leak("Find minimum cost in array", "we should优先替换那些分数最低的grade"));
+        assert!(!has_unrequested_cjk_leak("Your ENTIRE response should be in zh language.", "首先，用户要求中文。"));
+        // Non-Python Ruby rejected
+        assert!(!is_valid_python_solution("```ruby\ndef foo(x)\n  x + 1\nend\n```"));
+        // LCB interface check rejects hardcoded print(12) for stdio and trailing example block
+        assert!(!check_lcb_interface("```python\nprint(12)\n```", None, true));
+        assert!(check_lcb_interface("```python\nn = int(input())\nprint(n * 2)\n```", None, true));
+        assert!(!check_lcb_interface(
+            "```python\ndef solve_x(n):\n    return n\n```\n```python\nprint(solve_x(5))\n```",
+            Some("def solve_x(n):"),
+            false
+        ));
     }
 
     #[test]

@@ -18,6 +18,7 @@ struct HoldoutRow {
 
 pub struct V3DecontamIndex {
     exact_hashes: HashSet<u64>,
+    short_exact_hashes: HashSet<u64>,
     titles: HashSet<String>,
     ngram13: HashSet<u64>,
     ngram8_short: HashSet<u64>,
@@ -93,51 +94,138 @@ fn strip_lcb_io_boilerplate(text: &str) -> &str {
 }
 
 /// Strip common LaTeX formatting commands so `$1 \leq n \leq 10^5$` normalizes
-/// identically to plain `1 <= n <= 10^5`.
-pub fn strip_latex_markup(s: &str) -> String {
-    let cleaned = latex_cmd_re().replace_all(s, " ");
-    cleaned
-        .replace("\\leq", " le ")
-        .replace("\\le", " le ")
-        .replace("\\geq", " ge ")
-        .replace("\\ge", " ge ")
-        .replace("\\neq", " ne ")
-        .replace("\\ne", " ne ")
-        .replace("\\cdot", " ")
-        .replace("\\times", " ")
-        .replace("\\ldots", " ")
-        .replace("\\dots", " ")
-        .replace("\\to", " ")
-        .replace("\\rightarrow", " ")
-        .replace("<=", " le ")
-        .replace(">=", " ge ")
-        .replace("≤", " le ")
-        .replace("≥", " ge ")
+/// identically to plain `1 <= n <= 10^5`. Fast path avoids regex & heap churn when plain ASCII.
+pub fn strip_latex_markup(s: &str) -> std::borrow::Cow<'_, str> {
+    if !s.contains('\\')
+        && !s.contains("<=")
+        && !s.contains(">=")
+        && !s.contains('≤')
+        && !s.contains('≥')
+    {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let cleaned = if s.contains('\\') {
+        latex_cmd_re().replace_all(s, " ")
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    };
+    let mut out = cleaned.into_owned();
+    if out.contains('\\') {
+        out = out
+            .replace("\\leq", " le ")
+            .replace("\\le", " le ")
+            .replace("\\geq", " ge ")
+            .replace("\\ge", " ge ")
+            .replace("\\neq", " ne ")
+            .replace("\\ne", " ne ")
+            .replace("\\cdot", " ")
+            .replace("\\times", " ")
+            .replace("\\ldots", " ")
+            .replace("\\dots", " ")
+            .replace("\\to", " ")
+            .replace("\\rightarrow", " ");
+    }
+    if out.contains("<=") || out.contains(">=") || out.contains('≤') || out.contains('≥') {
+        out = out
+            .replace("<=", " le ")
+            .replace(">=", " ge ")
+            .replace("≤", " le ")
+            .replace("≥", " ge ");
+    }
+    std::borrow::Cow::Owned(out)
+}
+
+/// Skip trivial 13-grams composed purely of 1–2 char tokens (e.g. `0 1 2 3 4 5 6 7 8 9 a b c`,
+/// `a b c d e f g h i j k l m`, `s 1 s 2 s 3 ...`) that cause false positives in unrelated code/math.
+fn is_trivial_short_13gram(words: &[String]) -> bool {
+    words.iter().all(|w| w.len() <= 2)
+}
+
+/// Flat zero-per-word-allocation buffer of normalized lowercase words/CJK chars.
+pub struct FlatWords {
+    pub buf: String,
+    pub spans: Vec<(u32, u32)>,
+}
+
+impl FlatWords {
+    pub fn from_text(s: &str) -> Self {
+        let pre = strip_latex_markup(s);
+        let mut buf = String::with_capacity(pre.len());
+        let mut spans = Vec::with_capacity(pre.len() / 5 + 4);
+        let mut word_start: Option<u32> = None;
+        for ch in pre.chars() {
+            if is_cjk(ch) {
+                if let Some(st) = word_start.take() {
+                    spans.push((st, buf.len() as u32));
+                }
+                let st = buf.len() as u32;
+                buf.push(ch);
+                spans.push((st, buf.len() as u32));
+            } else if ch.is_alphanumeric() {
+                if word_start.is_none() {
+                    word_start = Some(buf.len() as u32);
+                }
+                if ch.is_ascii() {
+                    buf.push(ch.to_ascii_lowercase());
+                } else {
+                    for lc in ch.to_lowercase() {
+                        buf.push(lc);
+                    }
+                }
+            } else if let Some(st) = word_start.take() {
+                spans.push((st, buf.len() as u32));
+            }
+        }
+        if let Some(st) = word_start.take() {
+            spans.push((st, buf.len() as u32));
+        }
+        Self { buf, spans }
+    }
+
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.spans.len()
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.spans.is_empty()
+    }
+
+    #[inline]
+    pub fn word(&self, i: usize) -> &str {
+        let (s, e) = self.spans[i];
+        &self.buf[s as usize..e as usize]
+    }
+
+    #[inline]
+    pub fn hash_range(&self, start: usize, end: usize) -> u64 {
+        let mut h: u64 = 0xcbf29ce484222325;
+        let bytes = self.buf.as_bytes();
+        for i in start..end {
+            if i > start {
+                h ^= 0x1f;
+                h = h.wrapping_mul(0x100000001b3);
+            }
+            let (s, e) = self.spans[i];
+            for &b in &bytes[s as usize..e as usize] {
+                h ^= b as u64;
+                h = h.wrapping_mul(0x100000001b3);
+            }
+        }
+        h ^= h >> 33;
+        h = h.wrapping_mul(0xff51afd7ed558ccd);
+        h ^= h >> 33;
+        h = h.wrapping_mul(0xc4ceb9fe1a85ec53);
+        h ^= h >> 33;
+        h
+    }
 }
 
 /// Unicode-aware word/CJK normalizer for exact + n-gram decontamination.
 pub fn normalize_words_v3(s: &str) -> Vec<String> {
-    let pre = strip_latex_markup(s);
-    let mut words = Vec::with_capacity(pre.len() / 5);
-    let mut cur = String::new();
-    for ch in pre.chars() {
-        if is_cjk(ch) {
-            if !cur.is_empty() {
-                words.push(std::mem::take(&mut cur));
-            }
-            words.push(ch.to_string());
-        } else if ch.is_alphanumeric() {
-            for lc in ch.to_lowercase() {
-                cur.push(lc);
-            }
-        } else if !cur.is_empty() {
-            words.push(std::mem::take(&mut cur));
-        }
-    }
-    if !cur.is_empty() {
-        words.push(cur);
-    }
-    words
+    let fw = FlatWords::from_text(s);
+    (0..fw.len()).map(|i| fw.word(i).to_string()).collect()
 }
 
 /// Fast, deterministic 64-bit FNV-1a + Murmur3 finalizer over normalized word slices
@@ -198,6 +286,7 @@ fn is_generic_fn_name(name: &str) -> bool {
             | "fibonacci"
             | "factorial"
             | "binary_search"
+            | "multiply"
     )
 }
 
@@ -208,6 +297,7 @@ fn is_short_code_suite(suite: &str) -> bool {
 impl V3DecontamIndex {
     pub fn from_file(path: &Path) -> Result<Self> {
         let mut exact_hashes = HashSet::new();
+        let mut short_exact_hashes = HashSet::new();
         let mut titles = HashSet::new();
         let mut gram13_counts: HashMap<u64, u32> = HashMap::new();
         let mut gram8_counts: HashMap<u64, u32> = HashMap::new();
@@ -228,6 +318,8 @@ impl V3DecontamIndex {
             let full_words = normalize_words_v3(&row.text);
             if full_words.len() >= 4 {
                 exact_hashes.insert(hash_words(&full_words));
+            } else if !full_words.is_empty() {
+                short_exact_hashes.insert(hash_words(&full_words));
             }
 
             // For lcb_v6, index 13-grams on the problem-statement body (stripping generic
@@ -253,7 +345,9 @@ impl V3DecontamIndex {
             if index_words.len() >= 13 {
                 let mut doc_grams = HashSet::new();
                 for w in index_words.windows(13) {
-                    doc_grams.insert(hash_words(w));
+                    if !is_trivial_short_13gram(w) {
+                        doc_grams.insert(hash_words(w));
+                    }
                 }
                 for g in doc_grams {
                     *gram13_counts.entry(g).or_insert(0) += 1;
@@ -263,7 +357,9 @@ impl V3DecontamIndex {
                 // 8-grams from long MMLU/HE+/MBPP+ holdouts already covered by 13-grams + def names).
                 let mut doc8 = HashSet::new();
                 for w in index_words.windows(8) {
-                    doc8.insert(hash_words(w));
+                    if !is_trivial_short_13gram(w) {
+                        doc8.insert(hash_words(w));
+                    }
                 }
                 for g in doc8 {
                     *gram8_counts.entry(g).or_insert(0) += 1;
@@ -311,6 +407,7 @@ impl V3DecontamIndex {
 
         Ok(Self {
             exact_hashes,
+            short_exact_hashes,
             titles,
             ngram13,
             ngram8_short,
@@ -357,20 +454,54 @@ impl V3DecontamIndex {
             }
         }
 
-        let words = normalize_words_v3(text);
-        if words.len() >= 4 && self.exact_hashes.contains(&hash_words(&words)) {
+        let words = FlatWords::from_text(text);
+        let n = words.len();
+        if n >= 4 && self.exact_hashes.contains(&words.hash_range(0, n)) {
             return true;
         }
-        if words.len() >= 13 {
-            for w in words.windows(13) {
-                if self.ngram13.contains(&hash_words(w)) {
+        if n > 0 && n < 4 && self.short_exact_hashes.contains(&words.hash_range(0, n)) {
+            return true;
+        }
+        if n >= 13 {
+            for i in 0..=n - 13 {
+                if self.ngram13.contains(&words.hash_range(i, i + 13)) {
                     return true;
                 }
             }
         }
-        if words.len() >= 8 && !self.ngram8_short.is_empty() {
-            for w in words.windows(8) {
-                if self.ngram8_short.contains(&hash_words(w)) {
+        if n >= 8 && !self.ngram8_short.is_empty() {
+            for i in 0..=n - 8 {
+                if self.ngram8_short.contains(&words.hash_range(i, i + 8)) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// Assistant-side decontamination: checks explicit LCB IDs, exact hashes, and non-trivial
+    /// 13-grams (omitting `short_def_names` so benign helpers like `def remove_duplicates` don't
+    /// false-drop unrelated code solutions, while verbatim CRUXEval/IFEval/LCB leaks are caught).
+    pub fn is_contaminated_assistant(&self, text: &str) -> bool {
+        if text.len() < 32 {
+            return false;
+        }
+        if !self.lcb_ids.is_empty() {
+            for cap in lcb_id_re().captures_iter(text) {
+                let id_l = cap[1].to_lowercase();
+                if self.lcb_ids.contains(&id_l) {
+                    return true;
+                }
+            }
+        }
+        let words = FlatWords::from_text(text);
+        let n = words.len();
+        if n >= 4 && self.exact_hashes.contains(&words.hash_range(0, n)) {
+            return true;
+        }
+        if n >= 13 {
+            for i in 0..=n - 13 {
+                if self.ngram13.contains(&words.hash_range(i, i + 13)) {
                     return true;
                 }
             }

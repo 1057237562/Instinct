@@ -16,7 +16,7 @@ const names = {calculate_math:'Calculate', get_current_time:'Get time', search_f
 const prefs = {...defaults, enabled:Object.keys(groups), ...JSON.parse(localStorage.getItem('settings') || '{}')};
 const chats = JSON.parse(localStorage.getItem('chats') || '[]');
 const drafts = new Map(), attachments = new Map();
-let chat, models = [], busy = false, current, toastTimer;
+let chat, models = [], busy = false, current, toastTimer, viewingArchive = false;
 
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -37,8 +37,8 @@ function toast(message) {
   toastTimer = setTimeout(() => $('toast').hidden = true, 4600);
 }
 function save(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); }
-  catch { toast('Local storage is full. Export your chat before closing.'); }
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch { toast('Local storage is full. Export your chat before closing.'); return false; }
 }
 const settings = () => save('settings', prefs);
 const persist = () => save('chats', chats);
@@ -75,7 +75,7 @@ function controls() {
   $('controls').replaceChildren();
   for (const [key, label, min, max, step] of [
     ['temperature','Temperature',0,1.5,.05], ['penalty','Repetition penalty',1,1.5,.05],
-    ['maxTokens','Max reply tokens',128,16384,128], ['historySize','Previous turns',0,20,1]
+    ['maxTokens','Max reply tokens',128,65536,128], ['historySize','Previous turns',0,20,1]
   ]) {
     const row = el('label', label), input = el('input'), out = el('output', prefs[key]);
     Object.assign(input,{type:'range', min, max, step, value:prefs[key]});
@@ -153,19 +153,46 @@ $('runtime').onclick = $('model').onclick = () => {
 $('refresh').onclick = () => send({op:'models'});
 $('unload').onclick = () => send({op:'unload'});
 
-function showList() {
-  $('recent').replaceChildren();
-  if (!chats.length) $('recent').append(el('p','Your chats will appear here.'));
+function chatAction(item, label, image, handler) {
+  const control = button('', () => handler(item), image);
+  control.className = 'icon';
+  control.title = label;
+  control.setAttribute('aria-label', label + ' ' + item.title);
+  return control;
+}
+function showList(archived = viewingArchive) {
+  const list = $('chatList');
+  if (archived !== viewingArchive) list.scrollTop = 0;
+  viewingArchive = archived;
+  $('recent').setAttribute('aria-pressed', !archived);
+  $('archived').setAttribute('aria-pressed', archived);
+  list.replaceChildren();
+  let count = 0;
   for (const item of chats) {
-    const row = button('', () => selectChat(item), 'chat');
-    row.append(el('span',item.title));
+    if (item.archived) count++;
+    if (!!item.archived !== archived) continue;
+    const row = el('div', null, 'chat-item');
+    const title = button('', () => selectChat(item), 'chat');
+    title.className = 'chat-title';
+    title.append(el('span',item.title,'clip'));
+    title.title = item.title;
+    title.disabled = busy;
     row.classList.toggle('active',item === chat);
-    row.title = item.title;
-    row.disabled = busy;
-    $('recent').append(row);
+    row.append(title);
+    if (!busy) {
+      const remove = chatAction(item, 'Delete', 'trash', confirmDelete);
+      remove.classList.add('danger');
+      row.append(archived ? chatAction(item, 'Restore', 'restore', toggleArchive) :
+        chatAction(item, 'Archive', 'archive', toggleArchive), remove);
+    }
+    list.append(row);
   }
+  $('archiveCount').textContent = count || '';
+  if (!list.childElementCount) list.append(el('p', archived ? 'No archived chats.' : 'Your chats will appear here.'));
   $('more').hidden = !chat.turns.length;
 }
+$('recent').onclick = () => showList(false);
+$('archived').onclick = () => showList(true);
 function selectChat(next) {
   if (busy) return;
   if (chat?.turns.length) drafts.set(chat.id, $('prompt').value);
@@ -174,7 +201,7 @@ function selectChat(next) {
   $('prompt').value = drafts.get(chat.id) || '';
   mode('agent',chat.agent && !!prefs.enabled.length);
   mode('think',chat.think);
-  showList(); showFiles(); renderThread(); resize(); $('prompt').focus();
+  showList(!!chat.archived); showFiles(); renderThread(); resize(); $('prompt').focus();
 }
 $('new').onclick = () => selectChat();
 $('search').onclick = () => { $('query').value = ''; search(); openPanel('library'); };
@@ -185,24 +212,51 @@ function search() {
   for (const item of chats) {
     const text = item.turns.flatMap(t => [t.user, t.answer]).find(s => s?.toLowerCase().includes(query));
     if (!text && !item.title.toLowerCase().includes(query)) continue;
-    const row = button('', () => { $('library').close(); selectChat(item); },'chat');
+    const row = button('', () => { $('library').close(); selectChat(item); },item.archived ? 'archive' : 'chat');
     const block = el('span', item.title);
-    if (text) block.append(el('small',text.slice(0,105)));
+    const preview = [item.archived && 'Archived', text?.slice(0,105)].filter(Boolean).join(' · ');
+    if (preview) block.append(el('small',preview));
     row.append(block); $('results').append(row);
   }
   if (!$('results').childElementCount) $('results').append(el('p','No matching chats.'));
 }
-$('more').onclick = () => { $('rename').value = chat.title; openPanel('options'); };
+$('more').onclick = () => {
+  $('rename').value = chat.title;
+  const label = chat.archived ? 'Restore' : 'Archive';
+  $('archive').replaceChildren(icon(label.toLowerCase()), label);
+  openPanel('options');
+};
 $('save').onclick = () => {
   chat.title = $('rename').value.trim() || chat.title;
   showList(); persist(); $('options').close();
 };
 $('rename').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('save').click(); };
-$('delete').onclick = () => openPanel('confirm');
-$('remove').onclick = () => {
-  chats.splice(chats.indexOf(chat),1);
-  attachments.delete(chat.id); drafts.delete(chat.id);
-  chat = null; persist(); $('confirm').close(); selectChat();
+$('archive').onclick = () => { $('options').close(); toggleArchive(chat); };
+function toggleArchive(item) {
+  const previous = item.archived;
+  item.archived = !previous;
+  if (!persist()) { item.archived = previous; return; }
+  if (item === chat && item.archived) selectChat();
+  else showList(item === chat ? false : viewingArchive);
+  toast(item.archived ? 'Chat archived' : 'Chat restored to Recent');
+}
+$('delete').onclick = () => confirmDelete(chat);
+function confirmDelete(item) {
+  $('deleteTitle').textContent = item.title;
+  $('remove').onclick = () => {
+    $('confirm').close();
+    const index = chats.indexOf(item);
+    if (index === -1) return;
+    chats.splice(index,1);
+    if (!persist()) { chats.splice(index,0,item); return; }
+    attachments.delete(item.id); drafts.delete(item.id);
+    if (item === chat) { chat = null; selectChat(); }
+    else showList();
+  };
+  openPanel('confirm');
+}
+$('confirm').onclose = () => {
+  if (!$('confirm').open) $('remove').onclick = null;
 };
 function download(filename,text) {
   const a = el('a');
@@ -478,7 +532,7 @@ function setBusy(value) {
   $('send').replaceChildren(icon(busy ? 'stop' : 'up'));
   $('send').title = busy ? 'Stop generating' : 'Send message';
   $('send').setAttribute('aria-label',$('send').title);
-  showList(); showFiles(); resize();
+  showList(busy ? !!chat.archived : viewingArchive); showFiles(); resize();
 }
 function submit(retry) {
   if (busy) return;

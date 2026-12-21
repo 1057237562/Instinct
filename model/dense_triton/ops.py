@@ -239,10 +239,19 @@ class DenseOps:
                             PRECOMPUTED_DELTA=True, **options)
         split=getattr(self.backend,'split_kv_gradients',False) and hq!=k.shape[2]
         outk,outv=(self.empty(q.shape,'fp32'),self.empty(q.shape,'fp32')) if split else (dk,dv)
-        kv_options=options|dict(PACKED_SKIP=bool(options.get('PACKED_SKIP',True)) and s<=4096)
+        use_packed_skip = bool(options.get('PACKED', False)) and bool(options.get('PACKED_SKIP', True))
+        doc_ends = getattr(mask, 'packed_doc_ends', None) if use_packed_skip else None
+        if use_packed_skip and (
+            doc_ends is None
+            or doc_ends.shape != (b, s)
+            or getattr(doc_ends, 'owner', None) is not getattr(mask, 'owner', None)
+        ):
+            doc_ends = self.empty((b, s), 'i32')
+            self.backend.launch(attn.packed_doc_ends, (triton.cdiv(s, 256), b), (mask, doc_ends), SEQ=s)
+        kv_doc_ends = doc_ends if use_packed_skip else mask
         self.backend.launch(attn.backward_kv, (triton.cdiv(s, options['BN']), b * (hq if split else k.shape[2])),
-                            (q, k, v, mask, delta, lse, dy, outk, outv, Scalar(seed, 'i32'), Scalar(counter, 'i64')),
-                            PRECOMPUTED_DELTA=True, SPLIT_GROUP=split, **kv_options)
+                            (q, k, v, mask, kv_doc_ends, delta, lse, dy, outk, outv, Scalar(seed, 'i32'), Scalar(counter, 'i64')),
+                            PRECOMPUTED_DELTA=True, SPLIT_GROUP=split, **options)
         if split:self.backend.launch(attn.reduce_kv_groups,(triton.cdiv(dk.numel,512),),(outk,outv,dk,dv),
                                      N=dk.numel,DIM=q.shape[-1],HQ=hq,HKV=k.shape[2])
         return dq, dk, dv

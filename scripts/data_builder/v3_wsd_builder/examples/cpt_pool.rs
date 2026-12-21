@@ -1,4 +1,4 @@
-//! V3 CPT capacity audit. Read-only with respect to training corpora.
+// V3 CPT capacity audit. Also included by cpt_tail for identical question keys.
 use anyhow::{bail, ensure, Context, Result};
 use arrow_array::{RecordBatch, StringArray};
 use parquet::arrow::{arrow_reader::ParquetRecordBatchReaderBuilder, ProjectionMask};

@@ -1,0 +1,398 @@
+{
+  "sha256": {
+    "dataset\\v3_wsd_50b\\cpt_fresh_1219\\audited_pool_clean.jsonl": "9218f3ab58d308e0da60f7855933bd3d8380217f6640749523ec38016485ac3b",
+    "dataset\\v3_wsd_50b\\cpt_fresh_1219\\selection_clean.tsv": "e82048c8013f268aafaabefd434afff810860f295aa9b2d4d6882cfcd80255e7",
+    "dataset\\v3_wsd_50b\\cpt_fresh_1219\\dev.tsv": "056e919b800114e8faa07fef138977e3426087ee257d192c2c057c9d6e9db041",
+    "dataset\\v3_wsd_50b\\cpt_fresh_1219\\raw\\xcoder.json": "e978697c4739a077e7c58a48160cad67717b1e19c6d60015b0de9251f48f3ab3",
+    "dataset\\v3_wsd_50b\\cpt_fresh_1219\\review.tsv": "08a70606c6634ec2fa24cd4dd97029d1e849cdbdc2935edd83062e4ac7f566df",
+    "dataset\\v3_wsd_50b\\cpt_fresh_1219\\audit.json": "7029d3d225c90da4ea5ab72cce2085830e6a962125acd7a6baddc2ab00ceada0",
+    "dataset\\v3_wsd_50b\\cpt_fresh_1219\\identity.jsonl": "2757d09026ed406b864221bbb829c1c98648825d69a6f94640e8d74833ca5fd1",
+    "dataset\\v3_wsd_50b\\cpt_fresh_1219\\editorial_exclusions.tsv": "d44cd6ef52a13bc3c46883bbef9cc8871886642b053b1980fcfbcba26446461a",
+    "dataset\\v3_wsd_50b\\cpt_fresh_1219\\audited_pool.tsv": "85a08dc0731ac607dbeb60b88a07171e3c0a2ca69127e1a1c6c98c9e67fba7d9",
+    "dataset\\cpt_v3_v2_bal_lcb_fresh_clean_xz\\manifest.json": "ab673a57ee681cf7dfb7c97aa0763f734e7c064daf4c02c70a9b5c011f4f977e",
+    "dataset\\cpt_v3_v3_verified_3.0b_xz\\manifest.json": "69e592c0d97f76bc83b913192a511bc9750fed6473a017fa284e793becc0a3ae",
+    "dataset\\cpt_v3_v2_16k_bal_3.0b_xz\\manifest.json": "b69291c9c7999eb5d75e231edc8a13bbb1e810a922a3bc12ce3bc69e3b3de75a",
+    "model_v3\\tokenizer.json": "4774457d1de929f330bfad5d1ff5f05b66126f648cc70b2ef3e48dc3192f929b",
+    "dataset\\pretrain_v3_cpt_v3_verified_clean.parquet": "9317e2bf1a0053efab378b330c667daccd0ec5a1a931e57186172635697ccb96",
+    "dataset\\pretrain_v3_cpt_v2_16k_bal_clean.parquet": "5ebd3b5fa27a883b8ed9013aa38753b617f74a36f01c666098f57a2d4641dd79"
+  },
+  "seed": 20261219,
+  "old_prefix_tokens": 1920743141,
+  "old_prefix_rows": 1435911,
+  "tail_rows": 994827,
+  "tail_tokens": 1079256859,
+  "total_tokens": 3000000000,
+  "unique_tail_problems": 994827,
+  "reviewed_pool_identity_flags": 133,
+  "selected_reviewed_flags": 130,
+  "id_triage_hits": {
+    "contest": 0,
+    "passed": 0,
+    "v2": 755,
+    "v3": 133
+  },
+  "first_filter": {
+    "contest": {
+      "parts": 39,
+      "input_rows": 151348,
+      "output_rows": 146483,
+      "dropped": {
+        "excessive_line_repetition": 48,
+        "holdout": 3437,
+        "loop": 1377,
+        "identity_or_scaffold": 1,
+        "invalid_encoding": 1,
+        "length": 1
+      }
+    },
+    "passed": {
+      "parts": 16,
+      "input_rows": 222113,
+      "output_rows": 222069,
+      "dropped": {
+        "length": 44
+      }
+    }
+  },
+  "second_filter": [
+    {
+      "reason": "ok",
+      "len": 1216433
+    },
+    {
+      "reason": "teacher",
+      "len": 260
+    },
+    {
+      "reason": "scaffold",
+      "len": 216
+    },
+    {
+      "reason": "holdout",
+      "len": 351
+    }
+  ],
+  "mix": {
+    "contest": 352096791,
+    "execution_and_repair": 209267799,
+    "functions_and_algo": 139892188,
+    "math": 248720379,
+    "general": 129279702
+  },
+  "components": [
+    {
+      "lane": "chinese",
+      "len": 12762,
+      "tokens": 13626890
+    },
+    {
+      "lane": "chinese_long",
+      "len": 1890,
+      "tokens": 11641327
+    },
+    {
+      "lane": "contest_sample",
+      "len": 42450,
+      "tokens": 103022564
+    },
+    {
+      "lane": "contest_verified",
+      "len": 6649,
+      "tokens": 14535197
+    },
+    {
+      "lane": "cosmopedia",
+      "len": 30320,
+      "tokens": 26280377
+    },
+    {
+      "lane": "direct_python",
+      "len": 134519,
+      "tokens": 30132060
+    },
+    {
+      "lane": "english",
+      "len": 43999,
+      "tokens": 46639122
+    },
+    {
+      "lane": "english_long",
+      "len": 988,
+      "tokens": 6769201
+    },
+    {
+      "lane": "math_discrete",
+      "len": 102577,
+      "tokens": 126416797
+    },
+    {
+      "lane": "math_exercise",
+      "len": 40271,
+      "tokens": 44646492
+    },
+    {
+      "lane": "math_long",
+      "len": 7372,
+      "tokens": 48507405
+    },
+    {
+      "lane": "math_numina",
+      "len": 60685,
+      "tokens": 29149685
+    },
+    {
+      "lane": "v3_acecode_repair",
+      "len": 11114,
+      "tokens": 6811545
+    },
+    {
+      "lane": "v3_codeio_exec",
+      "len": 120598,
+      "tokens": 165403987
+    },
+    {
+      "lane": "v3_codeio_selfcorr",
+      "len": 17892,
+      "tokens": 37052267
+    },
+    {
+      "lane": "v3_hardtests_py",
+      "len": 4367,
+      "tokens": 3873376
+    },
+    {
+      "lane": "v3_infinibyte_concise",
+      "len": 81303,
+      "tokens": 120580127
+    },
+    {
+      "lane": "v3_infinibyte_long",
+      "len": 12360,
+      "tokens": 97348880
+    },
+    {
+      "lane": "v3_oci_algo_ps",
+      "len": 203348,
+      "tokens": 87423020
+    },
+    {
+      "lane": "v3_synthetic2_concise",
+      "len": 2907,
+      "tokens": 4876523
+    },
+    {
+      "lane": "v3_synthetic2_long",
+      "len": 964,
+      "tokens": 7860124
+    },
+    {
+      "lane": "wikipedia",
+      "len": 22827,
+      "tokens": 24322785
+    },
+    {
+      "lane": "worked_python",
+      "len": 32665,
+      "tokens": 22337108
+    }
+  ],
+  "selected_sources": [
+    {
+      "source": "HuggingFaceTB/finemath:finemath",
+      "source_revision": "e92b25a616738fe95dc186b64dfb19f9c8525594",
+      "len": 4719,
+      "token_count": 33016565
+    },
+    {
+      "source": "HuggingFaceTB/smollm-corpus:fineweb_en",
+      "source_revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+      "len": 75307,
+      "token_count": 79688700
+    },
+    {
+      "source": "IIGroup/X-Coder-SFT-376k",
+      "source_revision": "06a0ef70fd7ce864b28ca059a1d92246df26613c",
+      "len": 49099,
+      "token_count": 117557761
+    },
+    {
+      "source": "PrimeIntellect/SYNTHETIC-2-SFT-verified",
+      "source_revision": "main",
+      "len": 3871,
+      "token_count": 12736647
+    },
+    {
+      "source": "TIGER-Lab/AceCodePair-300K",
+      "source_revision": "main",
+      "len": 11114,
+      "token_count": 6811545
+    },
+    {
+      "source": "hkust-nlp/CodeIO-PyEdu-Reasoning",
+      "source_revision": "main",
+      "len": 138490,
+      "token_count": 202456254
+    },
+    {
+      "source": "local:numinamath_valid",
+      "source_revision": "local",
+      "len": 67640,
+      "token_count": 32650615
+    },
+    {
+      "source": "nvidia/Nemotron-Competitive-Programming-v1",
+      "source_revision": "main",
+      "len": 93663,
+      "token_count": 217929007
+    },
+    {
+      "source": "nvidia/OpenCodeInstruct",
+      "source_revision": "main",
+      "len": 203348,
+      "token_count": 87423020
+    },
+    {
+      "source": "openbmb/UltraData-Code:ultradata_l3",
+      "source_revision": "8ce985cfd4522832c8b986e05968c87fffa0c66a",
+      "len": 153828,
+      "token_count": 48107400
+    },
+    {
+      "source": "openbmb/UltraData-Code:ultradata_l3_unittest_trace",
+      "source_revision": "8ce985cfd4522832c8b986e05968c87fffa0c66a",
+      "len": 13356,
+      "token_count": 4361768
+    },
+    {
+      "source": "openbmb/UltraData-Math:ultradata_math_l3",
+      "source_revision": "fe10db8efd35597fd7fcff8ff576b5ec4ea5ff87",
+      "len": 138546,
+      "token_count": 183053199
+    },
+    {
+      "source": "opencsg/chinese-fineweb-edu:fineweb_zh",
+      "source_revision": "784f118864c0741ce32aa74d9588795bdf1a896b",
+      "len": 14652,
+      "token_count": 25268217
+    },
+    {
+      "source": "sigcp/hardtests_problems",
+      "source_revision": "main",
+      "len": 4367,
+      "token_count": 3873376
+    },
+    {
+      "source": "wikimedia/wikipedia:fineweb_en",
+      "source_revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+      "len": 22827,
+      "token_count": 24322785
+    }
+  ],
+  "examples_passed": 98638,
+  "original_rows_reused": 323691,
+  "holdouts": 0,
+  "migration": {
+    "orig": "cbeb00e3d70fb261f167af4eec282e770544e78c42966e9910820c3b77f2bd84",
+    "new": "da87f1739dd0f019fbace252ddc33bf081377695b59004419e7a69b0fc67144d",
+    "prefix": 1920743141,
+    "source_sha": "b69291c9c7999eb5d75e231edc8a13bbb1e810a922a3bc12ce3bc69e3b3de75a",
+    "staged_sha": "ab673a57ee681cf7dfb7c97aa0763f734e7c064daf4c02c70a9b5c011f4f977e",
+    "checked": 1797675953.1004598,
+    "step": 117042,
+    "old_resume": "/root/instinct-runtime/checkpoints/_archive/pre_fresh_117042/pretrain_v3_cpt_v2_16k_bal_3b_1536_resume.npz",
+    "weights": "/root/instinct-runtime/out/pretrain_v3_cpt_v2_16k_bal_3b_1536.npz",
+    "updates": 19341,
+    "scale": 1.0,
+    "cursor": [
+      3,
+      306886350
+    ],
+    "tensors": 1063,
+    "model_tensors": 355,
+    "paired_weights_sha256": "1b2b95421c6da72d260ac3c0756983d71bf7623cfc074cc8871a8abad06cdec7",
+    "original_resume_sha256": "81d66e4029800f06fa545dd921cb944c434178667a76f470b2d9cc978c314d8f",
+    "updated_resume_sha256": "e9e5dd6e5be4a565a7afbd8f1c42e614cffd0bb88acc8d1067be7d1c71e40674"
+  },
+  "development": {
+    "function.judge.jsonl": "ea199c4544c4e87912b547f694cb45a4e744ea9b1618d866741c9bcff9dfdcf3",
+    "function.prompts.jsonl": "dfd803a6b5c4492aae2507554745ae1a7762162e340fb9c0b5e01ce6d4fdb8fb",
+    "stdio.judge.jsonl": "6c57890db9c7525b5751cf3452e51386181fabef4eba9754c7db5810a2473ff0",
+    "stdio.prompts.jsonl": "b6a2569f58d71111c93bb5e7bce9ea0ad4f006611e733475aea72b9eb7fb2327"
+  },
+  "xz": {
+    "format": "instinct-u16-bshuf-xz-v1",
+    "dtype": "uint16",
+    "endianness": "little",
+    "byte_shuffle": true,
+    "compression": "xz",
+    "xz_level": 2,
+    "vocab_size": 24576,
+    "eos_id": 2,
+    "total_tokens": 3000000000,
+    "tokens_per_shard": 536870912,
+    "shards": [
+      {
+        "index": 0,
+        "filename": "shard_0000.bin.xz",
+        "num_tokens": 536870912,
+        "raw_bytes": 1073741824,
+        "compressed_bytes": 509548504,
+        "raw_sha256": "b10a29990bfdd705770c6fa07f96ff6e816b9c0428b5500192b39c00fe024daf",
+        "compressed_sha256": "12767321f118c2249371ff02cd6274d70889fd24001b87f766b08712a5fd3c58"
+      },
+      {
+        "index": 1,
+        "filename": "shard_0001.bin.xz",
+        "num_tokens": 536870912,
+        "raw_bytes": 1073741824,
+        "compressed_bytes": 510198360,
+        "raw_sha256": "07e66f9fb61d5872b52d5ce2ed7e868e6d5944f10cb0a526980c10f464a67305",
+        "compressed_sha256": "4926be1b95a46b90b6302279b186737abc462a8459074be4a2dfda097850c287"
+      },
+      {
+        "index": 2,
+        "filename": "shard_0002.bin.xz",
+        "num_tokens": 536870912,
+        "raw_bytes": 1073741824,
+        "compressed_bytes": 509757960,
+        "raw_sha256": "8f7fb1272219e4af462b989806c3962a38157f84d35061c1ddc9ccceae6042c6",
+        "compressed_sha256": "4bf5c135e1b1c852082aabf17caaeff9c6edbe282bccbaf0fa713340d90a7cd2"
+      },
+      {
+        "index": 3,
+        "filename": "shard_0003.bin.xz",
+        "num_tokens": 536870912,
+        "raw_bytes": 1073741824,
+        "compressed_bytes": 549966164,
+        "raw_sha256": "dfcc997ce67ff80ba85351c303c5cbf6296f91cc993734d74051aa80107f5d9b",
+        "compressed_sha256": "ce9801f3b4ceac984d95c810521ab1795682d79b2979c05bc94bab5d87caf08f"
+      },
+      {
+        "index": 4,
+        "filename": "shard_0004.bin.xz",
+        "num_tokens": 536870912,
+        "raw_bytes": 1073741824,
+        "compressed_bytes": 531913016,
+        "raw_sha256": "a2ceeee25ce28de0078ed63d81480a91370c95ec0251d1a0350e98f9dc6c7417",
+        "compressed_sha256": "3f581660519d3f373c5978b06e566e133c95ec152ff9d115a2846b9e48f2d304"
+      },
+      {
+        "index": 5,
+        "filename": "shard_0005.bin.xz",
+        "num_tokens": 315645440,
+        "raw_bytes": 631290880,
+        "compressed_bytes": 312482024,
+        "raw_sha256": "e8857e8d7e6463c01009e39757a020732f7e13e2dc19a074b688534bf0b5fa93",
+        "compressed_sha256": "7c12ba4945e679fe210110a9d166cac60ff082b5de71d0260c7044d2ea6a2767"
+      }
+    ],
+    "prefix_shards_xz_level": 6,
+    "continuation": {
+      "prefix_tokens": 1920743141,
+      "original_manifest_sha256": "b69291c9c7999eb5d75e231edc8a13bbb1e810a922a3bc12ce3bc69e3b3de75a",
+      "selection_sha256": "e82048c8013f268aafaabefd434afff810860f295aa9b2d4d6882cfcd80255e7",
+      "seed": 20261219
+    }
+  },
+  "probe_manifest_sha256": "7996d8ae7ba44aba7c93bd6e111cd7c936165dbe8efc2e976007da71e4f6291b"
+}

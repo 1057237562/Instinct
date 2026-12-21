@@ -1,5 +1,8 @@
 mod v3;
 
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use anyhow::{Context, Result};
 use clap::Parser;
 use rayon::prelude::*;
@@ -54,6 +57,12 @@ struct Args {
     dry_run_supply: bool,
     #[arg(long)]
     lane_overrides: Option<PathBuf>,
+    #[arg(long)]
+    s2_out: Option<PathBuf>,
+    #[arg(long, default_value_t = false)]
+    skip_python_ast: bool,
+    #[arg(long, default_value_t = 24)]
+    ast_workers: usize,
 }
 
 #[derive(Deserialize)]
@@ -1322,10 +1331,11 @@ fn main() -> Result<()> {
         .build_global()?;
 
     if args.v3 {
-        let stage = match args.stage.to_lowercase().as_str() {
-            "s1" => v3::select::BuildStage::S1,
-            "s2" => v3::select::BuildStage::S2,
-            other => anyhow::bail!("Unsupported --stage {:?}; expected s1 or s2", other),
+        let (stage, build_both) = match args.stage.to_lowercase().as_str() {
+            "s1" => (v3::select::BuildStage::S1, false),
+            "s2" => (v3::select::BuildStage::S2, false),
+            "both" => (v3::select::BuildStage::S1, true),
+            other => anyhow::bail!("Unsupported --stage {:?}; expected s1, s2, or both", other),
         };
         let sources_dir = args
             .sources_dir
@@ -1346,7 +1356,9 @@ fn main() -> Result<()> {
             holdouts,
             tokenizer,
             out_dir: args.sft_out.clone(),
+            s2_out_dir: args.s2_out.clone(),
             stage,
+            build_both,
             seed: args.seed,
             num_shards: args.num_shards,
             budget_scale: args.budget_scale,
@@ -1354,6 +1366,8 @@ fn main() -> Result<()> {
             self_test_holdouts: args.self_test_holdouts,
             dry_run_supply: args.dry_run_supply,
             lane_overrides: args.lane_overrides.clone(),
+            skip_python_ast: args.skip_python_ast,
+            ast_workers: args.ast_workers,
         };
         return v3::run(&cfg);
     }

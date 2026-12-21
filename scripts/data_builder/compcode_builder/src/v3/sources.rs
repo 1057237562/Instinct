@@ -13,10 +13,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use tokenizers::Tokenizer;
 
-use super::decontam::{normalize_words_v3, V3DecontamIndex};
+use super::decontam::V3DecontamIndex;
 use super::quality::{
-    check_reasoning_quality, detect_fn_starter, has_malformed_think_tag, is_valid_python_solution,
-    sanitize_crlf, sanitize_ultradata_turn, strip_leading_empty_think, IdentityFilter,
+    check_lcb_interface, check_reasoning_quality, detect_fn_starter, has_code_stub_placeholder,
+    has_content_repetition, has_editorial_leak, has_give_up_trace, has_image_or_diagram_dep,
+    has_malformed_think_tag, has_non_python_fence, has_nothink_dangling_ref,
+    has_refusal_or_missing_ctx, has_special_token_or_corrupt, has_unclosed_code_fence,
+    has_unrequested_cjk_leak, is_valid_python_solution, sanitize_crlf, sanitize_ultradata_turn,
+    strip_leading_empty_think, IdentityFilter,
 };
 use super::select::V3Item;
 use super::tools::convert_hermes_tool_conversation;
@@ -91,8 +95,16 @@ fn sha64(bytes: &[u8]) -> u64 {
 }
 
 fn problem_hash(text: &str) -> u64 {
-    let norm = normalize_words_v3(text).join(" ");
-    sha64(norm.as_bytes())
+    let fw = super::decontam::FlatWords::from_text(text);
+    let mut h = Sha256::new();
+    for i in 0..fw.len() {
+        if i > 0 {
+            h.update(b" ");
+        }
+        h.update(fw.word(i).as_bytes());
+    }
+    let out = h.finalize();
+    u64::from_le_bytes(out[0..8].try_into().unwrap())
 }
 
 fn seeded_priority(seed: u64, p_hash: u64, row_idx: u64, salt: &str) -> u64 {
@@ -170,6 +182,7 @@ pub struct SourceDropStats {
     pub drop_verify: AtomicUsize,
     pub drop_schema: AtomicUsize,
     pub drop_lang: AtomicUsize,
+    pub drop_denoise: AtomicUsize,
 }
 
 impl SourceDropStats {
@@ -184,6 +197,7 @@ impl SourceDropStats {
             "drop_verify": self.drop_verify.load(Ordering::Relaxed),
             "drop_schema": self.drop_schema.load(Ordering::Relaxed),
             "drop_lang": self.drop_lang.load(Ordering::Relaxed),
+            "drop_denoise": self.drop_denoise.load(Ordering::Relaxed),
         })
     }
 }
@@ -232,6 +246,8 @@ impl<'a> ScanContext<'a> {
 }
 
 /// Route a verified Python competitive-coding thinking trace into the forensic-calibrated v6 bands.
+/// Assumes non-strict `check_reasoning_quality(rc, false)` was ALREADY checked before tokenization,
+/// so only runs the stricter check when routed to `compcode_think_hard_16k`.
 fn route_compcode_think(
     rc: &str,
     rc_toks: usize,
@@ -257,7 +273,7 @@ fn route_compcode_think(
     } else {
         ("compcode_think_hard_16k", true)
     };
-    if check_reasoning_quality(rc, strict).is_err() {
+    if strict && check_reasoning_quality(rc, true).is_err() {
         stats.drop_rep.fetch_add(1, Ordering::Relaxed);
         return None;
     }
@@ -432,10 +448,22 @@ pub fn scan_rstar_coder(dir: &Path, subset_name: &str, ctx: &ScanContext) -> Res
                         stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
-                    // Decontaminate question AND synthetic seed_question
+                    if has_image_or_diagram_dep(&q_raw, false)
+                        || has_special_token_or_corrupt(&q_raw)
+                    {
+                        stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
+                    // Decontaminate question, starter_code, AND synthetic seed_question
                     if ctx.decontam.is_contaminated(&q_raw, None) {
                         stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
                         continue;
+                    }
+                    if let Some(ref sc) = starter {
+                        if ctx.decontam.is_contaminated(sc, None) {
+                            stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        }
                     }
                     if let Some(sqc) = seed_q_col {
                         if !sqc.is_null(i) {
@@ -451,7 +479,7 @@ pub fn scan_rstar_coder(dir: &Path, subset_name: &str, ctx: &ScanContext) -> Res
                         stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                         continue;
                     };
-                    if !is_valid_python_solution(&ans) {
+                    if !is_valid_python_solution(&ans) || has_non_python_fence(&ans, true) {
                         stats.drop_lang.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
@@ -462,11 +490,38 @@ pub fn scan_rstar_coder(dir: &Path, subset_name: &str, ctx: &ScanContext) -> Res
                         stats.drop_identity.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
+                    if has_special_token_or_corrupt(&rc)
+                        || has_special_token_or_corrupt(&ans)
+                        || has_editorial_leak(&rc)
+                        || has_editorial_leak(&ans)
+                        || has_give_up_trace(&rc)
+                        || has_refusal_or_missing_ctx(&rc)
+                        || has_refusal_or_missing_ctx(&ans)
+                        || has_code_stub_placeholder(&ans)
+                        || has_content_repetition(&ans)
+                        || has_unrequested_cjk_leak(&q_raw, &rc)
+                        || has_unrequested_cjk_leak(&q_raw, &ans)
+                    {
+                        stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
+                    if ctx.decontam.is_contaminated_assistant(&ans)
+                        || ctx.decontam.is_contaminated_assistant(&rc)
+                    {
+                        stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
 
                     let is_fn = detect_fn_starter(&q_raw, starter.as_deref(), &ans);
                     let p_hash = problem_hash(&q_raw);
                     let prio = seeded_priority(ctx.seed, p_hash, row_idx, fname);
                     let use_lcb_wrap = (prio % 100) < 80;
+                    // Whenever wrapped with LCB_FMT_STDIO (starter is None) OR non-fn, require stdin I/O
+                    let require_stdio = !is_fn || (use_lcb_wrap && starter.is_none());
+                    if !check_lcb_interface(&ans, starter.as_deref(), require_stdio) {
+                        stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
                     let (sys_opt, user_text) = if use_lcb_wrap {
                         (Some(LCB_SYSTEM_PROMPT), format_lcb_user(&q_raw, starter.as_deref()))
                     } else if let Some(ref sc) = starter {
@@ -480,6 +535,10 @@ pub fn scan_rstar_coder(dir: &Path, subset_name: &str, ctx: &ScanContext) -> Res
 
                     // Reserve a problem-hash-disjoint 10% slice for clean verified no-think LCB rows
                     if !is_synth && (p_hash % 100) < 10 {
+                        if has_nothink_dangling_ref(&ans) {
+                            stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        }
                         let (convs, payload) = make_simple_payload(sys_opt, &user_text, &ans, None);
                         let (toks, _) = count_conv_tokens(&convs);
                         if toks <= 4_096 {
@@ -488,6 +547,7 @@ pub fn scan_rstar_coder(dir: &Path, subset_name: &str, ctx: &ScanContext) -> Res
                             } else {
                                 "compcode_nothink_stdio"
                             };
+                            let payload_hash = sha64(payload.as_bytes());
                             local.push(V3Item {
                                 lane: lane.into(),
                                 source: format!("rstar:{subset_name}:clean_nothink"),
@@ -497,8 +557,12 @@ pub fn scan_rstar_coder(dir: &Path, subset_name: &str, ctx: &ScanContext) -> Res
                                 tokens: toks,
                                 reasoning_tokens: 0,
                                 problem_hash: p_hash,
+                                payload_hash,
                                 priority: prio,
                                 payload,
+                                ast_content: Some(ans),
+                                ast_old_code: None,
+                                ast_strict_last: true,
                             });
                             stats.kept.fetch_add(1, Ordering::Relaxed);
                         } else {
@@ -507,9 +571,13 @@ pub fn scan_rstar_coder(dir: &Path, subset_name: &str, ctx: &ScanContext) -> Res
                         continue;
                     }
 
-                    // Quick char pre-filter before exact tokenization
+                    // Quick char + non-strict quality pre-filter BEFORE exact tokenization
                     if rc.len() < 400 || rc.len() > 55_000 {
                         stats.drop_len.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
+                    if check_reasoning_quality(&rc, false).is_err() {
+                        stats.drop_rep.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
                     let (convs, payload) =
@@ -518,6 +586,7 @@ pub fn scan_rstar_coder(dir: &Path, subset_name: &str, ctx: &ScanContext) -> Res
                     let Some(lane) = route_compcode_think(&rc, rc_toks, toks, &stats) else {
                         continue;
                     };
+                    let payload_hash = sha64(payload.as_bytes());
                     local.push(V3Item {
                         lane: lane.into(),
                         source: format!("rstar:{subset_name}"),
@@ -527,8 +596,12 @@ pub fn scan_rstar_coder(dir: &Path, subset_name: &str, ctx: &ScanContext) -> Res
                         tokens: toks,
                         reasoning_tokens: rc_toks,
                         problem_hash: p_hash,
+                        payload_hash,
                         priority: prio,
                         payload,
+                        ast_content: Some(ans),
+                        ast_old_code: None,
+                        ast_strict_last: true,
                     });
                     stats.kept.fetch_add(1, Ordering::Relaxed);
                 }
@@ -538,7 +611,15 @@ pub fn scan_rstar_coder(dir: &Path, subset_name: &str, ctx: &ScanContext) -> Res
         .collect();
 
     ctx.record_stats(&format!("rstar:{subset_name}"), &stats);
-    Ok(parts.into_iter().flatten().collect())
+    let out: Vec<V3Item> = parts.into_iter().flatten().collect();
+    eprintln!(
+        "[v3]   finished rstar:{subset_name} scanned={} kept={} drop_denoise={} drop_decontam={}",
+        stats.scanned.load(Ordering::Relaxed),
+        out.len(),
+        stats.drop_denoise.load(Ordering::Relaxed),
+        stats.drop_decontam.load(Ordering::Relaxed),
+    );
+    Ok(out)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -631,6 +712,12 @@ pub fn scan_codeforces_cots(dir: &Path, subset_name: &str, ctx: &ScanContext) ->
                         stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
+                    if has_image_or_diagram_dep(&clean_q, false)
+                        || has_special_token_or_corrupt(&clean_q)
+                    {
+                        stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
                     let title_opt = if title.is_empty() { None } else { Some(title.as_str()) };
                     if ctx.decontam.is_contaminated(&clean_q, title_opt) {
                         stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
@@ -648,7 +735,7 @@ pub fn scan_codeforces_cots(dir: &Path, subset_name: &str, ctx: &ScanContext) ->
                         stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                         continue;
                     };
-                    if !is_valid_python_solution(&ans) {
+                    if !is_valid_python_solution(&ans) || has_non_python_fence(&ans, true) {
                         stats.drop_lang.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
@@ -659,8 +746,34 @@ pub fn scan_codeforces_cots(dir: &Path, subset_name: &str, ctx: &ScanContext) ->
                         stats.drop_identity.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
+                    if has_special_token_or_corrupt(&rc)
+                        || has_special_token_or_corrupt(&ans)
+                        || has_editorial_leak(&rc)
+                        || has_editorial_leak(&ans)
+                        || has_give_up_trace(&rc)
+                        || has_refusal_or_missing_ctx(&rc)
+                        || has_refusal_or_missing_ctx(&ans)
+                        || has_code_stub_placeholder(&ans)
+                        || has_content_repetition(&ans)
+                        || has_unrequested_cjk_leak(&clean_q, &rc)
+                        || has_unrequested_cjk_leak(&clean_q, &ans)
+                        || !check_lcb_interface(&ans, None, true)
+                    {
+                        stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
+                    if ctx.decontam.is_contaminated_assistant(&ans)
+                        || ctx.decontam.is_contaminated_assistant(&rc)
+                    {
+                        stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
                     if rc.len() < 400 || rc.len() > 55_000 {
                         stats.drop_len.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
+                    if check_reasoning_quality(&rc, false).is_err() {
+                        stats.drop_rep.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
 
@@ -673,6 +786,7 @@ pub fn scan_codeforces_cots(dir: &Path, subset_name: &str, ctx: &ScanContext) ->
                     let Some(lane) = route_compcode_think(&rc, rc_toks, toks, &stats) else {
                         continue;
                     };
+                    let payload_hash = sha64(payload.as_bytes());
                     local.push(V3Item {
                         lane: lane.into(),
                         source: format!("cf_cots:{subset_name}"),
@@ -682,8 +796,12 @@ pub fn scan_codeforces_cots(dir: &Path, subset_name: &str, ctx: &ScanContext) ->
                         tokens: toks,
                         reasoning_tokens: rc_toks,
                         problem_hash: p_hash,
+                        payload_hash,
                         priority: prio,
                         payload,
+                        ast_content: Some(ans),
+                        ast_old_code: None,
+                        ast_strict_last: true,
                     });
                     stats.kept.fetch_add(1, Ordering::Relaxed);
                 }
@@ -758,7 +876,8 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                         let mut first_user = String::new();
                         let mut last_answer = String::new();
                         let mut last_rc = String::new();
-                        let mut bad = false;
+                        let mut prev_role: &str = "";
+                        let mut drop_kind: Option<&'static str> = None;
 
                         for m in msgs {
                             let role = m
@@ -776,54 +895,76 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                                 "system" => {
                                     let sys_c = sanitize_ultradata_turn(content_raw);
                                     if ctx.identity.is_contaminated(&sys_c, false) {
-                                        stats.drop_identity.fetch_add(1, Ordering::Relaxed);
-                                        bad = true;
+                                        drop_kind = Some("identity");
+                                        break;
+                                    }
+                                    if has_special_token_or_corrupt(&sys_c) {
+                                        drop_kind = Some("denoise");
                                         break;
                                     }
                                     if !sys_c.is_empty() {
                                         cleaned.push(json!({"role": "system", "content": sys_c}));
+                                        prev_role = "system";
                                     }
                                 }
                                 "user" | "human" => {
+                                    if prev_role == "user" {
+                                        drop_kind = Some("schema");
+                                        break;
+                                    }
                                     let uc = sanitize_ultradata_turn(content_raw);
                                     if uc.is_empty() {
-                                        bad = true;
+                                        drop_kind = Some("schema");
                                         break;
                                     }
                                     if ctx.identity.is_contaminated(&uc, false) {
-                                        stats.drop_identity.fetch_add(1, Ordering::Relaxed);
-                                        bad = true;
+                                        drop_kind = Some("identity");
+                                        break;
+                                    }
+                                    if has_special_token_or_corrupt(&uc)
+                                        || has_image_or_diagram_dep(&uc, domain == "math")
+                                    {
+                                        drop_kind = Some("denoise");
+                                        break;
+                                    }
+                                    if ctx.decontam.is_contaminated(&uc, None) {
+                                        drop_kind = Some("decontam");
                                         break;
                                     }
                                     if first_user.is_empty() {
                                         first_user = uc.clone();
                                     }
                                     cleaned.push(json!({"role": "user", "content": uc}));
+                                    prev_role = "user";
                                 }
                                 "assistant" | "gpt" => {
+                                    if prev_role == "assistant" {
+                                        drop_kind = Some("schema");
+                                        break;
+                                    }
                                     let rc_field = m
                                         .get("reasoning_content")
                                         .and_then(|c| c.as_str())
-                                        .map(sanitize_crlf)
+                                        .map(sanitize_ultradata_turn)
                                         .unwrap_or_default();
                                     let (rc_opt, ans) = if is_think {
                                         if !rc_field.is_empty() {
-                                            let a = strip_leading_empty_think(content_raw);
+                                            let a = sanitize_ultradata_turn(&strip_leading_empty_think(content_raw));
                                             if a.is_empty() || has_malformed_think_tag(&a) {
-                                                bad = true;
+                                                drop_kind = Some("schema");
                                                 break;
                                             }
                                             (Some(rc_field), a)
                                         } else if let Some((rc2, a2)) = split_think_response(content_raw) {
-                                            (Some(rc2), a2)
+                                            (Some(sanitize_ultradata_turn(&rc2)), sanitize_ultradata_turn(&a2))
                                         } else {
-                                            bad = true;
+                                            drop_kind = Some("schema");
                                             break;
                                         }
                                     } else {
-                                        let a = strip_leading_empty_think(content_raw);
+                                        let a = sanitize_ultradata_turn(&strip_leading_empty_think(content_raw));
                                         if a.is_empty() || has_malformed_think_tag(&a) {
-                                            bad = true;
+                                            drop_kind = Some("schema");
                                             break;
                                         }
                                         (None, a)
@@ -835,9 +976,42 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                                             .map(|r| ctx.identity.is_contaminated(r, false))
                                             .unwrap_or(false)
                                     {
-                                        stats.drop_identity.fetch_add(1, Ordering::Relaxed);
-                                        bad = true;
+                                        drop_kind = Some("identity");
                                         break;
+                                    }
+                                    if has_special_token_or_corrupt(&ans)
+                                        || has_editorial_leak(&ans)
+                                        || has_refusal_or_missing_ctx(&ans)
+                                        || has_unclosed_code_fence(&ans)
+                                        || has_content_repetition(&ans)
+                                        || (domain == "math" && ans.contains("\\boxed{}"))
+                                        || (domain != "zh" && !first_user.is_empty() && has_unrequested_cjk_leak(&first_user, &ans))
+                                    {
+                                        drop_kind = Some("denoise");
+                                        break;
+                                    }
+                                    if ctx.decontam.is_contaminated_assistant(&ans) {
+                                        drop_kind = Some("decontam");
+                                        break;
+                                    }
+                                    if let Some(ref rc) = rc_opt {
+                                        if has_special_token_or_corrupt(rc)
+                                            || has_editorial_leak(rc)
+                                            || has_give_up_trace(rc)
+                                            || has_refusal_or_missing_ctx(rc)
+                                            || (domain != "zh" && !first_user.is_empty() && has_unrequested_cjk_leak(&first_user, rc))
+                                        {
+                                            drop_kind = Some("denoise");
+                                            break;
+                                        }
+                                        if ctx.decontam.is_contaminated_assistant(rc) {
+                                            drop_kind = Some("decontam");
+                                            break;
+                                        }
+                                        if check_reasoning_quality(rc, false).is_err() {
+                                            drop_kind = Some("rep");
+                                            break;
+                                        }
                                     }
                                     last_answer = ans.clone();
                                     if let Some(ref rc) = rc_opt {
@@ -853,15 +1027,26 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                                             "content": ans,
                                         }));
                                     }
+                                    prev_role = "assistant";
                                 }
                                 _ => {
-                                    bad = true;
+                                    drop_kind = Some("schema");
                                     break;
                                 }
                             }
                         }
 
-                        if bad || cleaned.len() < 2 || first_user.is_empty() || last_answer.is_empty() {
+                        if let Some(dk) = drop_kind {
+                            match dk {
+                                "identity" => stats.drop_identity.fetch_add(1, Ordering::Relaxed),
+                                "decontam" => stats.drop_decontam.fetch_add(1, Ordering::Relaxed),
+                                "rep" => stats.drop_rep.fetch_add(1, Ordering::Relaxed),
+                                "denoise" => stats.drop_denoise.fetch_add(1, Ordering::Relaxed),
+                                _ => stats.drop_schema.fetch_add(1, Ordering::Relaxed),
+                            };
+                            return None;
+                        }
+                        if cleaned.len() < 2 || first_user.is_empty() || last_answer.is_empty() {
                             stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                             return None;
                         }
@@ -871,20 +1056,28 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                             stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                             return None;
                         }
-                        if ctx.decontam.is_contaminated(&first_user, None) {
-                            stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
-                            return None;
-                        }
 
-                        if domain == "code" && !is_valid_python_solution(&last_answer) {
-                            stats.drop_lang.fetch_add(1, Ordering::Relaxed);
-                            return None;
+                        if domain == "code" {
+                            if !is_valid_python_solution(&last_answer)
+                                || has_non_python_fence(&last_answer, is_think)
+                            {
+                                stats.drop_lang.fetch_add(1, Ordering::Relaxed);
+                                return None;
+                            }
+                            if has_code_stub_placeholder(&last_answer) {
+                                stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                                return None;
+                            }
                         }
                         let (toks, rc_toks) = count_conv_tokens(&cleaned);
                         let mut is_fn = false;
                         let lane: &'static str = match (domain, is_think) {
                             ("code", true) => {
                                 is_fn = detect_fn_starter(&first_user, None, &last_answer);
+                                if !check_lcb_interface(&last_answer, None, false) {
+                                    stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                                    return None;
+                                }
                                 let Some(l) = route_compcode_think(&last_rc, rc_toks, toks, &stats) else {
                                     return None;
                                 };
@@ -897,8 +1090,16 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                                 }
                                 is_fn = detect_fn_starter(&first_user, None, &last_answer);
                                 if is_fn {
+                                    if !check_lcb_interface(&last_answer, None, false) {
+                                        stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                                        return None;
+                                    }
                                     "compcode_nothink_fn"
                                 } else if last_answer.contains("sys.stdin") || last_answer.contains("input(") {
+                                    if !check_lcb_interface(&last_answer, None, true) {
+                                        stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                                        return None;
+                                    }
                                     "compcode_nothink_stdio"
                                 } else {
                                     "python_general_code"
@@ -907,10 +1108,6 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                             ("math", true) => {
                                 if rc_toks < 128 || rc_toks > 6_000 || toks > 8_192 {
                                     stats.drop_len.fetch_add(1, Ordering::Relaxed);
-                                    return None;
-                                }
-                                if check_reasoning_quality(&last_rc, false).is_err() {
-                                    stats.drop_rep.fetch_add(1, Ordering::Relaxed);
                                     return None;
                                 }
                                 "math_reasoning_combo"
@@ -927,10 +1124,6 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                                     stats.drop_len.fetch_add(1, Ordering::Relaxed);
                                     return None;
                                 }
-                                if check_reasoning_quality(&last_rc, false).is_err() {
-                                    stats.drop_rep.fetch_add(1, Ordering::Relaxed);
-                                    return None;
-                                }
                                 "en_stem_and_if"
                             }
                             ("knowledge" | "if", false) => {
@@ -943,10 +1136,6 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                             ("zh", true) => {
                                 if rc_toks < 64 || rc_toks > 3_000 || toks > 6_144 {
                                     stats.drop_len.fetch_add(1, Ordering::Relaxed);
-                                    return None;
-                                }
-                                if check_reasoning_quality(&last_rc, false).is_err() {
-                                    stats.drop_rep.fetch_add(1, Ordering::Relaxed);
                                     return None;
                                 }
                                 "zh_bilingual"
@@ -964,6 +1153,12 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                         let p_hash = problem_hash(&first_user);
                         let prio = seeded_priority(ctx.seed, p_hash, *r_idx, &fname);
                         let payload = serde_json::to_string(&json!({"conversations": cleaned})).unwrap();
+                        let payload_hash = sha64(payload.as_bytes());
+                        let (ast_content, ast_strict_last) = if domain == "code" {
+                            (Some(last_answer), lane != "python_general_code")
+                        } else {
+                            (None, false)
+                        };
                         stats.kept.fetch_add(1, Ordering::Relaxed);
                         Some(V3Item {
                             lane: lane.into(),
@@ -974,8 +1169,12 @@ pub fn scan_ultradata_sft(base_dir: &Path, ctx: &ScanContext) -> Result<Vec<V3It
                             tokens: toks,
                             reasoning_tokens: rc_toks,
                             problem_hash: p_hash,
+                            payload_hash,
                             priority: prio,
                             payload,
+                            ast_content,
+                            ast_old_code: None,
+                            ast_strict_last,
                         })
                     })
                     .collect()
@@ -1083,7 +1282,13 @@ pub fn scan_kodcode_4o(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
                         stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
-                    if ctx.decontam.is_contaminated(&user_t, None) {
+                    if !is_valid_python_solution(&ans_t) {
+                        stats.drop_lang.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
+                    if ctx.decontam.is_contaminated(&user_t, None)
+                        || ctx.decontam.is_contaminated_assistant(&ans_t)
+                    {
                         stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
@@ -1093,10 +1298,16 @@ pub fn scan_kodcode_4o(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
                         stats.drop_identity.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
-                    let (convs, payload) = make_simple_payload(None, &user_t, &ans_t, None);
-                    let (toks, _) = count_conv_tokens(&convs);
-                    if toks > 4_096 {
-                        stats.drop_len.fetch_add(1, Ordering::Relaxed);
+                    if has_special_token_or_corrupt(&user_t)
+                        || has_special_token_or_corrupt(&ans_t)
+                        || has_image_or_diagram_dep(&user_t, false)
+                        || has_editorial_leak(&ans_t)
+                        || has_refusal_or_missing_ctx(&ans_t)
+                        || has_code_stub_placeholder(&ans_t)
+                        || has_content_repetition(&ans_t)
+                        || has_unrequested_cjk_leak(&user_t, &ans_t)
+                    {
+                        stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
                     let subset = subset_col
@@ -1108,12 +1319,25 @@ pub fn scan_kodcode_4o(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
                     );
                     let is_fn = detect_fn_starter(&user_t, None, &ans_t);
                     let lane = if is_comp_subset && is_fn {
+                        if has_non_python_fence(&ans_t, true)
+                            || !check_lcb_interface(&ans_t, None, false)
+                        {
+                            stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        }
                         "compcode_nothink_fn"
                     } else {
                         "python_general_code"
                     };
+                    let (convs, payload) = make_simple_payload(None, &user_t, &ans_t, None);
+                    let (toks, _) = count_conv_tokens(&convs);
+                    if toks > 4_096 {
+                        stats.drop_len.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
                     let p_hash = problem_hash(&user_t);
                     let prio = seeded_priority(ctx.seed, p_hash, row_idx, fname);
+                    let payload_hash = sha64(payload.as_bytes());
                     local.push(V3Item {
                         lane: lane.into(),
                         source: format!("kodcode_4o:{subset}"),
@@ -1123,8 +1347,12 @@ pub fn scan_kodcode_4o(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
                         tokens: toks,
                         reasoning_tokens: 0,
                         problem_hash: p_hash,
+                        payload_hash,
                         priority: prio,
                         payload,
+                        ast_content: Some(ans_t),
+                        ast_old_code: None,
+                        ast_strict_last: lane == "compcode_nothink_fn",
                     });
                     stats.kept.fetch_add(1, Ordering::Relaxed);
                 }
@@ -1165,12 +1393,30 @@ pub fn scan_vezora(path: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
             } else {
                 format!("{}\n\n{}", inst, inp)
             };
-            if ctx.decontam.is_contaminated(&user, None) {
+            if ctx.decontam.is_contaminated(&user, None)
+                || ctx.decontam.is_contaminated_assistant(&out)
+            {
                 stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
+                return None;
+            }
+            if !is_valid_python_solution(&out) {
+                stats.drop_lang.fetch_add(1, Ordering::Relaxed);
                 return None;
             }
             if ctx.identity.is_contaminated(&user, false) || ctx.identity.is_contaminated(&out, false) {
                 stats.drop_identity.fetch_add(1, Ordering::Relaxed);
+                return None;
+            }
+            if has_special_token_or_corrupt(&user)
+                || has_special_token_or_corrupt(&out)
+                || has_image_or_diagram_dep(&user, false)
+                || has_editorial_leak(&out)
+                || has_refusal_or_missing_ctx(&out)
+                || has_code_stub_placeholder(&out)
+                || has_content_repetition(&out)
+                || has_unrequested_cjk_leak(&user, &out)
+            {
+                stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
                 return None;
             }
             let (convs, payload) = make_simple_payload(None, &user, &out, None);
@@ -1182,6 +1428,7 @@ pub fn scan_vezora(path: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
             let is_fn = detect_fn_starter(&user, None, &out);
             let p_hash = problem_hash(&user);
             let prio = seeded_priority(ctx.seed, p_hash, idx as u64, "vezora");
+            let payload_hash = sha64(payload.as_bytes());
             stats.kept.fetch_add(1, Ordering::Relaxed);
             Some(V3Item {
                 lane: "python_general_code".into(),
@@ -1192,8 +1439,12 @@ pub fn scan_vezora(path: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
                 tokens: toks,
                 reasoning_tokens: 0,
                 problem_hash: p_hash,
+                payload_hash,
                 priority: prio,
                 payload,
+                ast_content: Some(out),
+                ast_old_code: None,
+                ast_strict_last: false,
             })
         })
         .collect();
@@ -1205,8 +1456,44 @@ pub fn scan_vezora(path: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
 // ─────────────────────────────────────────────────────────────────────────────
 // 6. Local commitpackft Python bug-fix JSONL -> compcode_debug_and_trace
 // ─────────────────────────────────────────────────────────────────────────────
-fn is_nontrivial_code_commit(subj: &str) -> bool {
-    let l = subj.to_lowercase();
+fn is_nontrivial_code_commit(subj: &str, fname: &str) -> bool {
+    let fl = fname.to_lowercase();
+    if fl.ends_with("setup.py")
+        || fl.contains("migrations/")
+        || fl.ends_with("_pb2.py")
+        || fl.ends_with("_version.py")
+        || fl.ends_with("__about__.py")
+    {
+        return false;
+    }
+    let l = subj.trim().to_lowercase();
+    let words: Vec<&str> = l.split_whitespace().collect();
+    if words.len() <= 2 && l.len() < 18 {
+        return false;
+    }
+    const VAGUE_EXACT: &[&str] = &[
+        "fix", "fixes", "fixed", "bugfix", "bug fix", "fix bug", "fix bugs",
+        "update", "updates", "updated", "cleanup", "clean up", "refactor",
+        "refactoring", "wip", "test", "tests", "testing", "minor", "minor fix",
+        "minor fixes", "misc", "changes", "small fix", "quick fix", "hotfix",
+        "fix tests", "fix test", "update code", "code cleanup", "lint",
+        "linting", "formatting", "format", "style", "docs", "doc", "initial commit",
+        "first commit", "remove unused", "add tests", "fix issue", "fix error",
+    ];
+    if VAGUE_EXACT.contains(&l.as_str()) {
+        return false;
+    }
+    if l.starts_with("merge ")
+        || l.starts_with("revert ")
+        || l.starts_with("wip")
+        || l.starts_with("fix #")
+        || l.starts_with("fixes #")
+        || l.starts_with("close #")
+        || l.starts_with("closes #")
+        || l.starts_with("bump ")
+    {
+        return false;
+    }
     const TRIVIAL: &[&str] = &[
         "bump version",
         "version bump",
@@ -1262,8 +1549,24 @@ pub fn scan_commitpackft_python(path: &Path, ctx: &ScanContext) -> Result<Vec<V3
                 stats.drop_len.fetch_add(1, Ordering::Relaxed);
                 return None;
             }
-            if !is_nontrivial_code_commit(&subj) {
+            if !is_nontrivial_code_commit(&subj, fname) {
                 stats.drop_verify.fetch_add(1, Ordering::Relaxed);
+                return None;
+            }
+            // Reject commits that break triple-backtick wrapping, add new TODO/NotImplementedError stubs, or corrupt text
+            let old_l = old_c.to_lowercase();
+            let new_l = new_c.to_lowercase();
+            if old_c.contains("```")
+                || new_c.contains("```")
+                || has_special_token_or_corrupt(&old_c)
+                || has_special_token_or_corrupt(&new_c)
+                || has_special_token_or_corrupt(&subj)
+                || has_code_stub_placeholder(&new_c)
+                || (new_l.contains("# todo") && !old_l.contains("# todo"))
+                || (new_l.contains("raise notimplementederror") && !old_l.contains("raise notimplementederror"))
+                || has_content_repetition(&new_c)
+            {
+                stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
                 return None;
             }
             let user = format!(
@@ -1271,7 +1574,10 @@ pub fn scan_commitpackft_python(path: &Path, ctx: &ScanContext) -> Result<Vec<V3
                 fname, subj, old_c
             );
             let ans = format!("```python\n{}\n```", new_c);
-            if ctx.decontam.is_contaminated(&user, None) || ctx.decontam.is_contaminated(&new_c, None) {
+            if ctx.decontam.is_contaminated(&user, None)
+                || ctx.decontam.is_contaminated(&new_c, None)
+                || ctx.decontam.is_contaminated_assistant(&ans)
+            {
                 stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
                 return None;
             }
@@ -1287,6 +1593,7 @@ pub fn scan_commitpackft_python(path: &Path, ctx: &ScanContext) -> Result<Vec<V3
             }
             let p_hash = problem_hash(&user);
             let prio = seeded_priority(ctx.seed, p_hash, idx as u64, "commitpackft");
+            let payload_hash = sha64(payload.as_bytes());
             stats.kept.fetch_add(1, Ordering::Relaxed);
             Some(V3Item {
                 lane: "compcode_debug_and_trace".into(),
@@ -1297,8 +1604,12 @@ pub fn scan_commitpackft_python(path: &Path, ctx: &ScanContext) -> Result<Vec<V3
                 tokens: toks,
                 reasoning_tokens: 0,
                 problem_hash: p_hash,
+                payload_hash,
                 priority: prio,
                 payload,
+                ast_content: Some(ans),
+                ast_old_code: Some(old_c),
+                ast_strict_last: true,
             })
         })
         .collect();
@@ -1355,7 +1666,22 @@ pub fn scan_numinamath(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
                         stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
-                    if ctx.decontam.is_contaminated(&prob, None) {
+                    if has_image_or_diagram_dep(&prob, true)
+                        || has_special_token_or_corrupt(&prob)
+                        || has_special_token_or_corrupt(&sol)
+                        || sol.contains("\\boxed{}")
+                        || has_editorial_leak(&sol)
+                        || has_refusal_or_missing_ctx(&sol)
+                        || has_unclosed_code_fence(&sol)
+                        || has_content_repetition(&sol)
+                        || has_unrequested_cjk_leak(&prob, &sol)
+                    {
+                        stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
+                    if ctx.decontam.is_contaminated(&prob, None)
+                        || ctx.decontam.is_contaminated_assistant(&sol)
+                    {
                         stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
@@ -1371,6 +1697,7 @@ pub fn scan_numinamath(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
                     }
                     let p_hash = problem_hash(&prob);
                     let prio = seeded_priority(ctx.seed, p_hash, row_idx, fname);
+                    let payload_hash = sha64(payload.as_bytes());
                     local.push(V3Item {
                         lane: "math_reasoning_combo".into(),
                         source: "local:numinamath_1.5".into(),
@@ -1380,8 +1707,12 @@ pub fn scan_numinamath(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3Item>> {
                         tokens: toks,
                         reasoning_tokens: 0,
                         problem_hash: p_hash,
+                        payload_hash,
                         priority: prio,
                         payload,
+                        ast_content: None,
+                        ast_old_code: None,
+                        ast_strict_last: false,
                     });
                     stats.kept.fetch_add(1, Ordering::Relaxed);
                 }
@@ -1423,7 +1754,19 @@ pub fn scan_verified_math_3k(path: &Path, ctx: &ScanContext) -> Result<Vec<V3Ite
                 stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                 return None;
             }
-            if ctx.decontam.is_contaminated(&user, None) {
+            if has_image_or_diagram_dep(&user, true)
+                || has_special_token_or_corrupt(&user)
+                || has_special_token_or_corrupt(&out)
+                || out.contains("\\boxed{}")
+                || has_unclosed_code_fence(&out)
+                || has_content_repetition(&out)
+            {
+                stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                return None;
+            }
+            if ctx.decontam.is_contaminated(&user, None)
+                || ctx.decontam.is_contaminated_assistant(&out)
+            {
                 stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
                 return None;
             }
@@ -1439,6 +1782,7 @@ pub fn scan_verified_math_3k(path: &Path, ctx: &ScanContext) -> Result<Vec<V3Ite
             }
             let p_hash = problem_hash(&user);
             let prio = seeded_priority(ctx.seed, p_hash, idx as u64, "vmath3k");
+            let payload_hash = sha64(payload.as_bytes());
             stats.kept.fetch_add(1, Ordering::Relaxed);
             Some(V3Item {
                 lane: "math_reasoning_combo".into(),
@@ -1449,8 +1793,12 @@ pub fn scan_verified_math_3k(path: &Path, ctx: &ScanContext) -> Result<Vec<V3Ite
                 tokens: toks,
                 reasoning_tokens: 0,
                 problem_hash: p_hash,
+                payload_hash,
                 priority: prio,
                 payload,
+                ast_content: None,
+                ast_old_code: None,
+                ast_strict_last: false,
             })
         })
         .collect();
@@ -1504,32 +1852,67 @@ pub fn scan_ultrachat_train_sft(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3I
 
                     let mut convs = Vec::with_capacity(sa.len());
                     let mut first_user = String::new();
-                    let mut bad = false;
+                    let mut prev_r = "";
+                    let mut drop_kind: Option<&'static str> = None;
                     for j in 0..sa.len() {
-                        if role_a.is_null(j) || cont_a.is_null(j) { bad = true; break; }
+                        if role_a.is_null(j) || cont_a.is_null(j) { drop_kind = Some("schema"); break; }
                         let r = role_a.value(j);
+                        if r == prev_r { drop_kind = Some("schema"); break; }
                         let c = strip_leading_empty_think(cont_a.value(j));
-                        if c.is_empty() || has_malformed_think_tag(&c) { bad = true; break; }
+                        if c.is_empty() || has_malformed_think_tag(&c) { drop_kind = Some("schema"); break; }
                         if ctx.identity.is_contaminated(&c, false) {
-                            stats.drop_identity.fetch_add(1, Ordering::Relaxed);
-                            bad = true;
+                            drop_kind = Some("identity");
                             break;
                         }
-                        if r == "user" && first_user.is_empty() {
-                            first_user = c.clone();
+                        if has_special_token_or_corrupt(&c) {
+                            drop_kind = Some("denoise");
+                            break;
+                        }
+                        if r == "user" {
+                            if has_image_or_diagram_dep(&c, false) {
+                                drop_kind = Some("denoise");
+                                break;
+                            }
+                            if ctx.decontam.is_contaminated(&c, None) {
+                                drop_kind = Some("decontam");
+                                break;
+                            }
+                            if first_user.is_empty() {
+                                first_user = c.clone();
+                            }
+                        } else if r == "assistant" {
+                            if has_refusal_or_missing_ctx(&c)
+                                || has_editorial_leak(&c)
+                                || has_unclosed_code_fence(&c)
+                                || has_content_repetition(&c)
+                                || (!first_user.is_empty() && has_unrequested_cjk_leak(&first_user, &c))
+                            {
+                                drop_kind = Some("denoise");
+                                break;
+                            }
+                            if ctx.decontam.is_contaminated_assistant(&c) {
+                                drop_kind = Some("decontam");
+                                break;
+                            }
                         }
                         convs.push(json!({"role": r, "content": c}));
+                        prev_r = r;
                     }
-                    if bad || convs.len() < 2 || first_user.is_empty() {
+                    if let Some(dk) = drop_kind {
+                        match dk {
+                            "identity" => stats.drop_identity.fetch_add(1, Ordering::Relaxed),
+                            "decontam" => stats.drop_decontam.fetch_add(1, Ordering::Relaxed),
+                            "denoise" => stats.drop_denoise.fetch_add(1, Ordering::Relaxed),
+                            _ => stats.drop_schema.fetch_add(1, Ordering::Relaxed),
+                        };
+                        continue;
+                    }
+                    if convs.len() < 2 || first_user.is_empty() {
                         stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
                     if convs.last().and_then(|m| m.get("role")).and_then(|r| r.as_str()) != Some("assistant") {
                         stats.drop_schema.fetch_add(1, Ordering::Relaxed);
-                        continue;
-                    }
-                    if ctx.decontam.is_contaminated(&first_user, None) {
-                        stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
                     let (toks, _) = count_conv_tokens(&convs);
@@ -1540,6 +1923,7 @@ pub fn scan_ultrachat_train_sft(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3I
                     let p_hash = problem_hash(&first_user);
                     let prio = seeded_priority(ctx.seed, p_hash, row_idx, fname);
                     let payload = serde_json::to_string(&json!({"conversations": convs})).unwrap();
+                    let payload_hash = sha64(payload.as_bytes());
                     local.push(V3Item {
                         lane: "en_stem_and_if".into(),
                         source: "local:ultrachat_200k".into(),
@@ -1549,8 +1933,12 @@ pub fn scan_ultrachat_train_sft(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3I
                         tokens: toks,
                         reasoning_tokens: 0,
                         problem_hash: p_hash,
+                        payload_hash,
                         priority: prio,
                         payload,
+                        ast_content: None,
+                        ast_old_code: None,
+                        ast_strict_last: false,
                     });
                     stats.kept.fetch_add(1, Ordering::Relaxed);
                 }
@@ -1622,11 +2010,18 @@ pub fn scan_v2_verified_survivors(v2_dir: &Path, ctx: &ScanContext) -> Result<Ve
                 let Some(asst) = asst else { continue };
                 let ans = asst.get("content").and_then(|c| c.as_str()).unwrap_or("");
                 let rc = asst.get("reasoning_content").and_then(|c| c.as_str()).unwrap_or("");
-                if user_t.is_empty() || ans.is_empty() || !is_valid_python_solution(ans) {
+                if user_t.is_empty()
+                    || ans.is_empty()
+                    || !is_valid_python_solution(ans)
+                    || has_non_python_fence(ans, true)
+                {
                     stats.drop_lang.fetch_add(1, Ordering::Relaxed);
                     continue;
                 }
-                if ctx.decontam.is_contaminated(user_t, None) {
+                if ctx.decontam.is_contaminated(user_t, None)
+                    || ctx.decontam.is_contaminated_assistant(ans)
+                    || (!rc.is_empty() && ctx.decontam.is_contaminated_assistant(rc))
+                {
                     stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
                     continue;
                 }
@@ -1637,10 +2032,37 @@ pub fn scan_v2_verified_survivors(v2_dir: &Path, ctx: &ScanContext) -> Result<Ve
                     stats.drop_identity.fetch_add(1, Ordering::Relaxed);
                     continue;
                 }
+                if has_special_token_or_corrupt(user_t)
+                    || has_special_token_or_corrupt(ans)
+                    || (!rc.is_empty() && has_special_token_or_corrupt(rc))
+                    || has_image_or_diagram_dep(user_t, false)
+                    || has_editorial_leak(ans)
+                    || (!rc.is_empty() && has_editorial_leak(rc))
+                    || (!rc.is_empty() && has_give_up_trace(rc))
+                    || has_code_stub_placeholder(ans)
+                    || has_content_repetition(ans)
+                    || has_unrequested_cjk_leak(user_t, ans)
+                    || (!rc.is_empty() && has_unrequested_cjk_leak(user_t, rc))
+                {
+                    stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
 
-                let (toks, rc_toks) = count_conv_tokens(convs);
                 let is_fn = detect_fn_starter(user_t, None, ans);
                 let is_think = !rc.is_empty();
+                if !check_lcb_interface(ans, None, !is_fn) {
+                    stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+                if !is_think && has_nothink_dangling_ref(ans) {
+                    stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+                if is_think && check_reasoning_quality(rc, false).is_err() {
+                    stats.drop_rep.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+                let (toks, rc_toks) = count_conv_tokens(convs);
                 let lane = if is_think {
                     let Some(l) = route_compcode_think(rc, rc_toks, toks, &stats) else {
                         continue;
@@ -1655,6 +2077,7 @@ pub fn scan_v2_verified_survivors(v2_dir: &Path, ctx: &ScanContext) -> Result<Ve
                 };
                 let p_hash = problem_hash(user_t);
                 let prio = seeded_priority(ctx.seed, p_hash, row_idx, fname_s);
+                let payload_hash = sha64(tl.as_bytes());
                 local.push(V3Item {
                     lane: lane.into(),
                     source: format!("v2_verified:{src}"),
@@ -1664,8 +2087,12 @@ pub fn scan_v2_verified_survivors(v2_dir: &Path, ctx: &ScanContext) -> Result<Ve
                     tokens: toks,
                     reasoning_tokens: rc_toks,
                     problem_hash: p_hash,
+                    payload_hash,
                     priority: prio,
                     payload: tl,
+                    ast_content: Some(ans.to_string()),
+                    ast_old_code: None,
+                    ast_strict_last: true,
                 });
                 stats.kept.fetch_add(1, Ordering::Relaxed);
             }
@@ -1724,7 +2151,25 @@ pub fn scan_hermes_reasoning_tools(path: &Path, ctx: &ScanContext) -> Result<Vec
                 stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                 return None;
             };
-            if ctx.decontam.is_contaminated(&first_user, None) {
+            // Decontaminate ALL user turns & assistant turns in tool trajectory
+            let mut hit_decontam = false;
+            for m in &convs {
+                let role = m.get("role").and_then(|r| r.as_str()).unwrap_or("");
+                let c = m.get("content").and_then(|x| x.as_str()).unwrap_or("");
+                let rc = m.get("reasoning_content").and_then(|x| x.as_str()).unwrap_or("");
+                if role == "user" && ctx.decontam.is_contaminated(c, None) {
+                    hit_decontam = true;
+                    break;
+                }
+                if role == "assistant"
+                    && (ctx.decontam.is_contaminated_assistant(c)
+                        || (!rc.is_empty() && ctx.decontam.is_contaminated_assistant(rc)))
+                {
+                    hit_decontam = true;
+                    break;
+                }
+            }
+            if hit_decontam {
                 stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
                 return None;
             }
@@ -1745,6 +2190,14 @@ pub fn scan_hermes_reasoning_tools(path: &Path, ctx: &ScanContext) -> Result<Vec
                 let mut nt_convs = Vec::with_capacity(convs.len());
                 for m in &convs {
                     if let Some(obj) = m.as_object() {
+                        if obj.get("role").and_then(|r| r.as_str()) == Some("assistant") {
+                            if let Some(c) = obj.get("content").and_then(|x| x.as_str()) {
+                                if has_nothink_dangling_ref(c) {
+                                    stats.drop_denoise.fetch_add(1, Ordering::Relaxed);
+                                    return None;
+                                }
+                            }
+                        }
                         let mut nm = obj.clone();
                         nm.remove("reasoning_content");
                         nt_convs.push(Value::Object(nm));
@@ -1756,6 +2209,7 @@ pub fn scan_hermes_reasoning_tools(path: &Path, ctx: &ScanContext) -> Result<Vec
                     return None;
                 }
                 let payload = serde_json::to_string(&json!({"conversations": nt_convs})).unwrap();
+                let payload_hash = sha64(payload.as_bytes());
                 stats.kept.fetch_add(1, Ordering::Relaxed);
                 return Some(V3Item {
                     lane: "tool_calling".into(),
@@ -1766,8 +2220,12 @@ pub fn scan_hermes_reasoning_tools(path: &Path, ctx: &ScanContext) -> Result<Vec
                     tokens: toks,
                     reasoning_tokens: 0,
                     problem_hash: p_hash,
+                    payload_hash,
                     priority: prio,
                     payload,
+                    ast_content: None,
+                    ast_old_code: None,
+                    ast_strict_last: false,
                 });
             }
 
@@ -1777,6 +2235,7 @@ pub fn scan_hermes_reasoning_tools(path: &Path, ctx: &ScanContext) -> Result<Vec
                 return None;
             }
             let payload = serde_json::to_string(&json!({"conversations": convs})).unwrap();
+            let payload_hash = sha64(payload.as_bytes());
             stats.kept.fetch_add(1, Ordering::Relaxed);
             Some(V3Item {
                 lane: "tool_calling".into(),
@@ -1787,8 +2246,12 @@ pub fn scan_hermes_reasoning_tools(path: &Path, ctx: &ScanContext) -> Result<Vec
                 tokens: toks,
                 reasoning_tokens: rc_toks,
                 problem_hash: p_hash,
+                payload_hash,
                 priority: prio,
                 payload,
+                ast_content: None,
+                ast_old_code: None,
+                ast_strict_last: false,
             })
         })
         .collect();
@@ -1840,7 +2303,20 @@ pub fn scan_hermes_nothink_tools(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3
                     stats.drop_schema.fetch_add(1, Ordering::Relaxed);
                     return None;
                 };
-                if ctx.decontam.is_contaminated(&first_user, None) {
+                let mut hit_decontam = false;
+                for m in &convs {
+                    let role = m.get("role").and_then(|r| r.as_str()).unwrap_or("");
+                    let c = m.get("content").and_then(|x| x.as_str()).unwrap_or("");
+                    if role == "user" && ctx.decontam.is_contaminated(c, None) {
+                        hit_decontam = true;
+                        break;
+                    }
+                    if role == "assistant" && ctx.decontam.is_contaminated_assistant(c) {
+                        hit_decontam = true;
+                        break;
+                    }
+                }
+                if hit_decontam {
                     stats.drop_decontam.fetch_add(1, Ordering::Relaxed);
                     return None;
                 }
@@ -1857,6 +2333,7 @@ pub fn scan_hermes_nothink_tools(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3
                 let p_hash = problem_hash(&format!("{first_user}\n{tools_sig}"));
                 let prio = seeded_priority(ctx.seed, p_hash, idx as u64, fname);
                 let payload = serde_json::to_string(&json!({"conversations": convs})).unwrap();
+                let payload_hash = sha64(payload.as_bytes());
                 stats.kept.fetch_add(1, Ordering::Relaxed);
                 Some(V3Item {
                     lane: "tool_calling".into(),
@@ -1867,8 +2344,12 @@ pub fn scan_hermes_nothink_tools(dir: &Path, ctx: &ScanContext) -> Result<Vec<V3
                     tokens: toks,
                     reasoning_tokens: 0,
                     problem_hash: p_hash,
+                    payload_hash,
                     priority: prio,
                     payload,
+                    ast_content: None,
+                    ast_old_code: None,
+                    ast_strict_last: false,
                 })
             })
             .collect();
@@ -1916,6 +2397,7 @@ pub fn scan_authored_identity(path: &Path, ctx: &ScanContext) -> Result<Vec<V3It
             continue;
         }
         let payload = serde_json::to_string(&json!({"conversations": convs})).unwrap();
+        let payload_hash = sha64(payload.as_bytes());
         let p_hash = sha64(format!("identity_anchor_{idx}").as_bytes());
         let prio = seeded_priority(ctx.seed, p_hash, idx as u64, "identity_v3");
         items.push(V3Item {
@@ -1927,8 +2409,12 @@ pub fn scan_authored_identity(path: &Path, ctx: &ScanContext) -> Result<Vec<V3It
             tokens: toks,
             reasoning_tokens: rc_toks,
             problem_hash: p_hash,
+            payload_hash,
             priority: prio,
             payload,
+            ast_content: None,
+            ast_old_code: None,
+            ast_strict_last: false,
         });
         stats.kept.fetch_add(1, Ordering::Relaxed);
     }

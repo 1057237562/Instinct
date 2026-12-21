@@ -82,6 +82,51 @@ def test_packed_range_skip_matches_mask_only_with_unaligned_documents_and_paddin
 
 
 @INTERPRET
+def test_packed_doc_ends_skip_matches_mask_only_for_edge_layouts_and_direct_ops():
+    # Multi-batch, unaligned sequence (97): row 0 has single-token doc, interior
+    # padding hole, an entire all-padding KV tile [32..63], and tail padding;
+    # row 1 has a single full-sequence document spanning the entire row.
+    seq = 97
+    ids = (np.arange(2 * seq, dtype=np.int64).reshape(2, seq) % 61) + 1
+    row0 = [0] * 1 + [1] * 15 + [-1] * 4 + [2] * 12 + [-1] * 32 + [3] * 25 + [-1] * 8
+    row1 = [0] * seq
+    assert len(row0) == seq and len(row1) == seq
+    segments = np.asarray([row0, row1], np.int64)
+
+    # 1. End-to-end Model path (precomputed mask.packed_doc_ends via packing.metadata)
+    results = []
+    for skip in (False, True):
+        b = ReusingBackend(); b.packed_skip = skip; e = Engine(b)
+        m = Model(e, CFG | {'use_grad_checkpoint': 4}, activation_dtype='fp32')
+        out = m(ids, ids, sequence_ids=segments)
+        results.append((e.numpy(out.loss), {p.name: e.numpy(g) for p, g in e.vjp(out.loss).items()}))
+    np.testing.assert_array_equal(results[1][0], results[0][0])
+    for name, g in results[0][1].items():
+        np.testing.assert_array_equal(results[1][1][name], g, err_msg=name)
+
+    # 2. Direct DenseOps.attention/attention_backward path (no precomputed packed_doc_ends)
+    from model.dense_cublas.packing import metadata
+    rng = np.random.default_rng(123)
+    q_np = rng.standard_normal((2, seq, 2, 16)).astype(np.float32) * 0.3
+    k_np = rng.standard_normal((2, seq, 1, 16)).astype(np.float32) * 0.3
+    v_np = rng.standard_normal((2, seq, 1, 16)).astype(np.float32) * 0.3
+    dy_np = rng.standard_normal((2, seq, 2, 16)).astype(np.float32) * 0.3
+    direct = []
+    for skip in (False, True):
+        b = ReusingBackend(); b.packed_skip = skip; e = Engine(b)
+        canonical, _, _ = metadata(e, e.array(segments))
+        # Strip precomputed attribute to exercise the on-the-fly fallback in ops.py.
+        raw_mask = e.array(e.numpy(canonical)).data
+        assert not hasattr(raw_mask, 'packed_doc_ends')
+        q, k, v, dy = (e.array(x).data for x in (q_np, k_np, v_np, dy_np))
+        out, saved = e.ops.attention(q, k, v, raw_mask, packed=True)
+        dq, dk, dv = e.ops.attention_backward(saved, dy)
+        direct.append(tuple(e.numpy(t) for t in (out, dq, dk, dv)))
+    for a, r in zip(direct[1], direct[0]):
+        np.testing.assert_array_equal(a, r)
+
+
+@INTERPRET
 def test_packing_metadata_repeated_ids_padding_and_boundaries():
     from model.dense_cublas.packing import metadata
     e=Engine(ReusingBackend())

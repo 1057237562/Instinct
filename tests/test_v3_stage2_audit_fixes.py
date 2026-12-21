@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ctypes as ct
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -154,36 +155,88 @@ def test_native_attention_prepare_and_warm_catalog_skip_unused_cudnn_backward():
     assert any(bwd for _, _, bwd in built)
 
 
-def test_triton_attention_backward_disables_packed_skip_for_16k():
+def test_triton_attention_backward_keeps_packed_skip_at_16k_and_reuses_doc_ends():
     from model.dense_triton.ops import DenseOps
 
     launches = []
 
     class FakeBackend:
         def empty(self, shape, dtype):
-            return SimpleNamespace(shape=shape, dtype=dtype, numel=int(np.prod(shape)))
+            return SimpleNamespace(shape=shape, dtype=dtype, numel=int(np.prod(shape)), owner=self)
 
         def launch(self, kernel, grid, args, **options):
-            launches.append((kernel.__name__, options))
+            launches.append((kernel.__name__, args, options))
 
-    ops = DenseOps(FakeBackend())
-    for seq, expected_skip in ((4096, True), (16384, False)):
-        launches.clear()
-        q = SimpleNamespace(shape=(1, seq, 16, 96), dtype="bf16")
-        k = SimpleNamespace(shape=(1, seq, 4, 96), dtype="bf16")
-        v = SimpleNamespace(shape=(1, seq, 4, 96), dtype="bf16")
-        out = SimpleNamespace(shape=(1, seq, 16, 96), dtype="bf16")
-        lse = SimpleNamespace(shape=(1, 16, seq), dtype="fp32")
-        mask = SimpleNamespace(shape=(1, seq), dtype="i64")
+    backend = FakeBackend()
+    ops = DenseOps(backend)
+    for seq in (4096, 16384, 32768):
+        q = SimpleNamespace(shape=(1, seq, 16, 96), dtype="bf16", owner=backend)
+        k = SimpleNamespace(shape=(1, seq, 4, 96), dtype="bf16", owner=backend)
+        v = SimpleNamespace(shape=(1, seq, 4, 96), dtype="bf16", owner=backend)
+        out = SimpleNamespace(shape=(1, seq, 16, 96), dtype="bf16", owner=backend)
+        lse = SimpleNamespace(shape=(1, 16, seq), dtype="fp32", owner=backend)
         opts = dict(
             SEQ=seq, HQ=16, HKV=4, DIM=96, SCALE=1.0, HAS_MASK=True,
             DROPOUT=0.0, BM=32, BN=32, BD=128, PACKED=True, PACKED_SKIP=True,
         )
+
+        # Without precomputed packed_doc_ends, ops computes it once via packed_doc_ends.
+        launches.clear()
+        mask = SimpleNamespace(shape=(1, seq), dtype="i64", owner=backend)
         ops.attention_backward((q, k, v, mask, out, lse, opts, 0, 0), out)
-        kv_launches = [o for name, o in launches if name == "backward_kv"]
-        q_launches = [o for name, o in launches if name == "backward_q"]
-        assert len(kv_launches) == 1 and kv_launches[0]["PACKED_SKIP"] is expected_skip
-        assert len(q_launches) == 1 and q_launches[0]["PACKED_SKIP"] is True
+        end_launches = [(a, o) for name, a, o in launches if name == "packed_doc_ends"]
+        kv_launches = [(a, o) for name, a, o in launches if name == "backward_kv"]
+        q_launches = [(a, o) for name, a, o in launches if name == "backward_q"]
+        assert len(end_launches) == 1 and end_launches[0][1]["SEQ"] == seq
+        assert len(kv_launches) == 1 and kv_launches[0][1]["PACKED_SKIP"] is True
+        assert kv_launches[0][0][4] is end_launches[0][0][1]
+        assert kv_launches[0][0][4].dtype == "i32"
+        assert len(q_launches) == 1 and q_launches[0][1]["PACKED_SKIP"] is True
+
+        # With precomputed packed_doc_ends attached by packing.metadata(), zero extra launches.
+        launches.clear()
+        precomputed = SimpleNamespace(shape=(1, seq), dtype="i32", numel=seq, owner=backend)
+        mask.packed_doc_ends = precomputed
+        ops.attention_backward((q, k, v, mask, out, lse, opts, 0, 0), out)
+        assert not [name for name, _, _ in launches if name == "packed_doc_ends"]
+        kv_launches = [(a, o) for name, a, o in launches if name == "backward_kv"]
+        assert len(kv_launches) == 1 and kv_launches[0][1]["PACKED_SKIP"] is True
+        assert kv_launches[0][0][4] is precomputed
+
+        # Explicit PACKED_SKIP=False never runs packed_doc_ends.
+        launches.clear()
+        ops.attention_backward((q, k, v, mask, out, lse, opts | {"PACKED_SKIP": False}, 0, 0), out)
+        assert not [name for name, _, _ in launches if name == "packed_doc_ends"]
+        kv_launches = [(a, o) for name, a, o in launches if name == "backward_kv"]
+        assert len(kv_launches) == 1 and kv_launches[0][1]["PACKED_SKIP"] is False
+
+
+@pytest.mark.skipif(
+    os.environ.get("TRITON_INTERPRET") == "1",
+    reason="compile_kernel requires JIT mode, not TRITON_INTERPRET=1",
+)
+def test_triton_attention_backward_kv_compiles_for_sm120_at_16k():
+    pytest.importorskip("triton")
+    from model.dense_triton import attention as attn
+    from model.dense_triton.runtime import compile_kernel
+
+    k_ends = compile_kernel(attn.packed_doc_ends, ["i64", "i32"], {"SEQ": 16384, "BLOCK": 256}, arch=120)
+    k_kv = compile_kernel(
+        attn.backward_kv,
+        ["bf16", "bf16", "bf16", "i64", "i32", "fp32", "fp32", "bf16", "bf16", "bf16", "scalar:i32", "scalar:i64"],
+        dict(
+            BM=32, BN=32, DROPOUT=0.0, SEQ=16384, HQ=16, HKV=4, DIM=96, SCALE=96 ** -0.5,
+            HAS_MASK=True, BD=128, PACKED=True, PACKED_SKIP=True, PRECOMPUTED_DELTA=True, SPLIT_GROUP=False,
+        ),
+        arch=120,
+    )
+    for compiled in (k_ends, k_kv):
+        meta = compiled.metadata
+        assert meta.global_scratch_size == 0
+        assert meta.num_ctas == 1
+        assert not meta.launch_cooperative_grid
+        assert not meta.tensordesc_meta
+        assert not meta.launch_pdl
 
 
 def test_train_cublas_explicit_wd_grad_clip_and_v3_configs_have_empty_early_exit():

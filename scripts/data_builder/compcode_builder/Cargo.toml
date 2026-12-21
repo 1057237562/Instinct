@@ -8,6 +8,7 @@ aho-corasick = "1"
 anyhow = "1"
 arrow-array = "60"
 clap = { version = "4", features = ["derive"] }
+mimalloc = { version = "0.1", default-features = false }
 parquet = { version = "60", default-features = false, features = ["arrow", "zstd", "snap", "flate2-rust_backend", "brotli"] }
 rayon = "1"
 regex = "1"

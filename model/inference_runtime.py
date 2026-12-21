@@ -172,14 +172,30 @@ def _prime_traced_path(model):
         ensure()
 
 
+def _trunk_compute_dtype(model) -> torch.dtype:
+    """Return the hidden Linear projection dtype (handles mixed FP32-embed / BF16-trunk RLVR)."""
+    trunk = getattr(model, 'model', None)
+    trunk = getattr(trunk, 'original', trunk)
+    layers = getattr(trunk, 'layers', None)
+    if layers:
+        attn = getattr(layers[0], 'self_attn', None)
+        q_proj = getattr(attn, 'q_proj', None)
+        if q_proj is not None and getattr(q_proj, 'weight', None) is not None:
+            return q_proj.weight.dtype
+    return next(model.parameters()).dtype
+
+
 def install_fused_decode_projections(model) -> tuple[int, int]:
     """Preallocate packed QKV and Gate+Up weight buffers for eval/decode GEMM fusion.
 
     Only plain bias-free nn.Linear projections with matching dtypes are packed;
-    LoRA/FP8 wrappers are skipped automatically. Training always uses the original
-    nn.Linear modules. Call ``refresh_fused_decode_projections(model)`` after any
-    in-place weight update (e.g. RLVR optimizer.step) to copy new weights into the
-    same GPU addresses without invalidating captured CUDA graphs.
+    LoRA/FP8 wrappers are skipped automatically. In mixed-precision training
+    (FP32 embeddings/LM head with BF16/FP16 hidden trunk), also preallocates
+    BF16/FP16 decode copies of embed_tokens/lm_head (shared when tied) so eval
+    decode avoids per-token FP32->BF16 casts. Training always uses the original
+    nn.Linear/nn.Embedding modules. Call ``refresh_fused_decode_projections(model)``
+    after any in-place weight update (e.g. RLVR optimizer.step) to copy new
+    weights into the same GPU addresses without invalidating captured CUDA graphs.
     """
     qkv_count = gate_up_count = 0
     for module in model.modules():
@@ -206,11 +222,27 @@ def install_fused_decode_projections(model) -> tuple[int, int]:
                     ).contiguous()
                     module._fused_gate_up_split = g.weight.shape[0]
                 gate_up_count += 1
+    compute_dtype = _trunk_compute_dtype(model)
+    trunk = getattr(model, 'model', None)
+    trunk = getattr(trunk, 'original', trunk)
+    embed = getattr(trunk, 'embed_tokens', None)
+    lm_head = getattr(model, 'lm_head', None)
+    if compute_dtype in (torch.bfloat16, torch.float16):
+        with torch.no_grad():
+            if isinstance(embed, nn.Embedding) and embed.weight.dtype != compute_dtype:
+                trunk._fused_embed_w = embed.weight.data.to(compute_dtype).contiguous()
+            if isinstance(lm_head, nn.Linear) and lm_head.bias is None and lm_head.weight.dtype != compute_dtype:
+                if (isinstance(embed, nn.Embedding)
+                        and getattr(trunk, '_fused_embed_w', None) is not None
+                        and lm_head.weight.data_ptr() == embed.weight.data_ptr()):
+                    model._fused_lm_head_w = trunk._fused_embed_w
+                else:
+                    model._fused_lm_head_w = lm_head.weight.data.to(compute_dtype).contiguous()
     return qkv_count, gate_up_count
 
 
 def refresh_fused_decode_projections(model) -> None:
-    """In-place copy of updated Q/K/V and Gate/Up weights into preallocated decode buffers.
+    """In-place copy of updated Q/K/V, Gate/Up, and mixed-precision embed/LM-head weights.
 
     Preserves exact GPU buffer addresses so previously captured CUDA decode graphs
     remain valid across RLVR optimizer steps.
@@ -232,6 +264,14 @@ def refresh_fused_decode_projections(model) -> None:
                 g_n = module._fused_gate_up_split
                 w_gu[:g_n].copy_(module.gate_proj.weight.data)
                 w_gu[g_n:].copy_(module.up_proj.weight.data)
+        trunk = getattr(model, 'model', None)
+        trunk = getattr(trunk, 'original', trunk)
+        w_emb = getattr(trunk, '_fused_embed_w', None)
+        if w_emb is not None and getattr(trunk, 'embed_tokens', None) is not None:
+            w_emb.copy_(trunk.embed_tokens.weight.data)
+        w_lm = getattr(model, '_fused_lm_head_w', None)
+        if w_lm is not None and w_lm is not w_emb and getattr(model, 'lm_head', None) is not None:
+            w_lm.copy_(model.lm_head.weight.data)
 
 
 def release_unfused_eval_projections(model) -> int:
@@ -305,12 +345,13 @@ def optimize_inference(model, mode='auto'):
     # refresh in InstinctForCausalLM.forward.
     model._inference_stack_modules = stack_modules or None
     detail = f', {stacks} expert-weight stacks' if stacks else ''
+    compute_dtype = _trunk_compute_dtype(model)
     if os.environ.get('INSTINCT_FUSE_DECODE_PROJ', '1') != '0':
         qkv_fused, gu_fused = install_fused_decode_projections(model)
         if qkv_fused or gu_fused:
             detail += f', {qkv_fused} fused-QKV, {gu_fused} fused-GateUp'
     if (mode == 'auto' and type(model).__module__ == 'model.model_instinct'
-            and parameters.dtype in (torch.bfloat16, torch.float16)
+            and compute_dtype in (torch.bfloat16, torch.float16)
             and os.environ.get('INSTINCT_FUSED_DECODE_KERNELS', '1') != '0'):
         try:
             from model.inference_kernels import (
@@ -341,7 +382,7 @@ def optimize_inference(model, mode='auto'):
     kv_heads = config.num_key_value_heads or config.num_attention_heads
     if (mode == 'auto' and type(model).__module__ == 'model.model_instinct'
             and config.flash_attn and torch.version.cuda
-            and parameters.dtype in (torch.bfloat16, torch.float16)
+            and compute_dtype in (torch.bfloat16, torch.float16)
             and torch.cuda.get_device_capability(parameters.device)[0] >= 8
             and 16 <= config.head_dim <= 128 and config.head_dim % 16 == 0
             and config.num_attention_heads % kv_heads == 0

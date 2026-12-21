@@ -620,9 +620,11 @@ Fixed task order & protocols:
   ```
   - Headline pair: **`no-think@4096`** (`--batch_nothink 64`, `--open_thinking 0`) and **`think@8192`**
     (`--batch_think 48`, `--open_thinking 1`), using zero-copy continuous slot-refill batching on
-    `model/mxfp8_cache.py` (`~2,800 tok/s` sustained on RTX 5070 Ti); pass `--split full` for all
-    `1,055` problems (`test.jsonl`–`test6.jsonl`) or `--modes nothink,think,think16k` for the optional
-    native-16K view (`--batch_think16k 24`).
+    `model/mxfp8_cache.py` (`~2,800 tok/s` sustained on RTX 5070 Ti).
+  - **Full `1,055`-task LCBv6 (`--split full`) MUST ALWAYS evaluate thinking at `8K` context
+    (`--modes nothink,think`, i.e. `no-think@4096` + `think@8192`)** — never run `think16k` on full
+    `1,055`. Optional `think@16384` (`--modes think16k`, `--batch_think16k 24–28`) is reserved for
+    `latest-175` diagnostics only.
   - Always report `pass@1` overall + Easy/Medium/Hard + AtCoder/LeetCode + 2-mode union +
     `nonempty_thinking` / `closed_thinking` / `reached_context_limit` + capped `uniq5` loop diagnostics.
 
@@ -659,8 +661,10 @@ other evaluators or a thinking-only number):
    (`model/mxfp8_cache.py`, `install(model, CONTEXT, CONTEXT)` with CONTEXT 8192 for thinking
    and 4096 for no-think after model init), not the fp32/static model-dtype path. Report
    `metrics.pass@1` for both modes plus `outcomes` (`no_code`/context-cap, `timeout`).
-   Artifacts: `latest.metrics.json` per mode. The 16,384-context run (`--modes think16k` or
-   `retry16k_mxfp8/`) remains an optional secondary view, not the headline number.
+   Artifacts: `latest.metrics.json` (or `full.metrics.json`) per mode. **For full `1,055`-task
+   LCBv6 (`--split full`), always evaluate thinking at `8K` context (`--modes nothink,think`,
+   `think@8192`)**; the 16,384-context run (`--modes think16k` or `retry16k_mxfp8/`) is strictly
+   an optional `latest-175` secondary view, not used on full `1,055`.
 
 Rules:
 

@@ -105,8 +105,12 @@ def metadata(engine, sequence_ids, labels=None, mask=None, native_context=None):
         backend.launch(prepare_offsets,(triton.cdiv(b*s,256),),
             (offsets[0],offsets[3],sequence_ids.data if labels is None else labels.data,segments,positions,targets),
             N=b*s,SEQ=s,DOCS=docs,Q_WIDTH=heads*dim,HAS_LABELS=labels is not None)
-        return engine.wrap(segments),engine.wrap(positions),None if labels is None else engine.wrap(targets)
-    backend.launch(prepare, (b,), (sequence_ids.data, sequence_ids.data if mask is None else mask.data,
-                   sequence_ids.data if labels is None else labels.data, segments, positions, targets),
-                   SEQ=s, BLOCK=triton.next_power_of_2(s), HAS_MASK=mask is not None, HAS_LABELS=labels is not None)
+    else:
+        backend.launch(prepare, (b,), (sequence_ids.data, sequence_ids.data if mask is None else mask.data,
+                       sequence_ids.data if labels is None else labels.data, segments, positions, targets),
+                       SEQ=s, BLOCK=triton.next_power_of_2(s), HAS_MASK=mask is not None, HAS_LABELS=labels is not None)
+    from model.dense_triton.attention import packed_doc_ends
+    doc_ends = backend.empty(shape, 'i32')
+    backend.launch(packed_doc_ends, (triton.cdiv(s, 256), b), (segments, doc_ends), SEQ=s)
+    segments.packed_doc_ends = doc_ends
     return engine.wrap(segments), engine.wrap(positions), None if labels is None else engine.wrap(targets)

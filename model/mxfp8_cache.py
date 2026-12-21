@@ -937,24 +937,112 @@ def install(model, boundary: int, context: int | None = None, *, free_ratio: flo
     return clear_cache
 
 
-def _capture_greedy_step(model, cache, step_ids, step_position, last_tok, eos_t, max_pos_t: int):
-    """Capture `forward + argmax + finished + step_ids/step_position update` into ONE CUDA graph."""
+def sample_next_tokens(
+    logits: torch.Tensor,
+    *,
+    temperature: float,
+    top_p: float = 1.0,
+    top_k: int = 0,
+    uniform_u: torch.Tensor | None = None,
+    inv_temp_t: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Sample next token IDs from `[B, V]` logits using CUDA-graph-safe inverse-CDF sampling.
+
+    When `inv_temp_t` is None and `temperature <= 0.0`, performs greedy `argmax`.
+    Otherwise applies temperature scaling (via dynamic `inv_temp_t` GPU scalar when provided,
+    or `1.0 / temperature`), optional `top_k > 0` truncation, and optional nucleus (`top_p < 1.0`)
+    truncation matching HuggingFace `TopPLogitsWarper`, then samples via `torch.searchsorted`
+    against a pre-drawn uniform tensor `uniform_u` of shape `[B, 1]` in `[0, 1)`.
+    """
+    if inv_temp_t is None and temperature <= 0.0:
+        return torch.argmax(logits, dim=-1)
+    if not (0.0 < top_p <= 1.0):
+        raise ValueError(f"top_p must be in (0, 1], got {top_p}")
+    scaled = logits.float() * inv_temp_t if inv_temp_t is not None else (logits.float() / float(temperature))
+    if uniform_u is None:
+        u = torch.rand((scaled.shape[0], 1), device=scaled.device, dtype=torch.float32)
+    else:
+        u = uniform_u
+    u_safe = u.clamp(min=1e-7)
+    if top_k > 0 and top_k < scaled.shape[-1]:
+        sorted_logits, sorted_indices = torch.topk(scaled, k=int(top_k), dim=-1, largest=True, sorted=True)
+        sorted_probs = torch.softmax(sorted_logits, dim=-1)
+        if top_p < 1.0:
+            cum_probs = torch.cumsum(sorted_probs, dim=-1)
+            remove = cum_probs > top_p
+            remove_shifted = torch.zeros_like(remove)
+            remove_shifted[:, 1:] = remove[:, :-1]
+            sorted_probs = sorted_probs.masked_fill(remove_shifted, 0.0)
+        cdf = torch.cumsum(sorted_probs, dim=-1)
+        total = cdf[:, -1:]
+        threshold = (u_safe * total).clamp(max=total)
+        picked_sorted = torch.searchsorted(cdf, threshold, right=False).clamp(max=cdf.shape[-1] - 1)
+        return sorted_indices.gather(-1, picked_sorted).squeeze(-1)
+    if top_p < 1.0:
+        sorted_logits, sorted_indices = torch.sort(scaled, dim=-1, descending=True)
+        sorted_probs = torch.softmax(sorted_logits, dim=-1)
+        cum_probs = torch.cumsum(sorted_probs, dim=-1)
+        remove = cum_probs > top_p
+        remove_shifted = torch.zeros_like(remove)
+        remove_shifted[:, 1:] = remove[:, :-1]
+        masked_probs = sorted_probs.masked_fill(remove_shifted, 0.0)
+        cdf = torch.cumsum(masked_probs, dim=-1)
+        total = cdf[:, -1:]
+        threshold = (u_safe * total).clamp(max=total)
+        picked_sorted = torch.searchsorted(cdf, threshold, right=False).clamp(max=cdf.shape[-1] - 1)
+        return sorted_indices.gather(-1, picked_sorted).squeeze(-1)
+    probs = torch.softmax(scaled, dim=-1)
+    cdf = torch.cumsum(probs, dim=-1)
+    total = cdf[:, -1:]
+    threshold = (u_safe * total).clamp(max=total)
+    return torch.searchsorted(cdf, threshold, right=False).clamp(max=cdf.shape[-1] - 1).squeeze(-1)
+
+
+def _capture_decode_step(
+    model,
+    cache,
+    step_ids,
+    step_position,
+    last_tok,
+    eos_t,
+    max_pos_t: int | torch.Tensor,
+    *,
+    temperature: float = 0.0,
+    top_p: float = 1.0,
+    top_k: int = 0,
+    step_u: torch.Tensor | None = None,
+    inv_temp_t: torch.Tensor | None = None,
+):
+    """Capture `forward + token selection + finished + step_ids/step_position update` into ONE CUDA graph."""
     if not torch.cuda.is_available() or not model._decode_is_capturable():
         return None
     forward_kwargs = {"logits_to_keep": 1}
+    use_sampling = (inv_temp_t is not None) or (temperature > 0.0)
+    is_tensor_max = isinstance(max_pos_t, torch.Tensor)
 
     def run_step():
         outputs = model.forward(
             step_ids, None, cache, use_cache=True,
             position_ids=step_position, **forward_kwargs,
         )
-        next_tok = torch.argmax(outputs.logits[:, -1, :], dim=-1)
+        if use_sampling:
+            next_tok = sample_next_tokens(
+                outputs.logits[:, -1, :],
+                temperature=temperature,
+                top_p=top_p,
+                top_k=top_k,
+                uniform_u=step_u,
+                inv_temp_t=inv_temp_t,
+            )
+        else:
+            next_tok = torch.argmax(outputs.logits[:, -1, :], dim=-1)
         last_tok.copy_(next_tok)
         next_pos = step_position[:, 0] + 1
         hit_done = next_tok.eq(eos_t) | next_pos.ge(max_pos_t)
         cache.finished.bitwise_or_(hit_done)
         step_ids[:, 0].copy_(next_tok)
-        step_position[:, 0].copy_(next_pos.clamp(max=max_pos_t))
+        clamped_pos = torch.minimum(next_pos, max_pos_t) if is_tensor_max else next_pos.clamp(max=max_pos_t)
+        step_position[:, 0].copy_(clamped_pos)
 
     side_stream = torch.cuda.Stream()
     side_stream.wait_stream(torch.cuda.current_stream())
@@ -963,53 +1051,74 @@ def _capture_greedy_step(model, cache, step_ids, step_position, last_tok, eos_t,
             step_ids.zero_()
             step_position.zero_()
             cache.finished.zero_()
+            if step_u is not None:
+                step_u.fill_(0.5)
             run_step()
     torch.cuda.current_stream().wait_stream(side_stream)
 
     step_ids.zero_()
     step_position.zero_()
     cache.finished.zero_()
+    if step_u is not None:
+        step_u.fill_(0.5)
     graph = torch.cuda.CUDAGraph()
     with torch.cuda.graph(graph):
         run_step()
     return graph
 
 
+def _capture_greedy_step(model, cache, step_ids, step_position, last_tok, eos_t, max_pos_t: int):
+    return _capture_decode_step(model, cache, step_ids, step_position, last_tok, eos_t, max_pos_t)
+
+
 @torch.inference_mode()
-def generate_continuous_greedy(
+def generate_continuous(
     model,
     tokenizer,
     jobs: list[dict],
     *,
     context: int,
     batch_size: int,
+    temperature: float = 0.0,
+    top_p: float = 1.0,
+    seed: int = 42,
     check_interval: int = 16,
     paged: bool = True,
     verbose: bool = True,
 ):
-    """Continuous-batching greedy (T=0) decode on a CUDA-graphed MXFP8 slot pool.
+    """Continuous-batching greedy or sampled decode on a CUDA-graphed MXFP8 slot pool.
 
     When `paged=True` (default), backs the `B` slots with a dynamically-allocated
     `PAGE_SIZE=64` MXFP8 physical page pool (`PagedMXFP8Cache`), allowing 2x+ higher
-    concurrency (`B=96..128`) in the same VRAM with deadlock-free admission throttling
-    and worst-case shortest-slot preemption. Also captures `argmax`, EOS/cap check,
-    and `step_ids`/`step_position` updates directly inside the CUDA decode graph.
+    concurrency (`B=70..105`) in the same VRAM with deadlock-free admission throttling
+    and worst-case shortest-slot preemption. Captures token selection (`argmax` or
+    temperature/top-p inverse-CDF sampling), EOS/cap check, and `step_ids`/`step_position`
+    updates directly inside the CUDA decode graph.
 
     Yields `(job, response_text, generated_token_count, token_budget)` as each job finishes.
     """
     if not jobs:
         return
+    if temperature < 0.0:
+        raise ValueError(f"temperature must be >= 0.0, got {temperature}")
+    if temperature > 0.0 and not (0.0 < top_p <= 1.0):
+        raise ValueError(f"top_p must be in (0, 1], got {top_p}")
     device = next(model.parameters()).device
     eos_id = getattr(tokenizer, "eos_token_id", None)
     if eos_id is None:
-        raise ValueError("generate_continuous_greedy requires tokenizer.eos_token_id")
+        raise ValueError("generate_continuous requires tokenizer.eos_token_id")
     specs = layer_specs(model)
     B = min(batch_size, len(jobs))
 
-    # Pre-tokenize all prompts on CPU and verify context bounds up front.
+    # Pre-tokenize all prompts on CPU (reusing repeated prompt text across multi-sample jobs).
+    tok_cache: dict[str, list[int]] = {}
     items: list[tuple[dict, list[int]]] = []
     for job in jobs:
-        ids = tokenizer(job["text"], truncation=False)["input_ids"]
+        text = job["text"]
+        ids = tok_cache.get(text)
+        if ids is None:
+            ids = tokenizer(text, truncation=False)["input_ids"]
+            tok_cache[text] = ids
         if not 0 < len(ids) < context:
             raise ValueError(f"Job {job.get('task_id')} has {len(ids)} prompt tokens >= {context}")
         items.append((job, ids))
@@ -1044,8 +1153,9 @@ def generate_continuous_greedy(
         cache = state.cache
         needed = num_pages * bytes_per_page
         if verbose:
+            mode_desc = f"sample(T={temperature},p={top_p},seed={seed})" if temperature > 0.0 else "greedy"
             print(
-                f"[MXFP8 Paged Continuous] slots={B}, capacity={context}, "
+                f"[MXFP8 Paged Continuous] {mode_desc}, slots={B}, capacity={context}, "
                 f"pages={num_pages} ({num_pages * PAGED_KV_BLOCK_SIZE:,} live tok cap), "
                 f"kv_bytes={needed / 2**30:.2f} GiB (free_before={free / 2**30:.2f} GiB)",
                 flush=True,
@@ -1065,8 +1175,9 @@ def generate_continuous_greedy(
         state = MXFP8State(context, specs, device, B)
         cache = state.cache
         if verbose:
+            mode_desc = f"sample(T={temperature},p={top_p},seed={seed})" if temperature > 0.0 else "greedy"
             print(
-                f"[MXFP8 Continuous] slots={B}, capacity={context}, "
+                f"[MXFP8 Continuous] {mode_desc}, slots={B}, capacity={context}, "
                 f"kv_bytes={needed / 2**30:.2f} GiB (free_before={free / 2**30:.2f} GiB)",
                 flush=True,
             )
@@ -1074,13 +1185,20 @@ def generate_continuous_greedy(
     cache.pad_starts.zero_()
     cache.finished.zero_()
 
-    # Capture ONE reusable B-slot CUDA graph (forward + argmax + step update) BEFORE prefill.
+    # Capture ONE reusable B-slot CUDA graph (forward + token selection + step update) BEFORE prefill.
     last_tok = torch.zeros((B,), dtype=torch.long, device=device)
     eos_t = torch.tensor(eos_id, dtype=torch.long, device=device)
     max_pos_t = context - 1
+    rng = torch.Generator(device=device).manual_seed(int(seed)) if temperature > 0.0 else None
+    step_u = torch.full((B, 1), 0.5, dtype=torch.float32, device=device) if temperature > 0.0 else None
+    chunk_u = torch.empty((check_interval, B, 1), dtype=torch.float32, device=device) if temperature > 0.0 else None
+    prefill_u = torch.empty((1, 1), dtype=torch.float32, device=device) if temperature > 0.0 else None
     if paged:
         cache.block_table.zero_()
-    graph = _capture_greedy_step(model, cache, state.step_ids, state.step_position, last_tok, eos_t, max_pos_t)
+    graph = _capture_decode_step(
+        model, cache, state.step_ids, state.step_position, last_tok, eos_t, max_pos_t,
+        temperature=temperature, top_p=top_p, step_u=step_u,
+    )
     if graph is None:
         raise RuntimeError("CUDA graph capture failed for continuous MXFP8 decode")
 
@@ -1149,7 +1267,15 @@ def generate_continuous_greedy(
             cache.pad_starts[s, 0] = 0
             cache.finished[s] = False
             out = model.forward(inp, None, slot_views[s], use_cache=True, position_ids=pos, logits_to_keep=1)
-            tok0 = int(torch.argmax(out.logits[0, -1, :]).item())
+            if temperature > 0.0:
+                prefill_u.uniform_(0.0, 1.0, generator=rng)
+                tok0 = int(
+                    sample_next_tokens(
+                        out.logits[:, -1, :], temperature=temperature, top_p=top_p, uniform_u=prefill_u
+                    ).item()
+                )
+            else:
+                tok0 = int(torch.argmax(out.logits[0, -1, :]).item())
             if tok0 == eos_id or budget <= 1:
                 text = tokenizer.decode([tok0], skip_special_tokens=True)
                 finished_immediate.append((job, text, 1, budget))
@@ -1236,7 +1362,11 @@ def generate_continuous_greedy(
                 cache.finished.copy_(host_finished, non_blocking=True)
                 dirty_state = False
 
+            if chunk_u is not None:
+                chunk_u.uniform_(0.0, 1.0, generator=rng)
             for t in range(check_interval):
+                if step_u is not None:
+                    step_u.copy_(chunk_u[t])
                 graph.replay()
                 chunk_tokens[:, t].copy_(last_tok)
 
@@ -1285,6 +1415,526 @@ def generate_continuous_greedy(
             print(f"[MXFP8 Paged Continuous] completed with {preemptions} page-pressure preemptions", flush=True)
     finally:
         state.graph = None
-        del state, cache, slot_views, graph, last_tok, chunk_tokens
+        del state, cache, slot_views, graph, last_tok, chunk_tokens, step_u, chunk_u, prefill_u
         gc.collect()
         torch.cuda.empty_cache()
+
+
+@torch.inference_mode()
+def generate_continuous_greedy(
+    model,
+    tokenizer,
+    jobs: list[dict],
+    *,
+    context: int,
+    batch_size: int,
+    check_interval: int = 16,
+    paged: bool = True,
+    verbose: bool = True,
+):
+    """Backwards-compatible wrapper for greedy (T=0) continuous MXFP8 decode."""
+    yield from generate_continuous(
+        model,
+        tokenizer,
+        jobs,
+        context=context,
+        batch_size=batch_size,
+        temperature=0.0,
+        top_p=1.0,
+        seed=42,
+        check_interval=check_interval,
+        paged=paged,
+        verbose=verbose,
+    )
+
+
+class PersistentPagedRolloutEngine:
+    """Persistent paged MXFP8 continuous-batching engine for multi-step RLVR rollouts & val.
+
+    Key MFU advantages over static `generate_batches_tokens`:
+    - Keeps ONE `PagedMXFP8State` + captured sampled/greedy CUDA decode graphs alive across
+      RLVR optimizer steps (compatible with in-place Muon + `refresh_fused_decode_projections`).
+    - Dynamic `inv_temp_t` GPU scalar avoids graph recapture when RLVR adjusts temperature.
+    - Per-slot `slot_max_pos` enforces `min(max_new_tokens, context - L)` inside the CUDA graph.
+    - Group-broadcast prefill computes prefill ONCE for identical prompt copies (e.g. G=8 RLVR
+      rollouts per problem) and copies their MXFP8 KV pages to sibling slots via GPU index_copy_.
+    - Invokes `on_complete(orig_idx, prompt_ids, comp_ids, reached_cap)` immediately as each
+      trajectory finishes so CPU verification overlaps 100% with ongoing GPU decode.
+    """
+
+    def __init__(
+        self,
+        model,
+        tokenizer,
+        *,
+        context: int,
+        batch_size: int,
+        check_interval: int = 16,
+        kv_budget_gb: float = 0.0,
+        free_ratio: float = 0.38,
+        verbose: bool = True,
+    ):
+        self.model = model
+        self.tokenizer = tokenizer
+        self.context = int(context)
+        self.batch_size = max(1, int(batch_size))
+        self.check_interval = max(1, int(check_interval))
+        self.verbose = bool(verbose)
+        self.device = next(model.parameters()).device
+        self.eos_id = getattr(tokenizer, "eos_token_id", None)
+        if self.eos_id is None:
+            raise ValueError("PersistentPagedRolloutEngine requires tokenizer.eos_token_id")
+        if self.device.type != "cuda":
+            raise ValueError("PersistentPagedRolloutEngine requires a CUDA model")
+
+        specs = layer_specs(model)
+        self.max_pages_per_seq = math.ceil(self.context / PAGED_KV_BLOCK_SIZE)
+        bytes_per_token = 2 * sum(h * (d + d // 32) for h, d in specs)
+        bytes_per_page = PAGED_KV_BLOCK_SIZE * bytes_per_token
+        max_useful_pages = self.batch_size * self.max_pages_per_seq
+
+        free, _ = torch.cuda.mem_get_info(self.device)
+        if kv_budget_gb > 0.0:
+            cap_bytes = min(int(kv_budget_gb * (2**30)), int(free * 0.85))
+        else:
+            cap_bytes = int(free * free_ratio)
+        self.num_pages = min(max_useful_pages, cap_bytes // bytes_per_page)
+        if self.num_pages < self.max_pages_per_seq:
+            raise MemoryError(
+                f"PersistentPagedRolloutEngine needs >= {self.max_pages_per_seq} pages "
+                f"({self.max_pages_per_seq * bytes_per_page / 2**30:.2f} GiB), "
+                f"budget={cap_bytes / 2**30:.2f} GiB (free={free / 2**30:.2f} GiB)"
+            )
+
+        self.state = PagedMXFP8State(self.num_pages, self.context, specs, self.device, self.batch_size)
+        self.cache = self.state.cache
+        self.cache.pad_starts.zero_()
+        self.cache.finished.zero_()
+        self.cache.block_table.zero_()
+
+        B = self.batch_size
+        self.last_tok = torch.zeros((B,), dtype=torch.long, device=self.device)
+        self.eos_t = torch.tensor(self.eos_id, dtype=torch.long, device=self.device)
+        self.slot_max_pos = torch.full((B,), self.context - 1, dtype=torch.long, device=self.device)
+        self.inv_temp_t = torch.ones((1,), dtype=torch.float32, device=self.device)
+        self.step_u = torch.full((B, 1), 0.5, dtype=torch.float32, device=self.device)
+        self.chunk_u = torch.empty((self.check_interval, B, 1), dtype=torch.float32, device=self.device)
+        self.chunk_tokens = torch.empty((B, self.check_interval), dtype=torch.long, device=self.device)
+        self.slot_views = [self.cache.slot_view(s, s + 1) for s in range(B)]
+
+        self._sampled_graph = None
+        self._sampled_key: tuple[float, int] | None = None
+        self._greedy_graph = None
+        self._rng_step = 0
+
+        if self.verbose:
+            kv_gib = (self.num_pages * bytes_per_page) / (2**30)
+            print(
+                f"[RLVR Paged Rollout Engine] slots={B}, capacity={self.context}, "
+                f"pages={self.num_pages} ({self.num_pages * PAGED_KV_BLOCK_SIZE:,} live tok cap), "
+                f"kv_bytes={kv_gib:.2f} GiB (free_before={free / 2**30:.2f} GiB)",
+                flush=True,
+            )
+
+    def clear(self) -> None:
+        self._sampled_graph = None
+        self._sampled_key = None
+        self._greedy_graph = None
+        if hasattr(self, "state") and self.state is not None:
+            self.state.graph = None
+            self.state = None
+        self.cache = None
+        self.slot_views = []
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    def _get_graph(self, *, temperature: float, top_p: float, top_k: int):
+        if temperature <= 0.0:
+            if self._greedy_graph is None:
+                self.slot_max_pos.fill_(self.context - 1)
+                self.cache.block_table.zero_()
+                g = _capture_decode_step(
+                    self.model,
+                    self.cache,
+                    self.state.step_ids,
+                    self.state.step_position,
+                    self.last_tok,
+                    self.eos_t,
+                    self.slot_max_pos,
+                    temperature=0.0,
+                    top_p=1.0,
+                    top_k=0,
+                    step_u=None,
+                    inv_temp_t=None,
+                )
+                if g is None:
+                    raise RuntimeError("CUDA graph capture failed for persistent greedy MXFP8 decode")
+                self._greedy_graph = g
+            return self._greedy_graph
+
+        key = (float(top_p), int(top_k))
+        if self._sampled_graph is None or self._sampled_key != key:
+            self._sampled_graph = None
+            self.slot_max_pos.fill_(self.context - 1)
+            self.inv_temp_t.fill_(1.0 / float(temperature))
+            self.cache.block_table.zero_()
+            g = _capture_decode_step(
+                self.model,
+                self.cache,
+                self.state.step_ids,
+                self.state.step_position,
+                self.last_tok,
+                self.eos_t,
+                self.slot_max_pos,
+                temperature=float(temperature),
+                top_p=float(top_p),
+                top_k=int(top_k),
+                step_u=self.step_u,
+                inv_temp_t=self.inv_temp_t,
+            )
+            if g is None:
+                raise RuntimeError("CUDA graph capture failed for persistent sampled MXFP8 decode")
+            self._sampled_graph = g
+            self._sampled_key = key
+        else:
+            self.inv_temp_t.fill_(1.0 / float(temperature))
+        return self._sampled_graph
+
+    @torch.inference_mode()
+    def generate_tokens(
+        self,
+        prompts: list[str],
+        *,
+        max_new_tokens: int,
+        temperature: float = 0.0,
+        top_p: float = 1.0,
+        top_k: int = 0,
+        seed: int | None = None,
+        on_complete=None,
+    ) -> list[tuple[list[int], list[int], bool]]:
+        """Generate token IDs for all prompts with continuous slot refill & group-broadcast prefill."""
+        if not prompts:
+            return []
+        if self.state is None or self.cache is None:
+            raise RuntimeError("PersistentPagedRolloutEngine has been cleared")
+
+        model = self.model
+        tokenizer = self.tokenizer
+        device = self.device
+        eos_id = self.eos_id
+        B = self.batch_size
+        context = self.context
+        check_interval = self.check_interval
+        cache = self.cache
+        state = self.state
+
+        model.eval()
+        prev_ckpt = getattr(model.config, "use_grad_checkpoint", 0)
+        if hasattr(model.config, "use_grad_checkpoint"):
+            model.config.use_grad_checkpoint = 0
+
+        results: list[tuple[list[int], list[int], bool] | None] = [None] * len(prompts)
+
+        # Pre-tokenize unique prompts on CPU (matching eval_batch.py add_special_tokens=False)
+        tok_cache: dict[str, list[int]] = {}
+        items: list[tuple[int, str, list[int]]] = []
+        for orig_idx, p_text in enumerate(prompts):
+            ids = tok_cache.get(p_text)
+            if ids is None:
+                ids = tokenizer(p_text, add_special_tokens=False)["input_ids"]
+                tok_cache[p_text] = ids
+            if len(ids) >= context - 16 or len(ids) == 0:
+                item = (ids, [], True)
+                results[orig_idx] = item
+                if on_complete is not None:
+                    on_complete(orig_idx, item)
+                continue
+            items.append((orig_idx, p_text, ids))
+
+        if not items:
+            if hasattr(model.config, "use_grad_checkpoint"):
+                model.config.use_grad_checkpoint = prev_ckpt
+            return results  # type: ignore[return-value]
+
+        # LPT sort descending by prompt length while keeping identical prompt copies adjacent
+        items.sort(key=lambda it: (-len(it[2]), it[1], it[0]))
+        queue: deque[tuple[int, str, list[int]]] = deque(items)
+
+        try:
+            graph = self._get_graph(temperature=temperature, top_p=top_p, top_k=top_k)
+            use_sampling = temperature > 0.0
+            if seed is None:
+                self._rng_step += 1
+                eff_seed = 1000003 * self._rng_step + 42
+            else:
+                eff_seed = int(seed)
+            rng = torch.Generator(device=device).manual_seed(eff_seed) if use_sampling else None
+
+            slot_orig_idx: list[int] = [-1] * B
+            slot_prompt_ids: list[list[int] | None] = [None] * B
+            slot_prompt_text: list[str] = [""] * B
+            slot_prompt_lens: list[int] = [0] * B
+            slot_budgets: list[int] = [0] * B
+            slot_tokens: list[list[int]] = [[] for _ in range(B)]
+            slot_active: list[bool] = [False] * B
+            active_count = 0
+
+            host_step_ids = torch.zeros((B, 1), dtype=torch.long)
+            host_step_pos = torch.zeros((B, 1), dtype=torch.long)
+            host_max_pos = torch.full((B,), context - 1, dtype=torch.long)
+            host_finished = torch.ones((B,), dtype=torch.bool)
+
+            free_pages: list[int] = list(range(self.num_pages - 1, -1, -1))
+            slot_pages: list[list[int]] = [[] for _ in range(B)]
+            block_table_cpu = torch.zeros((B, self.max_pages_per_seq), dtype=torch.int32)
+            preemptions = 0
+
+            def free_slot_pages(s: int) -> None:
+                if slot_pages[s]:
+                    free_pages.extend(slot_pages[s])
+                    slot_pages[s].clear()
+
+            def clear_slot(s: int) -> None:
+                nonlocal active_count
+                if slot_active[s]:
+                    active_count -= 1
+                free_slot_pages(s)
+                slot_orig_idx[s] = -1
+                slot_prompt_ids[s] = None
+                slot_prompt_text[s] = ""
+                slot_prompt_lens[s] = 0
+                slot_budgets[s] = 0
+                slot_tokens[s] = []
+                slot_active[s] = False
+                host_step_ids[s, 0] = 0
+                host_step_pos[s, 0] = 0
+                host_max_pos[s] = context - 1
+                host_finished[s] = True
+
+            def refill_empty_slots() -> tuple[bool, bool]:
+                """Fill idle slots using 1x prefill + GPU page broadcast for duplicate prompts."""
+                nonlocal active_count
+                empty_slots = [s for s in range(B) if not slot_active[s]]
+                any_filled = False
+                bt_dirty = False
+                while empty_slots and queue:
+                    orig0, p_text0, prompt_ids = queue[0]
+                    L = len(prompt_ids)
+                    budget = min(int(max_new_tokens), context - L)
+                    need_p = math.ceil(min(context, L + check_interval) / PAGED_KV_BLOCK_SIZE)
+                    watermark = min(self.num_pages // 4, active_count * 8 + 16) if active_count > 0 else 0
+                    avail_for_new = len(free_pages) - watermark
+                    if avail_for_new < need_p:
+                        break
+
+                    # Count consecutive queued jobs sharing the exact same prompt text
+                    want_k = 1
+                    max_check = min(len(empty_slots), len(queue))
+                    while want_k < max_check and queue[want_k][1] == p_text0:
+                        want_k += 1
+                    k = min(want_k, avail_for_new // need_p)
+                    if k <= 0:
+                        break
+
+                    batch_jobs = [queue.popleft() for _ in range(k)]
+                    target_slots = empty_slots[:k]
+                    del empty_slots[:k]
+
+                    # Allocate pages for leader slot s0 and run prefill ONCE
+                    s0 = target_slots[0]
+                    src_pages = [free_pages.pop() for _ in range(need_p)]
+                    slot_pages[s0] = src_pages
+                    for pi, pid in enumerate(src_pages):
+                        block_table_cpu[s0, pi] = pid
+                    cache.block_table[s0, :need_p].copy_(block_table_cpu[s0, :need_p], non_blocking=True)
+
+                    inp = torch.tensor(prompt_ids, dtype=torch.long, device=device).unsqueeze(0)
+                    pos = torch.arange(L, dtype=torch.long, device=device).unsqueeze(0)
+                    cache.pad_starts[s0, 0] = 0
+                    cache.finished[s0] = False
+                    out = model.forward(
+                        inp, None, self.slot_views[s0], use_cache=True,
+                        position_ids=pos, logits_to_keep=1,
+                    )
+                    prefill_logits = out.logits[:, -1, :]  # [1, V]
+
+                    # Broadcast leader's prefilled MXFP8 KV pages to follower slots on GPU
+                    if k > 1:
+                        all_dst_pages: list[int] = []
+                        for s_f in target_slots[1:]:
+                            f_pages = [free_pages.pop() for _ in range(need_p)]
+                            slot_pages[s_f] = f_pages
+                            for pi, pid in enumerate(f_pages):
+                                block_table_cpu[s_f, pi] = pid
+                            all_dst_pages.extend(f_pages)
+                        src_t = torch.tensor(src_pages, dtype=torch.long, device=device)
+                        dst_t = torch.tensor(all_dst_pages, dtype=torch.long, device=device)
+                        src_rep = src_t.repeat(k - 1)
+                        for layer in cache.layers:
+                            k_u8 = layer.key.view(torch.uint8)
+                            v_u8 = layer.value.view(torch.uint8)
+                            k_u8.index_copy_(0, dst_t, k_u8.index_select(0, src_rep))
+                            v_u8.index_copy_(0, dst_t, v_u8.index_select(0, src_rep))
+                            layer.key_scale.index_copy_(0, dst_t, layer.key_scale.index_select(0, src_rep))
+                            layer.value_scale.index_copy_(0, dst_t, layer.value_scale.index_select(0, src_rep))
+                        bt_dirty = True
+
+                    # Sample k independent first tokens from prefill_logits in one GPU op
+                    if use_sampling:
+                        u0 = torch.empty((k, 1), dtype=torch.float32, device=device)
+                        u0.uniform_(0.0, 1.0, generator=rng)
+                        tok0_list = sample_next_tokens(
+                            prefill_logits.expand(k, -1),
+                            temperature=temperature,
+                            top_p=top_p,
+                            top_k=top_k,
+                            uniform_u=u0,
+                            inv_temp_t=self.inv_temp_t,
+                        ).cpu().tolist()
+                    else:
+                        tok0_val = int(torch.argmax(prefill_logits[0]).item())
+                        tok0_list = [tok0_val] * k
+
+                    max_pos_val = min(context - 1, L + budget - 1)
+                    for s_i, (orig_i, p_txt_i, p_ids_i), tok0 in zip(target_slots, batch_jobs, tok0_list):
+                        if tok0 == eos_id or budget <= 1:
+                            reached_cap = tok0 != eos_id
+                            item = (p_ids_i, [tok0], reached_cap)
+                            results[orig_i] = item
+                            free_slot_pages(s_i)
+                            host_finished[s_i] = True
+                            empty_slots.append(s_i)
+                            any_filled = True
+                            if on_complete is not None:
+                                on_complete(orig_i, item)
+                            continue
+                        slot_orig_idx[s_i] = orig_i
+                        slot_prompt_ids[s_i] = p_ids_i
+                        slot_prompt_text[s_i] = p_txt_i
+                        slot_prompt_lens[s_i] = L
+                        slot_budgets[s_i] = budget
+                        slot_tokens[s_i] = [tok0]
+                        slot_active[s_i] = True
+                        active_count += 1
+                        host_step_ids[s_i, 0] = tok0
+                        host_step_pos[s_i, 0] = L
+                        host_max_pos[s_i] = max_pos_val
+                        host_finished[s_i] = False
+                        any_filled = True
+                return any_filled, bt_dirty
+
+            def ensure_chunk_pages() -> tuple[bool, bool]:
+                nonlocal preemptions
+                bt_dirty = False
+                state_dirty = False
+                for s in range(B):
+                    if not slot_active[s]:
+                        continue
+                    cur_pos = slot_prompt_lens[s] + len(slot_tokens[s]) - 1
+                    max_write_pos = min(int(host_max_pos[s].item()), cur_pos + check_interval - 1)
+                    req_pages = (max_write_pos // PAGED_KV_BLOCK_SIZE) + 1
+                    while len(slot_pages[s]) < req_pages:
+                        if not free_pages:
+                            victims = [v for v in range(B) if slot_active[v] and v != s]
+                            if not victims:
+                                raise RuntimeError("Paged KV pool exhausted with a single active sequence")
+                            victim = min(victims, key=lambda v: len(slot_tokens[v]))
+                            queue.appendleft(
+                                (slot_orig_idx[victim], slot_prompt_text[victim], slot_prompt_ids[victim])  # type: ignore[arg-type]
+                            )
+                            clear_slot(victim)
+                            preemptions += 1
+                            state_dirty = True
+                        pid = free_pages.pop()
+                        idx = len(slot_pages[s])
+                        slot_pages[s].append(pid)
+                        block_table_cpu[s, idx] = pid
+                        bt_dirty = True
+                return bt_dirty, state_dirty
+
+            # Initial fill
+            _, init_bt_dirty = refill_empty_slots()
+            dirty_state = True
+            bt_needs_sync = init_bt_dirty
+
+            while active_count > 0 or queue:
+                if active_count == 0 and queue:
+                    _, r_bt = refill_empty_slots()
+                    bt_needs_sync = bt_needs_sync or r_bt
+                    dirty_state = True
+                    if active_count == 0:
+                        continue
+
+                p_bt, pre_dirty = ensure_chunk_pages()
+                if bt_needs_sync or p_bt:
+                    cache.block_table.copy_(block_table_cpu, non_blocking=True)
+                    bt_needs_sync = False
+                if dirty_state or pre_dirty:
+                    state.step_ids.copy_(host_step_ids, non_blocking=True)
+                    state.step_position.copy_(host_step_pos, non_blocking=True)
+                    self.slot_max_pos.copy_(host_max_pos, non_blocking=True)
+                    cache.finished.copy_(host_finished, non_blocking=True)
+                    dirty_state = False
+
+                if use_sampling:
+                    self.chunk_u.uniform_(0.0, 1.0, generator=rng)
+                for t in range(check_interval):
+                    if use_sampling:
+                        self.step_u.copy_(self.chunk_u[t])
+                    graph.replay()
+                    self.chunk_tokens[:, t].copy_(self.last_tok)
+
+                chunk_cpu = self.chunk_tokens.cpu().tolist()
+                any_changed = False
+                for s in range(B):
+                    if not slot_active[s]:
+                        continue
+                    L = slot_prompt_lens[s]
+                    budget = slot_budgets[s]
+                    toks = slot_tokens[s]
+                    done = False
+                    reached_cap = False
+                    for tok in chunk_cpu[s]:
+                        toks.append(tok)
+                        if tok == eos_id:
+                            done = True
+                            reached_cap = False
+                            break
+                        if len(toks) >= budget:
+                            done = True
+                            reached_cap = True
+                            break
+                    if done:
+                        orig_i = slot_orig_idx[s]
+                        p_ids_i = slot_prompt_ids[s]
+                        item = (p_ids_i, list(toks), reached_cap)
+                        results[orig_i] = item
+                        clear_slot(s)
+                        any_changed = True
+                        if on_complete is not None:
+                            on_complete(orig_i, item)
+                    else:
+                        host_step_ids[s, 0] = toks[-1]
+                        host_step_pos[s, 0] = L + len(toks) - 1
+                        host_finished[s] = False
+
+                if queue and (any_changed or active_count < B):
+                    filled, r_bt = refill_empty_slots()
+                    bt_needs_sync = bt_needs_sync or r_bt
+                    if filled:
+                        any_changed = True
+
+                if any_changed:
+                    dirty_state = True
+
+            if self.verbose and preemptions:
+                print(
+                    f"[RLVR Paged Rollout Engine] finished wave with {preemptions} page-pressure preemptions",
+                    flush=True,
+                )
+        finally:
+            if hasattr(model.config, "use_grad_checkpoint"):
+                model.config.use_grad_checkpoint = prev_ckpt
+
+        return results  # type: ignore[return-value]

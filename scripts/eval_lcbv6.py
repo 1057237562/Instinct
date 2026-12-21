@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import argparse
 import base64
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import gc
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import pickle
@@ -22,16 +23,22 @@ import secrets
 import subprocess
 import sys
 import threading
-from time import monotonic, perf_counter
+from time import monotonic, perf_counter, sleep
 import zlib
 
 __package__ = "scripts"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
-_WASI_DEPS = REPO_ROOT / "tmp/humaneval_wasi_deps"
-if _WASI_DEPS.is_dir() and str(_WASI_DEPS) not in sys.path:
-    sys.path.insert(0, str(_WASI_DEPS))
+for _wasi_deps in (REPO_ROOT / "dataset/eval_runtime/wasi_deps", REPO_ROOT / "tmp/humaneval_wasi_deps"):
+    if _wasi_deps.is_dir():
+        if str(_wasi_deps) not in sys.path:
+            sys.path.insert(0, str(_wasi_deps))
+        break
+if not os.environ.get("WASI_PYTHON_CACHE", "").strip() and os.environ.get("WASI_USE_DEFAULT_CACHE") != "1":
+    _wasi_cache = REPO_ROOT / "dataset/eval_runtime/wasi_cache"
+    _wasi_cache.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("WASI_PYTHON_CACHE", str(_wasi_cache))
 
 LCB_DIR = REPO_ROOT / "eval/livecodebench/native_sft_longrope128k_step1568_release_v6"
 DATASET_META_PATH = LCB_DIR / "dataset.json"
@@ -194,17 +201,29 @@ def _evaluate_one_wasi(wasi_run, judge_src: str, active: set, active_lock: threa
         active.add(watch)
     try:
         payload = json.dumps([judge_src, sample, code, TIMEOUT, nonce]).encode()
-        result = wasi_run(
-            ["-c", GUEST],
-            stdin=payload,
-            root=False,
-            deadline_s=(TIMEOUT + 1) * tests + 5,
-            memory_bytes=1024**3,
-            output_bytes=64 * 1024,
-            output_keep="tail",
-            cancel=cancel,
-            on_output=report_cb,
-        )
+        result = None
+        for attempt in range(5):
+            try:
+                with lock:
+                    deadline = None
+                cancel.clear()
+                pending_buf = b""
+                result = wasi_run(
+                    ["-c", GUEST],
+                    stdin=payload,
+                    root=False,
+                    deadline_s=(TIMEOUT + 1) * tests + 5,
+                    memory_bytes=1024**3,
+                    output_bytes=64 * 1024,
+                    output_keep="tail",
+                    cancel=cancel,
+                    on_output=report_cb,
+                )
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                sleep(0.15 * (attempt + 1))
     finally:
         with active_lock:
             active.remove(watch)
@@ -224,20 +243,117 @@ def _evaluate_one_wasi(wasi_run, judge_src: str, active: set, active_lock: threa
     return dict(status=st, passed=passed, tests=tests, tests_passed=cnt, detail=metadata)
 
 
-def _write_metrics_report(out_dir: Path, split: str, file_prefix: str, inference: dict, verified_sha: dict, records: list[dict], scoring_seconds: float) -> dict:
-    results_path = out_dir / f"{file_prefix}.results.jsonl"
-    results_path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n", encoding="utf-8")
+def estimate_pass_at_k(n: int, c: int, k: int) -> float:
+    """Unbiased Chen et al. (2021) pass@k estimator."""
+    if n < k or k < 1:
+        raise ValueError(f"Invalid pass@k parameters: n={n}, c={c}, k={k}")
+    if n - c < k:
+        return 1.0
+    return 1.0 - math.comb(n - c, k) / math.comb(n, k)
 
-    def summarize(rows):
-        n = len(rows)
-        c = sum(r["passed"] for r in rows)
-        return {"tasks": n, "passed": c, "pass@1": c / n, "outcomes": dict(Counter(r["status"] for r in rows))}
+
+def parse_k(value: str) -> list[int]:
+    ks = sorted({int(part) for part in value.replace(",", " ").split() if part.strip()})
+    if not ks or min(ks) < 1:
+        raise ValueError(f"Invalid --k list: {value!r}")
+    return ks
+
+
+def _aggregate_sample_records(sample_records: list[dict], num_samples: int) -> list[dict]:
+    grouped: dict[str, list[dict]] = defaultdict(list)
+    for rec in sample_records:
+        grouped[str(rec["question_id"])].append(rec)
+    task_records: list[dict] = []
+    for qid in sorted(grouped):
+        rows = sorted(grouped[qid], key=lambda r: int(r["sample"]))
+        samples_seen = [int(r["sample"]) for r in rows]
+        if samples_seen != list(range(num_samples)):
+            raise ValueError(
+                f"Task {qid} has incomplete/duplicate sample indices: expected 0..{num_samples - 1}, got {samples_seen}"
+            )
+        first = rows[0]
+        passed_samples = sum(1 for r in rows if r["passed"])
+        task_records.append({
+            "question_id": qid,
+            "platform": first["platform"],
+            "difficulty": first["difficulty"],
+            "contest_date": first["contest_date"],
+            "shard": first["shard"],
+            "num_samples": num_samples,
+            "passed_samples": passed_samples,
+            "passed": passed_samples > 0,
+            "statuses": [r["status"] for r in rows],
+            "tests": first["tests"],
+            "tests_passed_list": [r["tests_passed"] for r in rows],
+        })
+    return task_records
+
+
+def _write_metrics_report(
+    out_dir: Path,
+    split: str,
+    file_prefix: str,
+    inference: dict,
+    verified_sha: dict,
+    records: list[dict],
+    scoring_seconds: float,
+    *,
+    num_samples: int = 1,
+    ks: list[int] | None = None,
+) -> dict:
+    if num_samples > 1:
+        sample_records = sorted(records, key=lambda r: (str(r["question_id"]), int(r["sample"])))
+        sample_results_path = out_dir / f"{file_prefix}.sample_results.jsonl"
+        sample_results_path.write_text(
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in sample_records) + "\n",
+            encoding="utf-8",
+        )
+        task_records = _aggregate_sample_records(sample_records, num_samples)
+        eligible_ks = sorted({k for k in (ks or [1, 5, 10]) if 1 <= k <= num_samples})
+        if num_samples not in eligible_ks:
+            eligible_ks.append(num_samples)
+        if 1 not in eligible_ks:
+            eligible_ks.insert(0, 1)
+
+        def summarize(rows):
+            n_tasks = len(rows)
+            total_samples = sum(int(r["num_samples"]) for r in rows)
+            passed_samples = sum(int(r["passed_samples"]) for r in rows)
+            tasks_passed = sum(1 for r in rows if r["passed"])
+            out = {
+                "tasks": n_tasks,
+                "samples": total_samples,
+                "passed_samples": passed_samples,
+                "tasks_passed": tasks_passed,
+            }
+            for k in eligible_ks:
+                out[f"pass@{k}"] = (
+                    sum(estimate_pass_at_k(int(r["num_samples"]), int(r["passed_samples"]), k) for r in rows)
+                    / max(n_tasks, 1)
+                )
+            out["sample_outcomes"] = dict(Counter(st for r in rows for st in r["statuses"]))
+            out["solved_count_histogram"] = {
+                str(c): sum(1 for r in rows if int(r["passed_samples"]) == c)
+                for c in range(num_samples + 1)
+                if any(int(r["passed_samples"]) == c for r in rows)
+            }
+            return out
+    else:
+        task_records = sorted(records, key=lambda r: str(r["question_id"]))
+
+        def summarize(rows):
+            n = len(rows)
+            c = sum(r["passed"] for r in rows)
+            return {"tasks": n, "passed": c, "pass@1": c / n, "outcomes": dict(Counter(r["status"] for r in rows))}
+
+    results_path = out_dir / f"{file_prefix}.results.jsonl"
+    results_path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in task_records) + "\n", encoding="utf-8")
 
     groups = {}
     group_fields = ("difficulty", "platform", "shard") if split == "full" else ("difficulty", "platform")
     for field in group_fields:
         g = defaultdict(list)
-        for r in records:
+        for r in task_records:
             g[r[field]].append(r)
         groups[field] = {k: summarize(v) for k, v in sorted(g.items())}
 
@@ -247,7 +363,7 @@ def _write_metrics_report(out_dir: Path, split: str, file_prefix: str, inference
         "release": "v6",
         "split": split,
         "dataset_sha256": verified_sha,
-        "metrics": summarize(records),
+        "metrics": summarize(task_records),
         "breakdown": groups,
         "scoring_seconds": scoring_seconds,
     }
@@ -265,21 +381,38 @@ def _write_metrics_report(out_dir: Path, split: str, file_prefix: str, inference
 class StreamingWasiScorer:
     """Overlaps CPU WASI grading with GPU continuous-batching generation (low-RAM seek index)."""
 
-    def __init__(self, split: str, workers: int = 8):
+    def __init__(
+        self,
+        split: str,
+        workers: int = 8,
+        *,
+        num_samples: int = 1,
+        ks: list[int] | None = None,
+        cache_max_items: int = 64,
+        cache_max_bytes: int = 256 * 1024 * 1024,
+    ):
         self.split = split
         self.workers = workers
+        self.num_samples = num_samples
+        self.ks = ks or [1, 5, 10]
         self.index, self.verified_sha, self.expected_n, self.file_prefix = _resolve_and_index_shards(split)
+        self.expected_total = self.expected_n * self.num_samples
         self.judge_src = (LCB_DIR / "upstream/lcb_runner/evaluation/testing_util.py").read_text(encoding="utf-8")
         self._active = set()
         self._active_lock = threading.Lock()
         self._stop = threading.Event()
         self._futures: dict = {}
-        self._submitted: set[str] = set()
+        self._submitted: set[tuple[str, int]] = set()
         self._records: list[dict] = []
         self._pool: ThreadPoolExecutor | None = None
         self._watchdog: threading.Thread | None = None
         self._wasi_run = None
         self._t0 = 0.0
+        self._cache: OrderedDict[str, tuple[dict, dict, int, int]] = OrderedDict()
+        self._cache_bytes = 0
+        self._cache_max_items = cache_max_items
+        self._cache_max_bytes = cache_max_bytes
+        self._cache_lock = threading.Lock()
 
     def __enter__(self):
         from wasi_python import run as wasi_run
@@ -296,7 +429,12 @@ class StreamingWasiScorer:
                 for fn in list(self._active):
                     fn()
 
-    def _grade_qid(self, qid: str, code: str) -> dict:
+    def _load_problem(self, qid: str) -> tuple[dict, dict, int]:
+        with self._cache_lock:
+            cached = self._cache.get(qid)
+            if cached is not None:
+                self._cache.move_to_end(qid)
+                return cached[0], cached[1], cached[2]
         shard_name, shard_path, off, n_bytes = self.index[qid]
         with shard_path.open("rb") as sf:
             sf.seek(off)
@@ -305,17 +443,37 @@ class StreamingWasiScorer:
         sample, tests = unpack_tests(prob)
         fields = {k: prob[k] for k in ("question_id", "platform", "difficulty", "contest_date")}
         fields["shard"] = shard_name
+        entry_bytes = len(sample["input_output"])
+        if entry_bytes <= self._cache_max_bytes // 2:
+            with self._cache_lock:
+                if qid not in self._cache:
+                    while self._cache and (
+                        len(self._cache) >= self._cache_max_items
+                        or self._cache_bytes + entry_bytes > self._cache_max_bytes
+                    ):
+                        _, evicted = self._cache.popitem(last=False)
+                        self._cache_bytes -= evicted[3]
+                    self._cache[qid] = (fields, sample, tests, entry_bytes)
+                    self._cache_bytes += entry_bytes
+        return fields, sample, tests
+
+    def _grade_sample(self, qid: str, sample_idx: int, code: str) -> dict:
+        fields, sample, tests = self._load_problem(qid)
         verdict = _evaluate_one_wasi(
             self._wasi_run, self.judge_src, self._active, self._active_lock, sample, tests, code
         )
-        return {**fields, **verdict}
+        out = {**fields, **verdict}
+        if self.num_samples > 1:
+            out["sample"] = sample_idx
+        return out
 
-    def submit(self, qid: str, code: str) -> None:
-        if qid in self._submitted:
+    def submit(self, qid: str, code: str, sample_idx: int = 0) -> None:
+        slot = (qid, sample_idx)
+        if slot in self._submitted:
             return
-        self._submitted.add(qid)
-        fut = self._pool.submit(self._grade_qid, qid, code)
-        self._futures[fut] = qid
+        self._submitted.add(slot)
+        fut = self._pool.submit(self._grade_sample, qid, sample_idx, code)
+        self._futures[fut] = slot
         # Opportunistically harvest completed futures to keep memory flat.
         done_futs = [f for f in list(self._futures) if f.done()]
         for f in done_futs:
@@ -325,20 +483,33 @@ class StreamingWasiScorer:
     def finish(self, out_dir: Path, inference: dict) -> dict:
         t_drain = monotonic()
         remaining = len(self._futures)
+        step = 100 if self.num_samples > 1 else 25
         if remaining:
-            print(f"[score:{self.split}] draining {remaining} remaining WASI jobs...", flush=True)
+            print(
+                f"[score:{self.split}] draining {remaining} remaining WASI jobs "
+                f"({len(self._records)}/{self.expected_total} already done)...",
+                flush=True,
+            )
         for fut in as_completed(list(self._futures)):
             self._futures.pop(fut, None)
             self._records.append(fut.result())
-            if len(self._records) % 25 == 0 or len(self._records) == self.expected_n:
-                print(f"[score:{self.split}] {len(self._records)}/{self.expected_n}", flush=True)
-        assert len(self._records) == self.expected_n, (
-            f"Expected {self.expected_n} graded records, got {len(self._records)}"
+            if len(self._records) % step == 0 or len(self._records) == self.expected_total:
+                print(f"[score:{self.split}] {len(self._records)}/{self.expected_total}", flush=True)
+        assert len(self._records) == self.expected_total, (
+            f"Expected {self.expected_total} graded records, got {len(self._records)}"
         )
         drain_s = monotonic() - t_drain
         print(f"[score:{self.split}] pipelined drain finished in {drain_s:.1f}s", flush=True)
         return _write_metrics_report(
-            out_dir, self.split, self.file_prefix, inference, self.verified_sha, self._records, drain_s
+            out_dir,
+            self.split,
+            self.file_prefix,
+            inference,
+            self.verified_sha,
+            self._records,
+            drain_s,
+            num_samples=self.num_samples,
+            ks=self.ks,
         )
 
     def __exit__(self, exc_type, exc, tb):
@@ -361,10 +532,18 @@ def run_generation(
     context: int,
     batch_size: int,
     split: str = "latest175",
+    num_samples: int = 1,
+    temperature: float = 0.0,
+    top_p: float = 0.95,
+    seed: int = 42,
     continuous: bool = True,
     paged: bool = True,
     scorer: StreamingWasiScorer | None = None,
 ) -> dict:
+    if num_samples < 1:
+        raise ValueError(f"num_samples must be >= 1, got {num_samples}")
+    if num_samples > 1 and temperature <= 0.0:
+        raise ValueError("num_samples > 1 requires temperature > 0.0")
     # Windows DLL order: datasets before torch
     import datasets  # noqa: F401
     import torch
@@ -372,7 +551,7 @@ def run_generation(
     import eval_batch
     import eval_report
     from model.inference_runtime import release_unfused_eval_projections
-    from model.mxfp8_cache import generate_continuous_greedy, install
+    from model.mxfp8_cache import generate_continuous, install
 
     out_dir.mkdir(parents=True, exist_ok=True)
     args = eval_llm.build_parser().parse_args([
@@ -383,11 +562,12 @@ def run_generation(
         "--device", "cuda",
         "--lcb_release_version", "release_v6",
         "--lcb_batch_size", str(batch_size),
-        "--lcb_num_samples", "1",
-        "--lcb_seed", "42",
+        "--lcb_num_samples", str(num_samples),
+        "--lcb_seed", str(seed),
         "--lcb_prompt_style", "chat",
         "--open_thinking", "1" if thinking else "0",
-        "--temperature", "0",
+        "--temperature", str(temperature),
+        "--top_p", str(top_p),
         "--max_new_tokens", str(context),
         "--lcb_dataset_path", str(LCB_DIR / "prompts.jsonl"),
     ])
@@ -423,11 +603,13 @@ def run_generation(
     else:
         clear_mxfp8 = lambda: None
     prefix = "<think>"
+    selected_problems = []
     jobs = []
     for idx, problem in enumerate(full):
         qid = str(problem["question_id"])
         if qid not in selected_ids:
             continue
+        selected_problems.append(qid)
         text = eval_llm._livecodebench_input_text(args, tokenizer, problem)
         if thinking and not text.rstrip().endswith(prefix):
             raise ValueError("Chat template did not open <think>")
@@ -436,10 +618,19 @@ def run_generation(
         width = len(tokenizer(text, truncation=False)["input_ids"])
         if not 0 < width < context:
             raise ValueError(f"Question {qid} has {width} prompt tokens >= {context}")
-        jobs.append(dict(task_id=qid, index=idx, text=text, prompt_tokens=width))
-    by_id = {j["task_id"]: j for j in jobs}
+        for sample_idx in range(num_samples):
+            jobs.append(dict(
+                task_id=qid,
+                sample=sample_idx,
+                index=idx * num_samples + sample_idx,
+                text=text,
+                prompt_tokens=width,
+            ))
+    by_slot = {(j["task_id"], j["sample"]): j for j in jobs}
     print(
-        f"[gen:{split}:{'think' if thinking else 'nothink'}@{context}] {len(jobs)} prompts, "
+        f"[gen:{split}:{'think' if thinking else 'nothink'}@{context}] "
+        f"{len(selected_problems)} tasks x {num_samples} sample(s) = {len(jobs)} jobs, "
+        f"T={temperature}, top_p={top_p}, seed={seed}, "
         f"max_prompt={max(j['prompt_tokens'] for j in jobs)}, "
         f"{'continuous_slots' if continuous else 'batch'}={batch_size}",
         flush=True,
@@ -462,39 +653,55 @@ def run_generation(
         model.generate = generate_in_context
 
     raw_path = out_dir / "responses.jsonl"
-    completed = {}
+    completed: dict[tuple[str, int], dict] = {}
     if raw_path.is_file():
+        saved_bytes = raw_path.read_bytes()
+        if saved_bytes and not saved_bytes.endswith(b"\n"):
+            boundary_byte = saved_bytes.rfind(b"\n") + 1
+            (out_dir / "interrupted_response_tail.txt").write_bytes(saved_bytes[boundary_byte:])
+            raw_path.write_bytes(saved_bytes[:boundary_byte])
         for row in read_jsonl(raw_path):
-            k = row["question_id"]
-            if k in by_id and row["prompt_tokens"] == by_id[k]["prompt_tokens"]:
-                completed[k] = row
+            slot = (str(row["question_id"]), int(row.get("sample", 0)))
+            if slot in by_slot and row["prompt_tokens"] == by_slot[slot]["prompt_tokens"]:
+                completed[slot] = row
         print(f"[gen] resumed {len(completed)}/{len(jobs)}", flush=True)
         if scorer is not None:
-            for k, row in completed.items():
-                scorer.submit(k, row["code"])
+            for (qid, sample_idx), row in completed.items():
+                scorer.submit(qid, row["code"], sample_idx)
 
-    initial_ids = set(completed)
-    pending = [j for j in jobs if j["task_id"] not in completed]
+    initial_slots = set(completed)
+    pending = [j for j in jobs if (j["task_id"], j["sample"]) not in completed]
+    log_every = 64 if num_samples > 1 else 32
     t0 = perf_counter()
     if pending:
         with raw_path.open("a", encoding="utf-8") as raw:
             if continuous:
                 stream = (
                     (job, response, count, job["prompt_tokens"], budget)
-                    for job, response, count, budget in generate_continuous_greedy(
-                        model, tokenizer, pending, context=context, batch_size=batch_size,
-                        check_interval=16, paged=paged,
+                    for job, response, count, budget in generate_continuous(
+                        model,
+                        tokenizer,
+                        pending,
+                        context=context,
+                        batch_size=batch_size,
+                        temperature=temperature,
+                        top_p=top_p,
+                        seed=seed,
+                        check_interval=16,
+                        paged=paged,
                     )
                 )
             else:
                 stream = (
                     (job, response, count, context_width, decode_budget)
                     for job, response, count in eval_batch.generate_batches(
-                        args, model, tokenizer, pending, batch_size, 42
+                        args, model, tokenizer, pending, batch_size, seed
                     )
                 )
             for job, response, count, row_ctx_w, row_budget in stream:
                 key = job["task_id"]
+                sample_idx = int(job["sample"])
+                slot = (key, sample_idx)
                 thought, closing_tag, final = response.partition("</think>")
                 thought = thought.replace(prefix, "").strip() if thinking else ""
                 if thinking:
@@ -503,6 +710,7 @@ def run_generation(
                     code = eval_llm.extract_livecodebench_code(response)
                 row = dict(
                     question_id=key,
+                    sample=sample_idx,
                     prompt_tokens=job["prompt_tokens"],
                     batch_prompt_tokens=row_ctx_w,
                     token_budget=row_budget,
@@ -514,14 +722,14 @@ def run_generation(
                     code=code,
                     raw_response=response,
                 )
-                completed[key] = row
+                completed[slot] = row
                 raw.write(json.dumps(row, ensure_ascii=False) + "\n")
                 raw.flush()
                 if scorer is not None:
-                    scorer.submit(key, code)
-                if len(completed) % 32 == 0 or len(completed) == len(jobs):
+                    scorer.submit(key, code, sample_idx)
+                if len(completed) % log_every == 0 or len(completed) == len(jobs):
                     dt = perf_counter() - t0
-                    toks = sum(r["generated_tokens"] for k, r in completed.items() if k not in initial_ids)
+                    toks = sum(r["generated_tokens"] for s, r in completed.items() if s not in initial_slots)
                     print(
                         f"[gen:{'think' if thinking else 'nothink'}@{context}] "
                         f"{len(completed)}/{len(jobs)} ({toks/max(dt,1e-3):.0f} tok/s, {dt:.0f}s)",
@@ -530,14 +738,20 @@ def run_generation(
         torch.cuda.synchronize()
     decode_time = perf_counter() - t0
 
-    assert set(completed) == set(by_id)
+    assert set(completed) == set(by_slot)
     generation = out_dir / f"{file_prefix}.generations.json"
-    answers = [dict(question_id=j["task_id"], code_list=[completed[j["task_id"]]["code"]]) for j in jobs]
+    answers = [
+        dict(
+            question_id=qid,
+            code_list=[completed[(qid, s)]["code"] for s in range(num_samples)],
+        )
+        for qid in selected_problems
+    ]
     eval_llm._write_json_atomic(generation, answers)
     eval_report.compress_output(generation)
 
     total_tokens = sum(r["generated_tokens"] for r in completed.values())
-    current_tokens = sum(r["generated_tokens"] for k, r in completed.items() if k not in initial_ids)
+    current_tokens = sum(r["generated_tokens"] for s, r in completed.items() if s not in initial_slots)
     outcomes = Counter()
     cap_u5, cls_u5 = [], []
     for r in completed.values():
@@ -563,8 +777,9 @@ def run_generation(
         "model_config_sha256": digest(config_path),
         "tokenizer": str(tokenizer_path),
         "generation": dict(
-            samples_per_task=1,
-            temperature=0.0,
+            samples_per_task=num_samples,
+            temperature=temperature,
+            top_p=top_p if temperature > 0.0 else 1.0,
             open_thinking=thinking,
             prompt_style="chat",
             context_tokens=context,
@@ -572,7 +787,7 @@ def run_generation(
             continuous_batching=continuous,
             paged_kv_cache=paged if continuous else False,
             kv_cache="MXFP8 E4M3 with one UE8M0 scale per 32 values (model/mxfp8_cache.py)",
-            seed=42,
+            seed=seed,
             dtype=str(next(model.parameters()).dtype).removeprefix("torch."),
             gpu=torch.cuda.get_device_name(),
             extraction=("last fenced block after first </think>" if thinking else "last fenced block"),
@@ -624,7 +839,13 @@ def unpack_tests(row):
     }, len(tests)
 
 
-def score_wasi(out_dir: Path, workers: int = 8, split: str = "latest175") -> dict:
+def score_wasi(
+    out_dir: Path,
+    workers: int = 8,
+    split: str = "latest175",
+    *,
+    ks: list[int] | None = None,
+) -> dict:
     from wasi_python import run as wasi_run
 
     judge_src = (LCB_DIR / "upstream/lcb_runner/evaluation/testing_util.py").read_text(encoding="utf-8")
@@ -651,8 +872,12 @@ def score_wasi(out_dir: Path, workers: int = 8, split: str = "latest175") -> dic
     generation = out_dir / f"{file_prefix}.generations.json"
     inference = json.loads((out_dir / "inference.json").read_bytes())
     answers = json.loads(generation.read_text(encoding="utf-8"))
-    codes = {r["question_id"]: r["code_list"][0] for r in answers}
-    assert len(codes) == expected_n, f"Expected {expected_n} generations, got {len(codes)}"
+    code_lists = {str(r["question_id"]): list(r["code_list"]) for r in answers}
+    assert len(code_lists) == expected_n, f"Expected {expected_n} generations, got {len(code_lists)}"
+    sample_counts = {len(v) for v in code_lists.values()}
+    assert len(sample_counts) == 1, f"Inconsistent samples per task: {sample_counts}"
+    num_samples = next(iter(sample_counts))
+    expected_total = expected_n * num_samples
 
     active = set()
     active_lock = threading.Lock()
@@ -665,73 +890,11 @@ def score_wasi(out_dir: Path, workers: int = 8, split: str = "latest175") -> dic
                 for fn in list(active):
                     fn()
 
-    def evaluate_one(sample, tests, code):
-        if not code:
-            return {"status": "no_code", "passed": False, "tests": tests, "tests_passed": 0}
-        nonce = secrets.token_hex(16)
-        start_line, stop_line = (f"{nonce} {w}".encode() for w in ("start", "stop"))
-        cancel = threading.Event()
-        lock = threading.Lock()
-        deadline = None
-        pending_buf = b""
-
-        def report_cb(chunk):
-            nonlocal pending_buf, deadline
-            if chunk.stream != "stderr":
-                return
-            parts = (pending_buf + chunk.data).split(b"\n")
-            pending_buf = parts.pop()[-1024:]
-            for line in parts:
-                if line == start_line:
-                    with lock:
-                        if deadline is None:
-                            deadline = monotonic() + TIMEOUT
-                elif line == stop_line:
-                    with lock:
-                        deadline = None
-
-        def watch():
-            with lock:
-                if deadline is not None and monotonic() > deadline:
-                    cancel.set()
-
-        with active_lock:
-            active.add(watch)
-        try:
-            payload = json.dumps([judge_src, sample, code, TIMEOUT, nonce]).encode()
-            result = wasi_run(
-                ["-c", GUEST],
-                stdin=payload,
-                root=False,
-                deadline_s=(TIMEOUT + 1) * tests + 5,
-                memory_bytes=1024**3,
-                output_bytes=64 * 1024,
-                output_keep="tail",
-                cancel=cancel,
-                on_output=report_cb,
-            )
-        finally:
-            with active_lock:
-                active.remove(watch)
-        if result.trapped:
-            st = "timeout" if result.trapped in ("deadline", "cancelled") else "wasi_trap"
-            return dict(status=st, passed=False, tests=tests, tests_passed=None, detail=result.trapped)
-        prefix = (nonce + " ").encode()
-        matching = [ln[len(prefix):] for ln in result.stdout.splitlines() if ln.startswith(prefix)]
-        if result.exit_code or len(matching) != 1:
-            return dict(status="judge_err", passed=False, tests=tests, tests_passed=0)
-        verdicts, metadata = json.loads(matching[0])
-        if not isinstance(verdicts, list):
-            return dict(status="failed", passed=False, tests=tests, tests_passed=0, detail=metadata)
-        cnt = sum(v is True for v in verdicts)
-        passed = cnt == tests and len(verdicts) == tests
-        st = "passed" if passed else ("timeout" if -3 in verdicts else "failed")
-        return dict(status=st, passed=passed, tests=tests, tests_passed=cnt, detail=metadata)
-
     watchdog = threading.Thread(target=watch_jobs, daemon=True)
     watchdog.start()
     t0 = monotonic()
     records = []
+    step = 100 if num_samples > 1 else 25
     try:
         pending = {}
         with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -741,81 +904,82 @@ def score_wasi(out_dir: Path, workers: int = 8, split: str = "latest175") -> dic
                         if not raw_line.strip():
                             continue
                         prob = json.loads(raw_line)
-                        qid = prob["question_id"]
+                        qid = str(prob["question_id"])
                         sample, tests = unpack_tests(prob)
-                        fields = {k: prob[k] for k in ("question_id", "platform", "difficulty", "contest_date")}
-                        fields["shard"] = shard_name
-                        pending[pool.submit(evaluate_one, sample, tests, codes[qid])] = fields
-                        if len(pending) >= max_in_flight:
-                            fut = next(as_completed(pending))
-                            records.append({**pending.pop(fut), **fut.result()})
-                            if len(records) % 25 == 0:
-                                print(f"[score:{split}] {len(records)}/{expected_n}", flush=True)
+                        base_fields = {k: prob[k] for k in ("question_id", "platform", "difficulty", "contest_date")}
+                        base_fields["shard"] = shard_name
+                        for sample_idx, code in enumerate(code_lists[qid]):
+                            fields = dict(base_fields)
+                            if num_samples > 1:
+                                fields["sample"] = sample_idx
+                            fut = pool.submit(
+                                _evaluate_one_wasi,
+                                wasi_run,
+                                judge_src,
+                                active,
+                                active_lock,
+                                sample,
+                                tests,
+                                code,
+                            )
+                            pending[fut] = fields
+                            if len(pending) >= max_in_flight:
+                                done_fut = next(as_completed(pending))
+                                records.append({**pending.pop(done_fut), **done_fut.result()})
+                                if len(records) % step == 0:
+                                    print(f"[score:{split}] {len(records)}/{expected_total}", flush=True)
             for fut in as_completed(pending):
                 records.append({**pending[fut], **fut.result()})
-                if len(records) % 25 == 0 or len(records) == expected_n:
-                    print(f"[score:{split}] {len(records)}/{expected_n}", flush=True)
+                if len(records) % step == 0 or len(records) == expected_total:
+                    print(f"[score:{split}] {len(records)}/{expected_total}", flush=True)
     finally:
         stop.set()
         watchdog.join()
 
-    results_path = out_dir / f"{file_prefix}.results.jsonl"
-    results_path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n", encoding="utf-8")
-
-    def summarize(rows):
-        n = len(rows)
-        c = sum(r["passed"] for r in rows)
-        return {"tasks": n, "passed": c, "pass@1": c / n, "outcomes": dict(Counter(r["status"] for r in rows))}
-
-    groups = {}
-    group_fields = ("difficulty", "platform", "shard") if split == "full" else ("difficulty", "platform")
-    for field in group_fields:
-        g = defaultdict(list)
-        for r in records:
-            g[r[field]].append(r)
-        groups[field] = {k: summarize(v) for k, v in sorted(g.items())}
-
-    report = {
-        **inference,
-        "benchmark": "LiveCodeBench code generation",
-        "release": "v6",
-        "split": split,
-        "dataset_sha256": verified_sha,
-        "metrics": summarize(records),
-        "breakdown": groups,
-        "scoring_seconds": monotonic() - t0,
-    }
-    (out_dir / f"{file_prefix}.metrics.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"\n=== LCBv6 RESULTS ({out_dir.name}) ===", flush=True)
-    print(json.dumps({
-        "metrics": report["metrics"],
-        "breakdown": report["breakdown"],
-        "response_counts": report["response_counts"],
-        "repetition_diagnostics": report["repetition_diagnostics"],
-    }, indent=2), flush=True)
-    return report
+    return _write_metrics_report(
+        out_dir,
+        split,
+        file_prefix,
+        inference,
+        verified_sha,
+        records,
+        monotonic() - t0,
+        num_samples=num_samples,
+        ks=ks,
+    )
 
 
-def write_union_summary(out_prefix: str, mode_dirs: dict[str, Path], split: str = "latest175") -> None:
+def write_union_summary(
+    out_prefix: str,
+    mode_dirs: dict[str, Path],
+    split: str = "latest175",
+    *,
+    num_samples: int = 1,
+) -> None:
     if len(mode_dirs) < 2:
         return
     file_prefix = "full" if split == "full" else "latest"
     per_mode = {}
+    per_mode_metrics = {}
     meta_by_id = {}
     for m, d in mode_dirs.items():
         rows = read_jsonl(d / f"{file_prefix}.results.jsonl")
         per_mode[m] = {r["question_id"] for r in rows if r["passed"]}
         for r in rows:
             meta_by_id[r["question_id"]] = (r["difficulty"], r["platform"])
+        metrics_path = d / f"{file_prefix}.metrics.json"
+        if metrics_path.is_file():
+            per_mode_metrics[m] = json.loads(metrics_path.read_text(encoding="utf-8")).get("metrics", {})
     total_n = len(meta_by_id)
     union = set().union(*per_mode.values())
     platforms = sorted({v[1] for v in meta_by_id.values()})
     summary = {
         "split": split,
         "tasks": total_n,
+        "samples_per_task_per_mode": num_samples,
         "modes": {m: len(s) for m, s in per_mode.items()},
         "union_passed": len(union),
-        "union_pass1": round(len(union) / max(total_n, 1), 4),
+        "union_pass_rate" if num_samples > 1 else "union_pass1": round(len(union) / max(total_n, 1), 4),
         "by_difficulty": {
             diff: {
                 "passed": sum(1 for k in union if meta_by_id[k][0] == diff),
@@ -831,6 +995,11 @@ def write_union_summary(out_prefix: str, mode_dirs: dict[str, Path], split: str 
             for plat in platforms
         },
     }
+    if num_samples > 1 and per_mode_metrics:
+        summary["mode_pass_k"] = {
+            m: {k: v for k, v in met.items() if k.startswith("pass@") or k in ("tasks_passed", "passed_samples")}
+            for m, met in per_mode_metrics.items()
+        }
     p = Path(f"{out_prefix}_full1055_union_summary.json" if split == "full" else f"{out_prefix}_union_summary.json")
     p.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"\n=== LCBv6 UNION SUMMARY ({p.name}) ===\n{json.dumps(summary, indent=2)}", flush=True)
@@ -845,6 +1014,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--split", choices=["latest175", "full"], default="latest175",
                    help="Dataset split: latest175 (test6.jsonl, 175 tasks) or full (all 6 shards, 1,055 tasks)")
     p.add_argument("--modes", default="nothink,think", help="Comma-separated modes: nothink, think, think16k")
+    p.add_argument("--num_samples", type=int, default=1, help="Samples per task (e.g. 10 for pass@10)")
+    p.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature (0=greedy; required >0 when --num_samples > 1)")
+    p.add_argument("--top_p", type=float, default=0.95, help="Nucleus sampling top_p (used when --temperature > 0)")
+    p.add_argument("--seed", type=int, default=42, help="Base RNG seed for sampled generation")
+    p.add_argument("--k", default="1,5,10", help="Comma-separated pass@K values to report when --num_samples > 1")
     p.add_argument("--ctx_nothink", type=int, default=4096)
     p.add_argument("--ctx_think", type=int, default=8192)
     p.add_argument("--ctx_think16k", type=int, default=16384)
@@ -854,6 +1028,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no_continuous", action="store_true", help="Disable continuous slot-refill batching (use legacy static batches)")
     p.add_argument("--no_paged", action="store_true", help="Disable paged MXFP8 KV cache (use fixed-slab static continuous pool)")
     p.add_argument("--no_pipeline_wasi", action="store_true", help="Disable overlapping CPU WASI grading with GPU generation")
+    p.add_argument("--score_only", action="store_true", help="Skip generation and re-score existing generations.json files")
     p.add_argument("--skip_existing", action="store_true", help="Skip modes whose metrics JSON is already complete")
     p.add_argument("--wasi_workers", type=int, default=8)
     return p
@@ -861,12 +1036,22 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main():
     args = build_parser().parse_args()
-    pth = ensure_pth(Path(args.weights))
+    if args.num_samples < 1:
+        raise ValueError(f"--num_samples must be >= 1, got {args.num_samples}")
+    if args.num_samples > 1 and args.temperature <= 0.0 and not args.score_only:
+        raise ValueError("--num_samples > 1 requires --temperature > 0.0")
+    if args.temperature < 0.0:
+        raise ValueError(f"--temperature must be >= 0.0, got {args.temperature}")
+    if not (0.0 < args.top_p <= 1.0):
+        raise ValueError(f"--top_p must be in (0, 1], got {args.top_p}")
+    ks = parse_k(args.k)
+
+    pth = ensure_pth(Path(args.weights)) if not args.score_only else Path(args.weights)
     tok_path = Path(args.tokenizer)
     if not tok_path.is_absolute():
         tok_path = REPO_ROOT / tok_path
     cfg_path = Path(args.config_path) if args.config_path else pth.with_suffix(".json")
-    if not cfg_path.is_file():
+    if not args.score_only and not cfg_path.is_file():
         raise FileNotFoundError(f"Model config JSON not found: {cfg_path}; pass --config_path explicitly")
 
     split_tag = "full1055" if args.split == "full" else "latest175"
@@ -889,24 +1074,30 @@ def main():
         out_dir = Path(f"{args.out_prefix}_{tag}_ctx{ctx}_{split_tag}")
         if args.skip_existing and (out_dir / f"{file_prefix}.metrics.json").is_file():
             print(f"[skip_existing] reusing {out_dir / f'{file_prefix}.metrics.json'}", flush=True)
+        elif args.score_only:
+            score_wasi(out_dir, workers=args.wasi_workers, split=args.split, ks=ks)
         elif pipeline_wasi:
-            with StreamingWasiScorer(args.split, workers=args.wasi_workers) as scorer:
+            with StreamingWasiScorer(args.split, workers=args.wasi_workers, num_samples=args.num_samples, ks=ks) as scorer:
                 inference = run_generation(
                     pth, tok_path, cfg_path, out_dir,
                     thinking=thinking, context=ctx, batch_size=bsz,
-                    split=args.split, continuous=continuous, paged=paged, scorer=scorer,
+                    split=args.split, num_samples=args.num_samples,
+                    temperature=args.temperature, top_p=args.top_p, seed=args.seed,
+                    continuous=continuous, paged=paged, scorer=scorer,
                 )
                 scorer.finish(out_dir, inference)
         else:
             run_generation(
                 pth, tok_path, cfg_path, out_dir,
                 thinking=thinking, context=ctx, batch_size=bsz,
-                split=args.split, continuous=continuous, paged=paged,
+                split=args.split, num_samples=args.num_samples,
+                temperature=args.temperature, top_p=args.top_p, seed=args.seed,
+                continuous=continuous, paged=paged,
             )
-            score_wasi(out_dir, workers=args.wasi_workers, split=args.split)
+            score_wasi(out_dir, workers=args.wasi_workers, split=args.split, ks=ks)
         mode_dirs[m] = out_dir
 
-    write_union_summary(args.out_prefix, mode_dirs, split=args.split)
+    write_union_summary(args.out_prefix, mode_dirs, split=args.split, num_samples=args.num_samples)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -17,8 +17,15 @@ pub struct V3Item {
     pub tokens: usize,
     pub reasoning_tokens: usize,
     pub problem_hash: u64,
+    pub payload_hash: u64,
     pub priority: u64,
     pub payload: String,
+    /// Optional assistant answer content queued for Python 3 AST validation (cleared after check).
+    pub ast_content: Option<String>,
+    /// Optional CommitPackFT `old_contents` queued for Python 3 AST validation (cleared after check).
+    pub ast_old_code: Option<String>,
+    /// True for competitive coding lanes where the LAST fenced block must be valid Python.
+    pub ast_strict_last: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -340,6 +347,7 @@ fn select_subset(
     global_max_per_prob: usize,
     lane_prob_counts: &mut HashMap<u64, usize>,
     global_prob_counts: &mut HashMap<u64, usize>,
+    used_payloads: &mut HashSet<u64>,
     selected_out: &mut Vec<V3Item>,
     allow_repeat: usize,
 ) -> usize {
@@ -354,11 +362,16 @@ fn select_subset(
                 break;
             }
             if !it.is_authored_anchor {
+                // Hard exact-payload dedup across ALL non-anchor lanes and top-up passes!
+                if used_payloads.contains(&it.payload_hash) {
+                    continue;
+                }
                 let lc = lane_prob_counts.get(&it.problem_hash).copied().unwrap_or(0);
                 let gc = global_prob_counts.get(&it.problem_hash).copied().unwrap_or(0);
                 if lc >= max_per_prob || gc >= global_max_per_prob {
                     continue;
                 }
+                used_payloads.insert(it.payload_hash);
                 *lane_prob_counts.entry(it.problem_hash).or_insert(0) += 1;
                 *global_prob_counts.entry(it.problem_hash).or_insert(0) += 1;
             }
@@ -394,6 +407,7 @@ pub fn select_and_write(
     }
 
     let mut global_prob_counts: HashMap<u64, usize> = HashMap::new();
+    let mut used_payloads: HashSet<u64> = HashSet::new();
     let mut selected: Vec<V3Item> = Vec::new();
     let mut lane_stats = serde_json::Map::new();
 
@@ -422,6 +436,7 @@ pub fn select_and_write(
                 global_max_per_prob,
                 &mut lane_prob_counts,
                 &mut global_prob_counts,
+                &mut used_payloads,
                 &mut selected,
                 rule.allow_repeat,
             );
@@ -432,10 +447,11 @@ pub fn select_and_write(
                 global_max_per_prob,
                 &mut lane_prob_counts,
                 &mut global_prob_counts,
+                &mut used_payloads,
                 &mut selected,
                 rule.allow_repeat,
             );
-            // If one half under-supplied, top up from the other half so total lane budget stays intact
+            // If one half under-supplied, top up from remaining unseen items in the other half
             if used_toks < rule.target_tokens {
                 let rem = rule.target_tokens - used_toks;
                 used_toks += select_subset(
@@ -445,6 +461,7 @@ pub fn select_and_write(
                     global_max_per_prob,
                     &mut lane_prob_counts,
                     &mut global_prob_counts,
+                    &mut used_payloads,
                     &mut selected,
                     rule.allow_repeat,
                 );
@@ -460,6 +477,7 @@ pub fn select_and_write(
                 global_max_per_prob,
                 &mut lane_prob_counts,
                 &mut global_prob_counts,
+                &mut used_payloads,
                 &mut selected,
                 rule.allow_repeat,
             );
@@ -471,11 +489,12 @@ pub fn select_and_write(
                 global_max_per_prob,
                 &mut lane_prob_counts,
                 &mut global_prob_counts,
+                &mut used_payloads,
                 &mut selected,
                 rule.allow_repeat,
             );
             used_toks = fn_used + stdio_used;
-            // If stdio was short, allow fn to top up the remainder
+            // If stdio was short, allow remaining unseen fn items to top up the remainder
             if used_toks < rule.target_tokens {
                 let rem2 = rule.target_tokens - used_toks;
                 used_toks += select_subset(
@@ -485,6 +504,7 @@ pub fn select_and_write(
                     global_max_per_prob,
                     &mut lane_prob_counts,
                     &mut global_prob_counts,
+                    &mut used_payloads,
                     &mut selected,
                     rule.allow_repeat,
                 );
@@ -497,6 +517,7 @@ pub fn select_and_write(
                 global_max_per_prob,
                 &mut lane_prob_counts,
                 &mut global_prob_counts,
+                &mut used_payloads,
                 &mut selected,
                 rule.allow_repeat,
             );

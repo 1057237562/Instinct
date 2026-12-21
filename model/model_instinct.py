@@ -600,7 +600,11 @@ class InstinctModel(nn.Module):
                 past_key_values = None  # legacy HF cache objects are not ours
             past_key_values = past_key_values or [None] * len(self.layers)
             start_pos = past_key_values[0][0].shape[1] if past_key_values[0] is not None else 0
-        hidden_states = self.dropout(self.embed_tokens(input_ids))
+        fused_embed = None if self.training else getattr(self, "_fused_embed_w", None)
+        if fused_embed is not None:
+            hidden_states = self.dropout(F.embedding(input_ids, fused_embed))
+        else:
+            hidden_states = self.dropout(self.embed_tokens(input_ids))
         if self.residual_type == "mhc":
             hidden_states = hidden_states.unsqueeze(2).expand(-1, -1, self.config.hc_mult, -1).contiguous()
         elif self.residual_type == "attnres":
@@ -801,7 +805,11 @@ class InstinctForCausalLM(PreTrainedModel, GenerationMixin):
 
         def _compute_logits(hidden_states):
             slice_indices = slice(-logits_to_keep, None) if isinstance(logits_to_keep, int) else logits_to_keep
-            return self.lm_head(hidden_states[:, slice_indices, :])
+            sliced = hidden_states[:, slice_indices, :]
+            fused_lm = None if self.training else getattr(self, "_fused_lm_head_w", None)
+            if fused_lm is not None:
+                return F.linear(sliced.to(fused_lm.dtype), fused_lm)
+            return self.lm_head(sliced)
 
         # Refresh the inference MoE weight stacks here, in eager Python: the
         # version-counter checks that keep the stacks valid cannot run inside the

@@ -19,8 +19,11 @@
       <button id="search" data-icon="search">Search chats <kbd>Ctrl K</kbd></button>
       <button id="tools" data-icon="tools">Agent tools</button>
     </nav>
-    <div class="section">Recent</div>
-    <div id="recent"></div>
+    <div class="chat-filters" role="group" aria-label="Chat list">
+      <button id="recent" aria-pressed="true" aria-controls="chatList">Recent</button>
+      <button id="archived" aria-pressed="false" aria-controls="chatList">Archived <span id="archiveCount"></span></button>
+    </div>
+    <div id="chatList"></div>
     <div class="side-bottom">
       <button id="settings" data-icon="settings">Settings</button>
       <button id="runtime" title="Manage local models">
@@ -114,13 +117,14 @@
     <input id="rename" maxlength="90" aria-label="Chat name">
     <div class="row">
       <button id="delete" class="danger" data-icon="trash">Delete</button>
+      <button id="archive"></button>
       <button id="export" data-icon="download">Export</button>
       <span class="spacer"></span><button id="save" class="primary">Rename</button>
     </div>
   </dialog>
-  <dialog id="confirm">
-    <h2>Delete this chat?</h2>
-    <p>This removes the conversation and its attached files from this device.</p>
+  <dialog id="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+    <h2 id="confirmTitle">Delete this chat?</h2>
+    <p id="confirmMessage">This permanently deletes “<strong id="deleteTitle"></strong>” from your chat history. Original files on your device stay intact.</p>
     <div class="row"><span class="spacer"></span><button data-dismiss>Cancel</button><button id="remove" class="danger">Delete chat</button></div>
   </dialog>
   <div id="toast" role="status" hidden></div>

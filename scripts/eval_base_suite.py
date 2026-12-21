@@ -619,12 +619,9 @@ def eval_gsm8k_4shot(
 
 def eval_mbpp_plus_base(model, tokenizer, base_args, out_dir: Path, batch_size: int = 8, workers: int = 8) -> dict:
     t0 = time.monotonic()
-    mbpp_dir = REPO_ROOT / "eval/mbpp-plus/step1776005_sft_full_pass10"
-    if str(mbpp_dir) not in sys.path:
-        sys.path.insert(0, str(mbpp_dir))
-    import score as mbpp_score  # type: ignore
+    from scripts import eval_mbpp_wasi
 
-    tasks = mbpp_score.problems()
+    tasks = eval_mbpp_wasi.load_mbpp_plus_problems()
     jobs = [
         {"task_id": key, "text": prob["prompt"], "index": idx, "entry_point": prob["entry_point"]}
         for idx, (key, prob) in enumerate(tasks.items())
@@ -652,36 +649,16 @@ def eval_mbpp_plus_base(model, tokenizer, base_args, out_dir: Path, batch_size: 
     print(f"[MBPP+ base] Generated {len(raw_rows)} greedy completions in {gen_s:.1f}s; grading in WASI...", flush=True)
 
     t_grade = time.monotonic()
-    sanitize, common, _ = mbpp_score.official_code()
-    references = {row["task_id"]: row["suites"] for row in mbpp_score.read_jsonl(mbpp_score.REFS)}
-    judge = "\n".join((mbpp_score.GUEST_IMPORTS, common, mbpp_score.CHECK_BODY))
+    sanitize, common, _ = eval_mbpp_wasi.load_official_evalplus_code()
+    references = eval_mbpp_wasi.load_mbpp_references()
+    judge = "\n".join((eval_mbpp_wasi.GUEST_IMPORTS, common, eval_mbpp_wasi.CHECK_BODY))
 
     def grade_one(row):
         key = row["task_id"]
         prob = tasks[key]
         cleaned_raw = strip_markdown_unit_tests(row["raw_response"])
         solution = sanitize(cleaned_raw, entrypoint=prob["entry_point"])
-        grades = {}
-        for suite in mbpp_score.SUITES:
-            if suite == "plus" and grades["base"]["result"] != "passed":
-                grades[suite] = {"result": "skipped"}
-                continue
-            if not solution.strip():
-                grades[suite] = {"result": "no code"}
-                continue
-            ref = references[key][suite]
-            streaming = ref.get("streaming", False)
-            ref_code = prob["prompt"] + "\n" + prob["canonical_solution"] if streaming else None
-            payload = [prob["entry_point"], solution, ref["payload"], prob["atol"], ref_code]
-            res = mbpp_score.invoke(judge, payload, ref["deadline"], 16 * 1024, 2048 if streaming else 512)
-            if res.trapped:
-                grades[suite] = {"result": "timed out" if res.trapped == "deadline" else "failed", "error_type": "WASI trap", "message": res.trapped}
-                continue
-            try:
-                diag = json.loads(res.stdout.decode("utf-8").splitlines()[-1])
-            except (ValueError, IndexError):
-                diag = {"result": "failed", "error_type": "guest exit", "message": res.stderr.decode(errors="replace")[-500:]}
-            grades[suite] = diag
+        grades = eval_mbpp_wasi.grade_mbpp_solution(prob, solution, references[key], judge)
         return {"task_id": key, "base": grades["base"]["result"], "plus": grades["plus"]["result"], "grades": grades}
 
     graded = []

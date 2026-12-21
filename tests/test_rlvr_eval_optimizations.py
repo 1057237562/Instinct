@@ -275,3 +275,313 @@ def test_wasi_judge_helpers_and_repetition_detector():
 
     nocode = score_trajectory(dummy_prob, "short thought</think>just prose no fence", thinking=True, reached_cap=False)
     assert nocode["status"] == "no_code" and nocode["reward"] == pytest.approx(-0.30)
+
+
+def test_mixed_precision_fused_embed_lm_head_refresh_and_state_dict(monkeypatch):
+    """Mixed FP32 embed/norms + BF16 hidden trunk (RLVR Muon layout) must share BF16 decode buffer cleanly."""
+    from trainer.trainer_utils import cast_training_parameters
+
+    monkeypatch.setenv("INSTINCT_MUON_BACKEND", "batched")
+    monkeypatch.setenv("INSTINCT_MUON_MANTISSA", "1")
+    model = _tiny_model(77)
+    cast_training_parameters(model, "bf16")
+    assert model.model.embed_tokens.weight.dtype == torch.float32
+    assert model.model.layers[0].self_attn.q_proj.weight.dtype == torch.bfloat16
+    orig_keys = set(model.state_dict().keys())
+
+    model.eval()
+    x = torch.randint(0, 128, (2, 10))
+    with torch.no_grad():
+        # Reference pure BF16 forward
+        ref_model = _tiny_model(77)
+        ref_model.to(torch.bfloat16).eval()
+        ref_logits = ref_model(x).logits.float()
+
+    install_fused_decode_projections(model)
+    assert hasattr(model.model, "_fused_embed_w") and model.model._fused_embed_w.dtype == torch.bfloat16
+    assert hasattr(model, "_fused_lm_head_w") and model._fused_lm_head_w is model.model._fused_embed_w
+    assert set(model.state_dict().keys()) == orig_keys
+
+    emb_ptr = model.model._fused_embed_w.data_ptr()
+    with torch.no_grad():
+        got_logits = model(x).logits.float()
+    assert got_logits.shape == ref_logits.shape
+    assert torch.max(torch.abs(got_logits - ref_logits)).item() < 0.05
+
+    with torch.no_grad():
+        model.model.embed_tokens.weight.add_(0.1)
+    refresh_fused_decode_projections(model)
+    assert model.model._fused_embed_w.data_ptr() == emb_ptr
+    assert torch.max(
+        torch.abs(model.model._fused_embed_w.float() - model.model.embed_tokens.weight.to(torch.bfloat16).float())
+    ).item() == 0.0
+
+    # Training mode must bypass _fused_embed_w / _fused_lm_head_w and keep FP32 embed_tokens
+    model.train()
+    assert model.model.embed_tokens.weight.dtype == torch.float32
+
+
+def test_packed_rlvr_fixed_buckets_and_ppo_epochs_parity():
+    """Fixed-bucket packed DAPO with explicit old_logps must match sequential unpacked backward."""
+    from trainer.train_code_rlvr import fixed_bucket_lens
+
+    assert fixed_bucket_lens(8192) == (4096, 8192)
+    assert fixed_bucket_lens(16384) == (4096, 8192, 16384)
+
+    trajs = [
+        ([3, 7, 11, 15], [21, 25, 29, 33, 37], 1.0),
+        ([4, 8, 12], [18, 22, 26], -0.25),
+        ([5, 9, 13, 17, 19], [31, 35, 39, 43], 0.7071),
+    ]
+    total_comp = sum(len(c) for _, c, _ in trajs)
+    m_ref = _tiny_model(55)
+    m_pack = _tiny_model(55)
+    blocks = pack_trajectories(trajs, max_pack_tokens=32)
+
+    m_pack.eval()
+    old_lps = compute_packed_old_logps(
+        m_pack, blocks, len(trajs), chunk_size=4, pad_id=0, pad_multiple=16,
+        device="cpu", fixed_buckets=(32,),
+    )
+    # Perturb weights slightly so ratio != 1.0 and clipping exercises both branches
+    with torch.no_grad():
+        for p1, p2 in zip(m_ref.parameters(), m_pack.parameters()):
+            p1.add_(0.02)
+            p2.add_(0.02)
+
+    m_ref.train()
+    m_ref.zero_grad()
+    ref_loss = 0.0
+    for idx, (p_ids, c_ids, adv) in enumerate(trajs):
+        full = torch.tensor([p_ids + c_ids], dtype=torch.long)
+        lp, _ = chunked_token_logps(m_ref, full, len(p_ids), chunk_size=4, pad_id=0, pad_multiple=16)
+        lp = lp.squeeze(0)
+        ratio = torch.exp((lp - old_lps[idx]).clamp(-10.0, 10.0))
+        clipped = torch.clamp(ratio, 0.80, 1.28)
+        scaled = (-torch.minimum(ratio * adv, clipped * adv)).sum() / total_comp
+        scaled.backward()
+        ref_loss += float(scaled.detach().item())
+
+    m_pack.train()
+    m_pack.zero_grad()
+    pack_loss = 0.0
+    for block in blocks:
+        bl, _, _ = packed_dapo_block_backward(
+            m_pack, block, total_comp,
+            epsilon_low=0.20, epsilon_high=0.28,
+            old_logps_list=old_lps, chunk_size=4, pad_id=0, pad_multiple=16,
+            device="cpu", fixed_buckets=(32,),
+        )
+        pack_loss += bl
+
+    assert abs(pack_loss - ref_loss) < 1e-5
+    for (n1, p1), (n2, p2) in zip(m_ref.named_parameters(), m_pack.named_parameters()):
+        assert torch.max(torch.abs(p1.grad - p2.grad)).item() < 1e-5, f"Grad mismatch on {n1}"
+
+
+def test_sample_next_tokens_dynamic_inv_temp_and_topk():
+    from model.mxfp8_cache import sample_next_tokens
+
+    torch.manual_seed(0)
+    logits = torch.randn(4, 128)
+    u = torch.tensor([[0.1], [0.4], [0.7], [0.95]], dtype=torch.float32)
+    t_val = 0.85
+    inv_t = torch.tensor([1.0 / t_val], dtype=torch.float32)
+
+    s_scalar = sample_next_tokens(logits, temperature=t_val, top_p=0.95, uniform_u=u)
+    s_tensor = sample_next_tokens(logits, temperature=t_val, top_p=0.95, uniform_u=u, inv_temp_t=inv_t)
+    assert torch.equal(s_scalar, s_tensor)
+
+    top5_sets = [set(torch.topk(logits[i], 5).indices.tolist()) for i in range(4)]
+    s_topk = sample_next_tokens(logits, temperature=t_val, top_p=0.95, top_k=5, uniform_u=u, inv_temp_t=inv_t)
+    for i in range(4):
+        assert int(s_topk[i].item()) in top5_sets[i]
+
+
+def test_dapo_centered_advantages_and_overlong_shaping():
+    from trainer.train_code_rlvr import build_rlvr_step_trajectories
+
+    # 2 problems x 4 rollouts:
+    # Problem 0: 1 clean short pass, 1 clean overlong pass, 1 wrong closed, 1 looping unclosed
+    # Problem 1: 4/4 all-pass (must be skipped by boundary filter)
+    gens = [
+        ([1, 2], [10] * 20, False),
+        ([1, 2], [10] * 98, False),  # in last 15% of max_new_tokens=100 -> soft overlong penalty
+        ([1, 2], [10] * 30, False),
+        ([1, 2], [10] * 50, True),
+        ([3, 4], [11] * 10, False),
+        ([3, 4], [11] * 10, False),
+        ([3, 4], [11] * 10, False),
+        ([3, 4], [11] * 10, False),
+    ]
+    scored = [
+        {"passed": True, "status": "passed", "rep_ratio": 0.96},
+        {"passed": True, "status": "passed", "rep_ratio": 0.95},
+        {"passed": False, "status": "failed", "rep_ratio": 0.92},
+        {"passed": False, "status": "unclosed_think", "rep_ratio": 0.55},
+        {"passed": True, "status": "passed", "rep_ratio": 0.98},
+        {"passed": True, "status": "passed", "rep_ratio": 0.98},
+        {"passed": True, "status": "passed", "rep_ratio": 0.98},
+        {"passed": True, "status": "passed", "rep_ratio": 0.98},
+    ]
+    active, rates = build_rlvr_step_trajectories(
+        gens,
+        scored,
+        problems_per_step=2,
+        num_generations=4,
+        max_total_len=256,
+        neg_ratio=0.85,
+        skip_all_pass=True,
+        per_problem_norm=True,
+        advantage_mode="dapo_centered",
+        max_new_tokens=100,
+        overlong_buffer_frac=0.15,
+        overlong_penalty=0.25,
+    )
+    assert rates == [0.5, 1.0]
+    # Problem 1 all-pass skipped -> only Problem 0's 4 rollouts remain
+    assert len(active) == 4
+    adv_by_len = {len(c): adv for _, c, adv in active}
+    assert adv_by_len[20] > adv_by_len[98] > 0.0  # short clean pass outranks overlong pass
+    assert adv_by_len[30] < 0.0  # wrong closed answer gets negative advantage (true GRPO/DAPO)
+    assert adv_by_len[50] < adv_by_len[30]  # looping unclosed penalized harder than clean wrong answer
+
+
+def test_packed_rlvr_differentiable_entropy_and_minibatches():
+    from trainer.train_code_rlvr import _run_policy_update
+
+    trajs = [
+        ([3, 7, 11], [21, 25, 29, 33], 0.8),
+        ([4, 8, 12], [18, 22, 26], -0.4),
+        ([5, 9, 13], [31, 35, 39, 43], 0.6),
+        ([6, 10, 14], [14, 16, 20], -0.3),
+    ]
+    total_comp = sum(len(c) for _, c, _ in trajs)
+    ent_coef = 0.05
+
+    m_ref = _tiny_model(77)
+    m_pack = _tiny_model(77)
+    blocks = pack_trajectories(trajs, max_pack_tokens=32)
+
+    m_ref.train()
+    m_ref.zero_grad()
+    ref_loss = 0.0
+    for p_ids, c_ids, adv in trajs:
+        full = torch.tensor([p_ids + c_ids], dtype=torch.long)
+        lp, ent = chunked_token_logps(
+            m_ref, full, len(p_ids), chunk_size=4, pad_id=0, pad_multiple=16, need_ent_grad=True
+        )
+        lp = lp.squeeze(0)
+        ent = ent.squeeze(0)
+        ratio = torch.exp((lp - lp.detach()).clamp(-10.0, 10.0))
+        clipped = torch.clamp(ratio, 0.80, 1.28)
+        scaled = (-torch.minimum(ratio * adv, clipped * adv) - ent_coef * ent).sum() / total_comp
+        scaled.backward()
+        ref_loss += float(scaled.detach().item())
+
+    m_pack.train()
+    m_pack.zero_grad()
+    pack_loss = 0.0
+    for block in blocks:
+        bl, _, _ = packed_dapo_block_backward(
+            m_pack, block, total_comp,
+            epsilon_low=0.20, epsilon_high=0.28,
+            old_logps_list=None, chunk_size=4, pad_id=0, pad_multiple=16,
+            device="cpu", entropy_coef=ent_coef,
+        )
+        pack_loss += bl
+
+    assert abs(pack_loss - ref_loss) < 1e-5
+    for (n1, p1), (n2, p2) in zip(m_ref.named_parameters(), m_pack.named_parameters()):
+        assert torch.max(torch.abs(p1.grad - p2.grad)).item() < 1e-5, f"Ent grad mismatch on {n1}"
+
+    # Verify multi-minibatch update executes cleanly and modifies weights
+    m_mb = _tiny_model(77)
+    w_before = m_mb.lm_head.weight.detach().clone()
+    opt = torch.optim.AdamW(m_mb.parameters(), lr=1e-2)
+    loss_v, ent_v, _ = _run_policy_update(
+        m_mb, opt, trajs,
+        ppo_epochs=1, epsilon_low=0.20, epsilon_high=0.28,
+        pack_update_tokens=32, pad_id=0, chunk_size=4,
+        ppo_minibatches=2, entropy_coef=0.02, device="cpu", shuffle_seed=123,
+    )
+    assert np.isfinite(loss_v) and ent_v > 0.0
+    assert not torch.equal(w_before, m_mb.lm_head.weight)
+
+
+def test_mgpo_frontier_curriculum_weights_and_check_guest():
+    import random as _rnd
+    from trainer.train_code_rlvr import sample_rlvr_batch
+    from scripts.wasi_lcb_judge import judge_code_wasi
+
+    frontier_p = {"id": "p_front"}
+    mastered_p = {"id": "p_easy"}
+    stats = {"p_front": [16, 8], "p_easy": [16, 16]}
+    rng = _rnd.Random(42)
+    picks = [
+        sample_rlvr_batch(
+            rng, [([frontier_p, mastered_p], 1.0)], 1, curriculum_mode="mgpo", prob_stats=stats
+        )[0]["id"]
+        for _ in range(200)
+    ]
+    assert picks.count("p_front") > 160
+
+    lc_prob = {
+        "inputs": [],
+        "outputs": [],
+        "test_prelude": "from typing import List\n",
+        "test_code": "def check(candidate):\n    assert candidate([2, 7], 9) == [0, 1]\n",
+        "entry_point": "Solution().twoSum",
+    }
+    ok_code = "class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        return [0, 1]\n"
+    bad_code = "class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        return [1, 1]\n"
+    assert judge_code_wasi(lc_prob, ok_code, timeout_s=3)["passed"] is True
+    assert judge_code_wasi(lc_prob, bad_code, timeout_s=3)["passed"] is False
+
+
+def test_dapo_overlong_filtering_and_length_norm_neg():
+    """DAPO Overlong Filtering masks non-loop cap truncations while still penalizing loops,
+    and length_norm_neg equalizes total negative mass across short vs long failed traces."""
+    from trainer.train_code_rlvr import build_rlvr_step_trajectories
+
+    gens = [
+        ([1, 2], [10] * 10, False),   # clean pass
+        ([1, 2], [11] * 80, True),    # non-looping cap truncation (must be masked!)
+        ([1, 2], [12] * 60, True),    # looping cap truncation (must still be penalized!)
+        ([1, 2], [13] * 20, False),   # short wrong code
+    ]
+    scored = [
+        {"passed": True, "rep_ratio": 0.96, "status": "passed"},
+        {"passed": False, "rep_ratio": 0.94, "status": "unclosed_think"},
+        {"passed": False, "rep_ratio": 0.55, "status": "unclosed_think"},
+        {"passed": False, "rep_ratio": 0.95, "status": "failed"},
+    ]
+    trajs, _ = build_rlvr_step_trajectories(
+        gens, scored, problems_per_step=1, num_generations=4, max_total_len=200,
+        neg_ratio=1.0, advantage_mode="dapo_centered",
+        mask_truncated_nonloop=True, length_norm_neg=True,
+    )
+    # Non-looping cap truncation (token 11) must be completely excluded!
+    comp_tokens = [c[0] for _, c, _ in trajs]
+    assert 10 in comp_tokens
+    assert 11 not in comp_tokens
+    assert 12 in comp_tokens
+    assert 13 in comp_tokens
+
+    # Test equal negative mass on equal-reward short vs long failed traces under length_norm_neg=True
+    gens2 = [
+        ([1, 2], [10] * 10, False),
+        ([1, 2], [20] * 10, False),  # short wrong (r=0)
+        ([1, 2], [30] * 50, False),  # 5x longer wrong (r=0)
+    ]
+    scored2 = [
+        {"passed": True, "rep_ratio": 0.96, "status": "passed"},
+        {"passed": False, "rep_ratio": 0.95, "status": "failed"},
+        {"passed": False, "rep_ratio": 0.95, "status": "failed"},
+    ]
+    trajs2, _ = build_rlvr_step_trajectories(
+        gens2, scored2, problems_per_step=1, num_generations=3, max_total_len=200,
+        neg_ratio=1.0, advantage_mode="dapo_centered", length_norm_neg=True,
+    )
+    neg_masses = {c[0]: abs(w) * len(c) for _, c, w in trajs2 if w < 0}
+    assert abs(neg_masses[20] - neg_masses[30]) < 1e-6

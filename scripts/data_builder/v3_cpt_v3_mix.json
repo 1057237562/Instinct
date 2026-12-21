@@ -1,0 +1,33 @@
+{
+  "description": "Instinct V3 3.0B CPT v3 verified corpus: 0 raw L2 GitHub Python, 0 long_non_cot_16k, 100% AST-valid Python across verified & python_long lanes, dual-holdout decontaminated (holdouts_v3 + holdouts_v3_sft), S1/S2/SFT/RLVR zero-overlap, H4-H6 normalized, exact 3,000,000,000 model_v3 tokens.",
+  "budget": 3000000000,
+  "verified": {
+    "v3_oci_direct_fn": 95000000,
+    "v3_oci_algo_ps": 95000000,
+    "v3_oci_gen_ps": 120000000,
+    "v3_codeio_exec": 205000000,
+    "v3_codeio_selfcorr": 41000000,
+    "v3_infinibyte_concise": 135000000,
+    "v3_infinibyte_long": 230000000,
+    "v3_synthetic2_concise": 6000000,
+    "v3_synthetic2_long": 20000000,
+    "v3_hardtests_py": 5000000,
+    "v3_acecode_repair": 8000000
+  },
+  "existing": {
+    "python_algo": 360000000,
+    "python_function": 600000000,
+    "python_test": 80000000,
+    "python_long": 50000000,
+    "math_discrete": 260000000,
+    "math_exercise": 100000000,
+    "math_numina": 80000000,
+    "math_long": 150000000,
+    "english": 125000000,
+    "english_long": 25000000,
+    "wikipedia": 75000000,
+    "cosmopedia": 60000000,
+    "chinese": 35000000,
+    "chinese_long": 40000000
+  }
+}

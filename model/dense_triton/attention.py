@@ -118,10 +118,11 @@ def forward(Q, K, V, MASK, O, LSE, seed, offset, SEQ: tl.constexpr, HQ: tl.const
     denom = tl.full((BM,), 0, tl.float32)
     acc = tl.full((BM, BD), 0, tl.float32)
     begin = 0
-    if PACKED and PACKED_SKIP:
-        # Packed metadata stores the contiguous document's start offset.
-        documents=tl.load(MASK+batch*SEQ+m,m<SEQ,-1)
-        begin=(tl.min(tl.where((m<SEQ)&(documents>=0),documents,SEQ),0)//BN*BN).to(tl.int32)
+    if HAS_MASK and PACKED:
+        query_doc = tl.load(MASK + batch * SEQ + m, m < SEQ, other=-1)
+        if PACKED_SKIP:
+            # Packed metadata stores the contiguous document's start offset.
+            begin = (tl.min(tl.where((m < SEQ) & (query_doc >= 0), query_doc, SEQ), 0) // BN * BN).to(tl.int32)
     for start in range(begin, tl.minimum((tl.program_id(0) + 1) * BM, SEQ), BN):
         nn = start + n
         ko = ((batch * SEQ + nn[None, :]) * HKV + kh) * DIM + d[:, None]
@@ -132,7 +133,6 @@ def forward(Q, K, V, MASK, O, LSE, seed, offset, SEQ: tl.constexpr, HQ: tl.const
         if HAS_MASK:
             valid = tl.load(MASK + batch * SEQ + nn, nn < SEQ, other=0)
             if PACKED:
-                query_doc = tl.load(MASK + batch * SEQ + m, m < SEQ, other=-1)
                 allowed = allowed & (query_doc[:, None] == valid[None, :]) & (query_doc[:, None] >= 0)
             else:
                 allowed = allowed & (valid[None, :] != 0)
@@ -193,9 +193,10 @@ def backward_q(Q, K, V, MASK, O, LSE, DO, DQ, seed, offset, SEQ: tl.constexpr,
     lse = tl.load(LSE + (batch * HQ + qh) * SEQ + m, m < SEQ, other=float("inf"))
     dq = tl.full((BM, BD), 0, tl.float32)
     begin = 0
-    if PACKED and PACKED_SKIP:
-        documents=tl.load(MASK+batch*SEQ+m,m<SEQ,-1)
-        begin=(tl.min(tl.where((m<SEQ)&(documents>=0),documents,SEQ),0)//BN*BN).to(tl.int32)
+    if HAS_MASK and PACKED:
+        query_doc = tl.load(MASK + batch * SEQ + m, m < SEQ, other=-1)
+        if PACKED_SKIP:
+            begin = (tl.min(tl.where((m < SEQ) & (query_doc >= 0), query_doc, SEQ), 0) // BN * BN).to(tl.int32)
     for start in range(begin, tl.minimum((tl.program_id(0) + 1) * BM, SEQ), BN):
         nn = start + n
         ko = ((batch * SEQ + nn[None, :]) * HKV + kh) * DIM + d[:, None]
@@ -206,7 +207,6 @@ def backward_q(Q, K, V, MASK, O, LSE, DO, DQ, seed, offset, SEQ: tl.constexpr,
         if HAS_MASK:
             valid = tl.load(MASK + batch * SEQ + nn, nn < SEQ, other=0)
             if PACKED:
-                query_doc = tl.load(MASK + batch * SEQ + m, m < SEQ, other=-1)
                 allowed = allowed & (query_doc[:, None] == valid[None, :]) & (query_doc[:, None] >= 0)
             else:
                 allowed = allowed & (valid[None, :] != 0)
@@ -223,7 +223,21 @@ def backward_q(Q, K, V, MASK, O, LSE, DO, DQ, seed, offset, SEQ: tl.constexpr,
 
 
 @triton.jit
-def backward_kv(Q, K, V, MASK, O, LSE, DO, DK, DV, seed, offset, SEQ: tl.constexpr,
+def packed_doc_ends(MASK, DOC_ENDS, SEQ: tl.constexpr, BLOCK: tl.constexpr = 256):
+    """Record each contiguous packed document's exclusive end at DOC_ENDS[batch, doc_start]."""
+    batch = tl.program_id(1)
+    pos = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    valid = pos < SEQ
+    base = batch.to(tl.int64) * SEQ
+    doc = tl.load(MASK + base + pos, valid, -1)
+    next_doc = tl.load(MASK + base + pos + 1, pos + 1 < SEQ, -1)
+    is_end = valid & (doc >= 0) & (doc < SEQ) & (doc != next_doc)
+    safe_doc = tl.where(is_end, doc, 0)
+    tl.store(DOC_ENDS + base + safe_doc, (pos + 1).to(tl.int32), is_end)
+
+
+@triton.jit
+def backward_kv(Q, K, V, MASK, DOC_ENDS, O, LSE, DO, DK, DV, seed, offset, SEQ: tl.constexpr,
                 HQ: tl.constexpr, HKV: tl.constexpr, DIM: tl.constexpr,
                 SCALE: tl.constexpr, HAS_MASK: tl.constexpr, DROPOUT: tl.constexpr = 0.,
                 BM: tl.constexpr = 32, BN: tl.constexpr = 32, BD: tl.constexpr = 128,
@@ -251,10 +265,10 @@ def backward_kv(Q, K, V, MASK, O, LSE, DO, DK, DV, seed, offset, SEQ: tl.constex
     dv = tl.full((BN, BD), 0, tl.float32)
     end = SEQ
     if PACKED and PACKED_SKIP:
-        last_doc=tl.max(tl.where(valid,key_doc,-1),0)
-        positions=tl.arange(0,triton.next_power_of_2(SEQ))
-        documents=tl.load(MASK+batch*SEQ+positions,positions<SEQ,-1)
-        end=tl.max(tl.where((positions<SEQ)&(documents==last_doc)&(last_doc>=0),positions+1,0),0).to(tl.int32)
+        last_doc = tl.max(tl.where(valid, key_doc, -1), 0)
+        has_doc = (last_doc >= 0) & (last_doc < SEQ)
+        safe_last = tl.where(has_doc, last_doc, 0)
+        end = tl.load(DOC_ENDS + batch.to(tl.int64) * SEQ + safe_last, has_doc, 0).to(tl.int32)
     for group in range(1 if SPLIT_GROUP else HQ // HKV):
         if SPLIT_GROUP:qh=head
         else:qh = kh * (HQ // HKV) + group

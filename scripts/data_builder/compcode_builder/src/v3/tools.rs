@@ -1,10 +1,12 @@
 use regex::Regex;
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::sync::OnceLock;
 
 use super::quality::{
-    check_reasoning_quality, has_malformed_think_tag, sanitize_crlf, strip_leading_empty_think,
-    IdentityFilter,
+    check_reasoning_quality, has_content_repetition, has_editorial_leak, has_malformed_think_tag,
+    has_special_token_or_corrupt, has_unclosed_code_fence, has_unrequested_cjk_leak, sanitize_crlf,
+    strip_leading_empty_think, IdentityFilter,
 };
 
 fn tool_call_re() -> &'static Regex {
@@ -89,7 +91,24 @@ pub fn convert_hermes_tool_conversation(
         }
     }
     let tools_json = tools_str?;
-    if identity.is_contaminated(&tools_json, false) {
+    if identity.is_contaminated(&tools_json, false) || has_special_token_or_corrupt(&tools_json) {
+        return None;
+    }
+
+    // Collect declared function names so undeclared hallucinated tool_calls are rejected.
+    let mut declared_tools: HashSet<String> = HashSet::new();
+    if let Ok(Value::Array(arr)) = serde_json::from_str::<Value>(&tools_json) {
+        for item in arr {
+            if let Some(n) = item
+                .get("function")
+                .and_then(|f| f.get("name"))
+                .and_then(|x| x.as_str())
+            {
+                declared_tools.insert(n.to_string());
+            }
+        }
+    }
+    if declared_tools.is_empty() {
         return None;
     }
 
@@ -101,9 +120,12 @@ pub fn convert_hermes_tool_conversation(
     }));
 
     let mut has_any_thinking = false;
+    let mut has_any_nothink_asst = false;
     let mut has_any_tool_call = false;
     let mut max_rc_chars = 0usize;
     let mut first_user = String::new();
+    let mut prev_role: &'static str = "system";
+    let mut pending_tool_calls: usize = 0;
 
     for (raw_role, raw_val) in turns {
         let role_l = raw_role.trim().to_lowercase();
@@ -121,6 +143,12 @@ pub fn convert_hermes_tool_conversation(
 
         match role_l.as_str() {
             "human" | "user" => {
+                if prev_role == "user" {
+                    return None;
+                }
+                if has_special_token_or_corrupt(&val) {
+                    return None;
+                }
                 if first_user.is_empty() {
                     first_user = val.clone();
                 }
@@ -128,14 +156,25 @@ pub fn convert_hermes_tool_conversation(
                     "role": "user",
                     "content": val,
                 }));
+                prev_role = "user";
+                pending_tool_calls = 0;
             }
             "tool" | "observation" => {
+                if pending_tool_calls == 0 {
+                    // Reject orphan tool turn with no preceding assistant tool_call
+                    return None;
+                }
                 // Split one or more `<tool_response>...</tool_response>` into individual `tool` messages
                 let mut found = false;
+                let mut emitted = 0usize;
                 for cap in tool_resp_re().captures_iter(&val) {
                     let inner = cap[1].trim();
                     if !inner.is_empty() {
+                        if has_special_token_or_corrupt(inner) {
+                            return None;
+                        }
                         found = true;
+                        emitted += 1;
                         out_msgs.push(json!({
                             "role": "tool",
                             "content": inner,
@@ -143,14 +182,24 @@ pub fn convert_hermes_tool_conversation(
                     }
                 }
                 if !found {
+                    if has_special_token_or_corrupt(&val) {
+                        return None;
+                    }
+                    emitted = 1;
                     // Already unwrapped tool response payload
                     out_msgs.push(json!({
                         "role": "tool",
                         "content": val,
                     }));
                 }
+                pending_tool_calls = pending_tool_calls.saturating_sub(emitted);
+                prev_role = "tool";
             }
             "gpt" | "assistant" => {
+                // Reject consecutive assistant->assistant turns (corrupted multi-conversation merges)
+                if prev_role == "assistant" {
+                    return None;
+                }
                 let mut reasoning: Option<String> = None;
                 let mut remainder = val.as_str();
 
@@ -164,7 +213,11 @@ pub fn convert_hermes_tool_conversation(
                         .unwrap_or(before)
                         .trim();
                     if !rc_raw.is_empty() {
-                        if check_reasoning_quality(rc_raw, false).is_err() {
+                        if check_reasoning_quality(rc_raw, false).is_err()
+                            || has_special_token_or_corrupt(rc_raw)
+                            || has_editorial_leak(rc_raw)
+                            || (!first_user.is_empty() && has_unrequested_cjk_leak(&first_user, rc_raw))
+                        {
                             return None;
                         }
                         max_rc_chars = max_rc_chars.max(rc_raw.len());
@@ -177,6 +230,9 @@ pub fn convert_hermes_tool_conversation(
                     if remainder.contains("<think>") {
                         return None;
                     }
+                }
+                if reasoning.is_none() {
+                    has_any_nothink_asst = true;
                 }
 
                 // Extract all `<tool_call>...</tool_call>` blocks
@@ -192,7 +248,7 @@ pub fn convert_hermes_tool_conversation(
                         obj
                     };
                     let name = fn_obj.get("name")?.as_str()?.trim();
-                    if name.is_empty() {
+                    if name.is_empty() || !declared_tools.contains(name) {
                         return None;
                     }
                     let args = fn_obj
@@ -211,11 +267,41 @@ pub fn convert_hermes_tool_conversation(
                 let content_clean = strip_leading_empty_think(
                     &tool_call_re().replace_all(remainder, ""),
                 );
-                if has_malformed_think_tag(&content_clean) {
+                if has_malformed_think_tag(&content_clean)
+                    || has_special_token_or_corrupt(&content_clean)
+                    || has_unclosed_code_fence(&content_clean)
+                    || has_editorial_leak(&content_clean)
+                    || has_content_repetition(&content_clean)
+                    || (!first_user.is_empty() && has_unrequested_cjk_leak(&first_user, &content_clean))
+                {
                     return None;
                 }
                 if content_clean.is_empty() && calls.is_empty() {
                     return None;
+                }
+                // Reject <think>-vs-refusal contradiction: reasoning concludes it will call a tool
+                // yet no tool_call is emitted and content apologizes/refuses!
+                if calls.is_empty() {
+                    if let Some(ref rc) = reasoning {
+                        let cl = content_clean.to_lowercase();
+                        let is_sorry = cl.contains("i'm sorry")
+                            || cl.contains("i cannot")
+                            || cl.contains("i can't")
+                            || cl.contains("unable to");
+                        if is_sorry {
+                            let rcl = rc.to_lowercase();
+                            let planned_call = rcl.contains("function call would be")
+                                || rcl.contains("i will proceed with")
+                                || rcl.contains("let me proceed with")
+                                || rcl.contains("so i'll call")
+                                || rcl.contains("let me call")
+                                || rcl.contains("correct approach is to use")
+                                || rcl.contains("assistant should retrieve");
+                            if planned_call {
+                                return None;
+                            }
+                        }
+                    }
                 }
 
                 let mut msg = serde_json::Map::new();
@@ -226,10 +312,14 @@ pub fn convert_hermes_tool_conversation(
                 }
                 if !calls.is_empty() {
                     has_any_tool_call = true;
+                    pending_tool_calls = calls.len();
                     let tc_str = serde_json::to_string(&calls).ok()?;
                     msg.insert("tool_calls".into(), json!(tc_str));
+                } else {
+                    pending_tool_calls = 0;
                 }
                 out_msgs.push(Value::Object(msg));
+                prev_role = "assistant";
             }
             _ => return None,
         }
@@ -248,18 +338,16 @@ pub fn convert_hermes_tool_conversation(
         out_msgs.pop();
     }
 
-    // Require at least system + user + assistant, valid first user prompt, and matching thinking mode
+    // Require at least system + user + assistant, valid first user prompt, and uniform thinking mode
     if out_msgs.len() < 3 || first_user.is_empty() {
         return None;
     }
-    if expect_thinking && !has_any_thinking {
+    if expect_thinking && (!has_any_thinking || has_any_nothink_asst) {
         return None;
     }
     if !expect_thinking && has_any_thinking {
         return None;
     }
-    // Keep both actual tool-call trajectories and negative/no-tool-needed cases if valid,
-    // but ensure at least one user turn precedes an assistant turn.
     let _ = has_any_tool_call;
 
     Some((out_msgs, has_any_thinking, max_rc_chars, first_user))

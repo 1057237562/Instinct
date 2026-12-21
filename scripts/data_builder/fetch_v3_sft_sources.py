@@ -253,6 +253,87 @@ def build_source_specs() -> list[SourceSpec]:
             local_subdir="rstar_coder",
             selected_paths=(),
         ),
+        # ── Scaled UltraData-SFT-2605 CompCode Waves (May-2026 non-looping CoT) ──
+        # Wave 1 (~21.5 GB): 44 extra no_think/Code shards + 36 stratified think/Code shards
+        # across all 4 compcode blocks (OCR, OCR-2 non-tail, rStar-Coder, OpenCodeInstruct-Reasoning)
+        SourceSpec(
+            group="ultradata_compcode_w1",
+            name="ud_compcode_w1_nothink_code",
+            repo=ud_repo,
+            rev=ud_rev,
+            subpath="data/no_think/Code",
+            local_subdir="ultradata_sft_2605",
+            selected_paths=_evenly_spaced(
+                "data/no_think/Code/Code_no_think_part-",
+                300,
+                3,
+                [4 + 6 * i for i in range(44)],
+            ),
+        ),
+        SourceSpec(
+            group="ultradata_compcode_w1",
+            name="ud_compcode_w1_think_code",
+            repo=ud_repo,
+            rev=ud_rev,
+            subpath="data/think/Code",
+            local_subdir="ultradata_sft_2605",
+            selected_paths=_evenly_spaced(
+                "data/think/Code/Code_think_part-",
+                279,
+                3,
+                [
+                    # Block A: OpenCodeReasoning (incl. high-LeetCode 055..073)
+                    5, 15, 25, 35, 48, 58, 64, 68, 72,
+                    # Block B: OpenCodeReasoning-2 (avoiding repeated 190..212 tail)
+                    78, 88, 98, 108, 118, 128, 134, 146, 158, 170, 182,
+                    # Block C: rStar-Coder (100% Python, hesit p50=0.73)
+                    215, 219, 223, 227, 231, 235, 239, 243, 245, 247,
+                    # Block D: OpenCodeInstruct-Reasoning (100% Python, hesit p50=0.73)
+                    251, 256, 261, 266, 271, 276,
+                ],
+            ),
+        ),
+        # Wave 2 (~21 GB): 36 additional disjoint think/Code shards for Stage 2 deep 14K scale
+        SourceSpec(
+            group="ultradata_compcode_w2",
+            name="ud_compcode_w2_think_code",
+            repo=ud_repo,
+            rev=ud_rev,
+            subpath="data/think/Code",
+            local_subdir="ultradata_sft_2605",
+            selected_paths=_evenly_spaced(
+                "data/think/Code/Code_think_part-",
+                279,
+                3,
+                [
+                    8, 18, 28, 38, 52, 60, 66, 69, 73,
+                    75, 83, 93, 103, 113, 123, 131, 143, 152, 164, 176,
+                    216, 220, 224, 228, 232, 236, 240, 244, 246, 248,
+                    253, 258, 263, 268, 273, 278,
+                ],
+            ),
+        ),
+        # Wave 3 (~26 GB): 50 additional disjoint think/Code shards (heavy fn + rStar + OCI)
+        # Brings total UltraData think/Code coverage to 126 shards (~3.2B+ clean <=14K tokens)
+        SourceSpec(
+            group="ultradata_compcode_w3",
+            name="ud_compcode_w3_think_code",
+            repo=ud_repo,
+            rev=ud_rev,
+            subpath="data/think/Code",
+            local_subdir="ultradata_sft_2605",
+            selected_paths=_evenly_spaced(
+                "data/think/Code/Code_think_part-",
+                279,
+                3,
+                [
+                    3, 12, 22, 32, 42, 50, 56, 61, 63, 65, 67, 71,
+                    74, 81, 86, 95, 105, 115, 125, 137, 149, 155, 161, 167, 173, 179,
+                    213, 214, 217, 218, 221, 222, 225, 226, 229, 230, 233, 234, 237, 238,
+                    250, 252, 254, 255, 257, 260, 264, 267, 270, 274,
+                ],
+            ),
+        ),
     ]
 
 
@@ -518,7 +599,17 @@ def main() -> None:
         "--groups",
         nargs="+",
         default=["holdouts", "tools", "cf_cots"],
-        choices=["holdouts", "tools", "cf_cots", "ultradata_sft", "rstar", "all"],
+        choices=[
+            "holdouts",
+            "tools",
+            "cf_cots",
+            "ultradata_sft",
+            "rstar",
+            "ultradata_compcode_w1",
+            "ultradata_compcode_w2",
+            "ultradata_compcode_w3",
+            "all",
+        ],
         help="Source groups to fetch",
     )
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)

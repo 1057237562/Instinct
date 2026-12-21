@@ -114,7 +114,7 @@ def generate(runtime, request, cancelled, emit):
     messages = agent.prompt_messages(request.get('history', []), request['text'], files, enabled,
                                      min(20, max(0, int(request.get('historySize', 6)))))
     temperature = float(request.get('temperature', .7))
-    budget = min(16384, max(1, int(request.get('maxTokens', 2048))))
+    budget = min(65536, max(1, int(request.get('maxTokens', 2048))))
     stats, calls_left = [], agent.MAX_CALLS
     for turn in range(agent.MAX_ROUNDS + 1):
         if cancelled.is_set():
