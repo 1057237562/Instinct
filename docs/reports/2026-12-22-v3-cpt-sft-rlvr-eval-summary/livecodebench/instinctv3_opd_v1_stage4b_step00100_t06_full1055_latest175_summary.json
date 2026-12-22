@@ -1,0 +1,18 @@
+{
+  "total": 175,
+  "nothink_passed": 32,
+  "nothink_rate": 0.18285714285714286,
+  "think16k_passed": 39,
+  "think16k_rate": 0.22285714285714286,
+  "union_passed": 46,
+  "union_rate": 0.26285714285714284,
+  "union_by_difficulty": {
+    "easy": 35,
+    "medium": 10,
+    "hard": 1
+  },
+  "union_by_platform": {
+    "atcoder": 29,
+    "leetcode": 17
+  }
+}

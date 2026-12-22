@@ -1,6 +1,6 @@
 {
   "weights": "D:\\AI\\Instinct\\out\\opd_v1_stage4b\\instinctv3_opd_v1_stage4b_step00100.pth",
-  "elapsed_s": 36.7,
+  "elapsed_s": 36.6,
   "cases": [
     {
       "name": "identity_en_nothink",
