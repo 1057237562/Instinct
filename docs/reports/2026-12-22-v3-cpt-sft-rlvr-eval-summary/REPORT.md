@@ -87,6 +87,7 @@ RLVR training logs recorded in `eval/`:
 | `rlvr_v2_stage3a_soup50_100` (t=0.6, pass@1) | 32 (`0.1829`) | 34 (`0.1943`) | 41 / 175 | 0.2343 | 32/43, 8/52, 1/80 |
 | `rlvr_v3_stage4a_s25` (`think16k`, t=0.6, test6 slice) | 34 (`0.1943`) | 34 (`0.1943`) | 44 / 175 | 0.2514 | 33/43, 11/52, 0/80 |
 | `rlvr_v3_stage4a_s50` (`think16k`, t=0.6, test6 slice) | 35 (`0.2000`) | 34 (`0.1943`) | 43 / 175 | 0.2457 | 34/43, 9/52, 0/80 |
+| **`opd_v1_stage4b_s25` (`MiniCPM5-2B` Hybrid OPD+RLVR, `think16k`, t=0.6; ALL-TIME `latest175` RECORD) ★★★** | **36 (`0.2057`)** | **43 (`0.2457`) ★★★** (`76.8%` given closure!) | **48 / 175 ★★★** | **0.2743** | **37/43 ★**, **11/52**, 0/80 (AtC **31/112 ★**, LC **17/63**) |
 
 ### Full `release_v6` Split (1,055 tasks)
 
