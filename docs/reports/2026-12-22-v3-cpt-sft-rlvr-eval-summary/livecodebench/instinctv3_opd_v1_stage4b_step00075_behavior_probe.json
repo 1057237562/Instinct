@@ -1,0 +1,60 @@
+{
+  "weights": "D:\\AI\\Instinct\\out\\opd_v1_stage4b\\instinctv3_opd_v1_stage4b_step00075.pth",
+  "elapsed_s": 36.6,
+  "cases": [
+    {
+      "name": "identity_en_nothink",
+      "open_thinking": false,
+      "gen_tokens": 32,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 1.0,
+      "response": "I am Instinct, a language model trained from scratch by L1bra as an independent personal project. I am not affiliated with any commercial organization."
+    },
+    {
+      "name": "identity_zh_nothink",
+      "open_thinking": false,
+      "gen_tokens": 30,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 1.0,
+      "response": "我是 Instinct，一个从头训练的语言模型，由 L1bra 个人独立开发和训练，不隶属于任何商业组织。"
+    },
+    {
+      "name": "math_think",
+      "open_thinking": true,
+      "gen_tokens": 420,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 0.8531,
+      "response": "We are given: \"A train travels 120 km in 1.5 hours, then 180 km in 2.5 hours. What is its average speed for the entire trip in km/h?\"\n\nWe need to compute the average speed for the entire trip. The average speed is total distance divided by total time. So total distance = 120 km + 180 km = 300 km. Total time = 1.5 hours + 2.5 hours = 4 hours. So average speed = 300 km / 4 hours = 75 km/h.\n\nBut wait: The problem says \"average speed for the entire trip\". That is indeed total distance divided by total time. So answer is 75 km/h.\n\nHowever, sometimes average speed might be interpreted as the average of the speeds for each segment? But the problem says \"average speed for the entire trip\", so it's the overall average speed. So answer is 75 km/h.\n\nWe should check if there is any trick: The train travels 120 km in 1.5 hours, then 180 km in 2.5 hours. So total time = 4 hours, total distance = 300 km. So average speed = 75 km/h.\n\nThus the answer is 75.\n</think>\n\nThe total distance traveled is \\(120 \\text{ km} + 180 \\text{ km} = 300 \\text{ km}\\).  \nThe total time taken is \\(1.5 \\text{ hours} + 2.5 \\text{ hours} = 4 \\text{ hours}\\).  \nThe average speed for the entire trip is \\(\\frac{300 \\text{ km}}{4 \\text{ hours}} = 75 \\text{ km/h}\\).\n\nThus, the average speed is \\(75 \\text{ km/h}\\)."
+    },
+    {
+      "name": "direct_nothink",
+      "open_thinking": false,
+      "gen_tokens": 9,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 1.0,
+      "response": "The capital of Japan is Tokyo."
+    },
+    {
+      "name": "tool_call_think",
+      "open_thinking": true,
+      "gen_tokens": 231,
+      "format_ok": true,
+      "tool_ok": true,
+      "unique_5gram": 0.9753,
+      "response": "Okay, the user is asking for the current weather in Tokyo. Let me think about how to get that information. The available tool is get_weather, which takes a city parameter. So I need to call that function with the city set to \"Tokyo\". \n\nWait, the function parameters require an object with a 'city' property. So I need to structure the arguments correctly. The function call should be straightforward. Let me make sure I'm using the correct format. The tool expects a JSON object with the name and arguments. The name is get_weather, and the arguments are an object with 'city' set to 'Tokyo'. \n\nI should also check if there are any other parameters, but the description says the only required parameter is the city. So that's all. Now, I'll construct the tool_call with the correct parameters. The function name is get_weather, and the arguments are the city. That should give the current weather in Tokyo.\n</think>\n\n<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Tokyo\"}}\n</tool_call>"
+    },
+    {
+      "name": "code_think",
+      "open_thinking": true,
+      "gen_tokens": 768,
+      "format_ok": false,
+      "tool_ok": null,
+      "unique_5gram": 0.8926,
+      "response": "Okay, I need to write a Python function called is_palindrome that checks if a string is a palindrome, ignoring case and non-alphanumeric characters. Let's start by understanding what a palindrome is. A palindrome is a string that reads the same forwards and backwards. But here, we have to ignore case and non-alphanumeric characters. So first, I need to process the input string to remove or ignore those characters.\n\nFirst step: process the input string. The function should ignore case, so I should convert the entire string to lowercase (or uppercase) to make the comparison case-insensitive. Then, I need to remove or filter out non-alphanumeric characters. Alphanumeric means letters (a-z, A-Z) and numbers (0-9). So I need to check each character in the string and keep only those that are alphanumeric. How to do that? Maybe using a list comprehension. For each character in s, check if it's alphanumeric. If yes, keep it, else skip. So something like [c.lower() for c in s if c.isalnum()]. Wait, but the original case is ignored, but when we process, we can convert to lowercase. So the processed string would be the lowercase version of the alphanumeric characters.\n\nWait, but the problem says \"ignores case and non-alphanumeric characters\". So the steps are: first, convert the entire string to lowercase (or uppercase) to make the check case-insensitive. Then, filter out any characters that are not alphanumeric. Then, check if the resulting string is a palindrome.\n\nSo the plan is:\n\n1. Preprocess the input string:\n   a. Convert to lowercase (or uppercase) to make the check case-insensitive.\n   b. Remove all non-alphanumeric characters. So, for each character in the original string, check if it's alphanumeric. If yes, keep it (but since we converted to lowercase, maybe we can just check if it's alphanumeric, then convert to lowercase? Or maybe process the original string, then filter, then lowercase.\n\nWait, let's think. Let's take the original string. Let's process each character:\n\nOriginal: \"A man, a plan, a canal: Panama\"\nWe need to ignore non-alphanumeric (like commas, spaces, colon) and case. So the processed string should be \"amanaplanacanalpanama\". Then check if that's a palindrome.\n\nSo the steps for preprocessing:\n\n- Convert the entire string to lowercase (or uppercase) to make the check case-insensitive. Let's choose lowercase.\n- Iterate over each character in the string, and keep only those that are alphanumeric. So, for each c in s:\n   if c.isalnum() is True, then include c.lower() (but since we already converted to lowercase, maybe just c.lower() is redundant, but perhaps better to process the original, then lowercase. Wait, no. Let's see. Let's process the original string, then filter, then convert to lowercase. Because the problem says \"ignores case\", so the case of the original doesn't matter. So:\n\nprocessed = [c.lower() for c in s if c.isalnum()]\n\nWait, but the original string's case is ignored. So for example, if the input is \"A\", then processed is ['a'], which is a palind"
+    }
+  ]
+}
