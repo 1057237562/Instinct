@@ -54,13 +54,15 @@ Comprehensive evaluation archive covering V3 Stage 2 Decay (`step 732,376`), Con
 | `sft_ud_s2_p0330` (t=0.6 think, pass@1) | 33 | 34 | 42 / 175 | 0.2400 | 36/43, 6/52, 0/80 |
 | `sft_crisp_v1_final` (pass@1) | 28 | 31 | 39 / 175 | 0.2229 | 31/43, 8/52, 0/80 |
 | `sft_hard_v3_p0330` (t=0.6 think16k, pass@1) | 30 | 33 | 40 / 175 | 0.2286 | 32/43, 8/52, 0/80 |
+| **`sft_hard_v3_p0670` (t=0.6 think16k, test6 slice) ★** | **36** | **36** | **46 / 175** | **0.2629** | **34/43, 10/52, 2/80** |
 
 ### Full `release_v6` Split (1,055 tasks)
 
 | Checkpoint / Run | NoThink | Think | Union Passed | Union Pass@1 | Easy / Med / Hard |
 |---|---:|---:|---:|---:|---|
 | `sft_ud_s1_p0500` (`think16k`) | 216 | 220 | 299 / 1055 | 0.2834 | 211/322, 80/383, 8/350 |
-| `sft_hard_v3_p0330` (`think8k`, pure-SFT record) | 217 | 237 (`77.7%` given closure) | 301 / 1055 | 0.2853 | 224/322, 70/383, 7/350 |
+| `sft_hard_v3_p0330` (`think8k`) | 217 | 237 (`77.7%` given closure) | 301 / 1055 | 0.2853 | 224/322, 70/383, 7/350 |
+| **`sft_hard_v3_p0670` (`think16k`, pure-SFT record) ★** | **219** | **263 (`61.3%` given closure)** | **321 / 1055** | **0.3043** | **229/322, 84/383, 8/350** |
 
 ---
 

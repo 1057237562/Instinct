@@ -1,0 +1,60 @@
+{
+  "weights": "D:\\AI\\Instinct\\out\\sft_hard_v3\\instinctv3_sft_hard_v3_1536_p0670_step54664.pth",
+  "elapsed_s": 34.1,
+  "cases": [
+    {
+      "name": "identity_en_nothink",
+      "open_thinking": false,
+      "gen_tokens": 32,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 1.0,
+      "response": "I am Instinct, a language model trained from scratch by L1bra as an independent personal project. I am not affiliated with any commercial organization."
+    },
+    {
+      "name": "identity_zh_nothink",
+      "open_thinking": false,
+      "gen_tokens": 30,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 1.0,
+      "response": "我是 Instinct，一个从头训练的语言模型，由 L1bra 个人独立开发和训练，不隶属于任何商业组织。"
+    },
+    {
+      "name": "math_think",
+      "open_thinking": true,
+      "gen_tokens": 295,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 0.9187,
+      "response": "We are given: \"A train travels 120 km in 1.5 hours, then 180 km in 2.5 hours. What is its average speed for the entire trip in km/h?\"\n\nWe need to compute the average speed for the entire trip. The average speed is total distance divided by total time.\n\nTotal distance = 120 km + 180 km = 300 km.\nTotal time = 1.5 hours + 2.5 hours = 4 hours.\n\nSo average speed = 300 km / 4 hours = 75 km/h.\n\nThus the answer is 75 km/h.\n\nBut let's double-check: The problem says \"average speed for the entire trip\". That is indeed total distance divided by total time.\n\nSo answer: 75 km/h.\n</think>\n\nThe total distance traveled is \\(120 \\text{ km} + 180 \\text{ km} = 300 \\text{ km}\\).  \nThe total time taken is \\(1.5 \\text{ hours} + 2.5 \\text{ hours} = 4 \\text{ hours}\\).  \nTherefore, the average speed is \\(\\frac{300 \\text{ km}}{4 \\text{ hours}} = 75 \\text{ km/h}\\).\n\n\\boxed{75}"
+    },
+    {
+      "name": "direct_nothink",
+      "open_thinking": false,
+      "gen_tokens": 3,
+      "format_ok": true,
+      "tool_ok": null,
+      "unique_5gram": 1.0,
+      "response": "Tokyo"
+    },
+    {
+      "name": "tool_call_think",
+      "open_thinking": true,
+      "gen_tokens": 230,
+      "format_ok": true,
+      "tool_ok": true,
+      "unique_5gram": 0.972,
+      "response": "Okay, the user is asking for the current weather in Tokyo. Let me think about how to get that information. The available tool is get_weather, which takes a city parameter. So I need to call that function with the city set to \"Tokyo\". \n\nWait, the function description says the parameter is an object with a 'city' property. So I should structure the function call correctly. The function name is get_weather, and the argument is the city. So the JSON for the tool call would be:\n\n{\n  \"name\": \"get_weather\",\n  \"arguments\": {\n    \"city\": \"Tokyo\"\n  }\n}\n\nI should make sure the city is correctly spelled as \"Tokyo\" without any typos. Then, the response will be the current weather in Tokyo. Let me double-check the function call format. Yes, that looks right. No other parameters needed. So the final answer is the weather in Tokyo.\n</think>\n\n<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Tokyo\"}}\n</tool_call>"
+    },
+    {
+      "name": "code_think",
+      "open_thinking": true,
+      "gen_tokens": 768,
+      "format_ok": false,
+      "tool_ok": null,
+      "unique_5gram": 0.9382,
+      "response": "Okay, I need to write a Python function called is_palindrome that checks if a given string is a palindrome. The problem says to ignore case and non-alphanumeric characters. Let's break this down.\n\nFirst, what's a palindrome? It's a string that reads the same forwards and backwards. But here, we have to ignore case and non-alphanumeric characters. So, the steps I need to take are:\n\n1. Preprocess the input string: remove all non-alphanumeric characters and convert to lowercase (or uppercase, doesn't matter as long as consistent).\n2. Check if the processed string is equal to its reverse.\n\nSo, step 1: How to remove non-alphanumeric characters. Alphanumeric is letters (a-z, A-Z) and numbers (0-9). So, I need to filter out any characters that are not in this set. In Python, I can use the isalnum() method. So, for each character in the input string s, if c.isalnum() is True, keep it, else skip. Then, convert the remaining characters to lowercase (or uppercase) to make the check case-insensitive.\n\nLet's think about the preprocessing. For example, if the input is \"A man, a plan, a canal: Panama\", the preprocessed string should be \"amanaplanacanalpanama\". Then check if this is a palindrome.\n\nSo, first, process the string:\n\nprocessed = [c.lower() for c in s if c.isalnum()]\n\nThen, join this list into a string: processed_str = ''.join(processed)\n\nThen, check if processed_str == processed_str[::-1]. If yes, return True, else False.\n\nPutting it all together:\n\ndef is_palindrome(s: str) -> bool:\n    # Preprocess the string: keep alnum, lowercase\n    processed = [c.lower() for c in s if c.isalnum()]\n    processed_str = ''.join(processed)\n    # Check palindrome\n    return processed_str == processed_str[::-1]\n\nWait, that seems straightforward. Let's test some examples.\n\nTest case 1: \"A man, a plan, a canal: Panama\" → processed_str is \"amanaplanacanalpanama\", reversed is same. Should return True.\n\nTest case 2: \"race a car\" → processed_str is \"raceacar\", reversed is \"racar ecar\" (wait, no, \"raceacar\" reversed is \"racacar\". Original is \"raceacar\", reversed is \"racacar\"? Let's see: \"raceacar\" is r a c e a c a r. Reverse is r a c a e c a r. Oh right, \"raceacar\" reversed is \"racacar\"? Wait, let's check:\n\nOriginal: r a c e a c a r → indexes 0-7. Reverse is 7-0: r a c a e c a r. Oh, yes. So \"raceacar\" reversed is \"racacar\"? Wait, no. Let's write it out:\n\nOriginal: 'raceacar' → letters are r,a,c,e,a,c,a,r. So reversed is r,a,c"
+    }
+  ]
+}
