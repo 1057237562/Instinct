@@ -55,6 +55,7 @@ Comprehensive evaluation archive covering V3 Stage 2 Decay (`step 732,376`), Con
 | `sft_crisp_v1_final` (pass@1) | 28 | 31 | 39 / 175 | 0.2229 | 31/43, 8/52, 0/80 |
 | `sft_hard_v3_p0330` (t=0.6 think16k, pass@1) | 30 | 33 | 40 / 175 | 0.2286 | 32/43, 8/52, 0/80 |
 | **`sft_hard_v3_p0670` (t=0.6 think16k, test6 slice) ★** | **36** | **36** | **46 / 175** | **0.2629** | **34/43, 10/52, 2/80** |
+| `sft_hard_v3_final` (t=0.6 think16k, test6 slice) | 29 | 33 | 38 / 175 | 0.2171 | 30/43, 7/52, 1/80 |
 
 ### Full `release_v6` Split (1,055 tasks)
 
@@ -62,7 +63,8 @@ Comprehensive evaluation archive covering V3 Stage 2 Decay (`step 732,376`), Con
 |---|---:|---:|---:|---:|---|
 | `sft_ud_s1_p0500` (`think16k`) | 216 | 220 | 299 / 1055 | 0.2834 | 211/322, 80/383, 8/350 |
 | `sft_hard_v3_p0330` (`think8k`) | 217 | 237 (`77.7%` given closure) | 301 / 1055 | 0.2853 | 224/322, 70/383, 7/350 |
-| **`sft_hard_v3_p0670` (`think16k`, pure-SFT record) ★** | **219** | **263 (`61.3%` given closure)** | **321 / 1055** | **0.3043** | **229/322, 84/383, 8/350** |
+| `sft_hard_v3_p0670` (`think16k`) | 219 | 263 (`61.3%` given closure) | 321 / 1055 | 0.3043 | 229/322, 84/383, 8/350 |
+| **`sft_hard_v3_final` (`think16k`, pure-SFT record) ★** | 205 | **272 (`63.1%` given closure)** | **323 / 1055** | **0.3062** | **224/322, 91/383, 8/350** |
 
 ---
 
@@ -72,6 +74,7 @@ RLVR training logs recorded in `eval/`:
 - `rlvr_v1_backup/rlvr_metrics.jsonl`: 57 rows (steps 1–55)
 - `rlvr_v2_stage3a_backup/rlvr_metrics.jsonl`: 112 rows (steps 1–108)
 - `rlvr_v2_stage3b_backup/rlvr_metrics.jsonl`: 54 rows (steps 1–52)
+- `rlvr_v3_stage4a_backup/rlvr_metrics.jsonl`: steps 1–79 (`5,741` verified passing traces)
 
 ### `latest175` Split (175 tasks)
 
@@ -82,10 +85,12 @@ RLVR training logs recorded in `eval/`:
 | `rlvr_v2_stage3a_s50` (think pass@10) | — | 55 (`0.3143`, `pass@1=0.1983`, `pass@5=0.2820`) | — | — | — |
 | `rlvr_v2_stage3a_s100` (t=0.6, pass@1) | 36 (`0.2057`) | 32 (`0.1829`) | 42 / 175 | 0.2400 | 33/43, 8/52, 1/80 |
 | `rlvr_v2_stage3a_soup50_100` (t=0.6, pass@1) | 32 (`0.1829`) | 34 (`0.1943`) | 41 / 175 | 0.2343 | 32/43, 8/52, 1/80 |
+| `rlvr_v3_stage4a_s50` (`think16k`, t=0.6, test6 slice) | 35 (`0.2000`) | 34 (`0.1943`) | 43 / 175 | 0.2457 | 34/43, 9/52, 0/80 |
 
 ### Full `release_v6` Split (1,055 tasks)
 
 | Checkpoint / Run | NoThink | Think | Union Passed | Union Pass@1 | Easy / Med / Hard |
 |---|---:|---:|---:|---:|---|
 | `rlvr_v2_stage3a_s50` (`think8k`, t=0.6) | 228 (`0.2161`) | 281 (`0.2664`) | 328 / 1055 | 0.3109 | 226/322, 93/383, 9/350 |
-| **`rlvr_v2_stage3a_s50` (`think16k`, t=0.6) ★** | **228 (`0.2161`)** | **287 (`0.2720`)** | **338 / 1055** | **0.3204** | **231/322, 95/383, 12/350** |
+| **`rlvr_v2_stage3a_s50` (`think16k`, t=0.6) ★** | 228 (`0.2161`) | **287 (`0.2720`)** | **338 / 1055** | **0.3204** | **231/322, 95/383, 12/350** |
+| **`rlvr_v3_stage4a_s50` (`think16k`, t=0.6; new `nothink`/`Med`/`AtC` records) ★** | **236 (`0.2237`) ★** | 285 (`0.2701`) | 335 / 1055 | 0.3175 | 227/322, **97/383 ★**, 11/350 (AtC **183/602 ★**) |
