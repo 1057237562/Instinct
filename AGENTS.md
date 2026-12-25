@@ -618,13 +618,13 @@ Fixed task order & protocols:
     --out_prefix eval/livecodebench/<probe_stem>_release_v6 `
     --modes nothink,think
   ```
-  - Headline pair: **`no-think@4096`** (`--batch_nothink 64`, `--open_thinking 0`) and **`think@8192`**
-    (`--batch_think 48`, `--open_thinking 1`), using zero-copy continuous slot-refill batching on
-    `model/mxfp8_cache.py` (`~2,800 tok/s` sustained on RTX 5070 Ti).
-  - **Full `1,055`-task LCBv6 (`--split full`) MUST ALWAYS evaluate thinking at `8K` context
-    (`--modes nothink,think`, i.e. `no-think@4096` + `think@8192`)** — never run `think16k` on full
-    `1,055`. Optional `think@16384` (`--modes think16k`, `--batch_think16k 24–28`) is reserved for
-    `latest-175` diagnostics only.
+  - **Standard evaluation pair (`latest-175` and `full-1,055`):** **`no-think@4096`**
+    (`--batch_nothink 64–105`, `--open_thinking 0`, `T=0.0`) and **`think@16384`**
+    (`--modes nothink,think16k`, `--batch_think16k 24–28`, `--open_thinking 1`, `T=0.6, top_p=0.95`),
+    using zero-copy continuous slot-refill paged MXFP8 batching on `model/mxfp8_cache.py`.
+    Medium and Hard CoTs routinely run `8K–16K` tokens, so **both `latest-175` and full
+    `1,055`-task LCBv6 (`--split full`) should evaluate thinking at `16K` context (`think@16384`)**;
+    `think@8192` (`--modes think`, `--batch_think 48–70`) is only an optional fast/historical comparison.
   - Always report `pass@1` overall + Easy/Medium/Hard + AtCoder/LeetCode + 2-mode union +
     `nonempty_thinking` / `closed_thinking` / `reached_context_limit` + capped `uniq5` loop diagnostics.
 
@@ -655,16 +655,15 @@ other evaluators or a thinking-only number):
    `bb4c364f71921c4495a6ad15abe1a927350b720009f4933e2e71f8af0f6fd1f5`), `--lcb_prompt_style chat`,
    1 sample/task, temperature 0, seed 42, batch 32 (`no-think`) / 16 (`think`), chat template
    `--open_thinking 1` and `--open_thinking 0`; extraction is the last fenced block (after the
-   first `</think>` when thinking). **Thinking ON uses total context 8192** (the reasoning path
-   needs the headroom; a 4096 cap leaves most generations without final code) and **thinking OFF
-   uses total context 4096**. **KV cache must use the shared MXFP8 E4M3 cache**
-   (`model/mxfp8_cache.py`, `install(model, CONTEXT, CONTEXT)` with CONTEXT 8192 for thinking
-   and 4096 for no-think after model init), not the fp32/static model-dtype path. Report
-   `metrics.pass@1` for both modes plus `outcomes` (`no_code`/context-cap, `timeout`).
-   Artifacts: `latest.metrics.json` (or `full.metrics.json`) per mode. **For full `1,055`-task
-   LCBv6 (`--split full`), always evaluate thinking at `8K` context (`--modes nothink,think`,
-   `think@8192`)**; the 16,384-context run (`--modes think16k` or `retry16k_mxfp8/`) is strictly
-   an optional `latest-175` secondary view, not used on full `1,055`.
+   first `</think>` when thinking). **Thinking ON uses total context 16384 (`--modes think16k`)
+   for both `latest-175` and full `1,055`-task (`--split full`) LCBv6** (Medium and Hard CoTs
+   legitimately run `8K–16K` tokens, so an 8K cap truncates valid deep reasoning), and
+   **thinking OFF uses total context 4096**. **KV cache must use the shared MXFP8 E4M3 cache**
+   (`model/mxfp8_cache.py`, paged continuous batching or `install(model, CONTEXT, CONTEXT)` with
+   CONTEXT 16384 for thinking and 4096 for no-think after model init), not the fp32/static
+   model-dtype path. Report `metrics.pass@1` for both modes plus `outcomes` (`no_code`/context-cap,
+   `timeout`). Artifacts: `latest.metrics.json` (or `full.metrics.json`) per mode. `think@8192`
+   (`--modes think`) remains an optional fast/historical comparison view.
 
 Rules:
 
@@ -672,6 +671,14 @@ Rules:
   pass@1 and the LCB think/no-think pass@1 pair.
 - Record checkpoint provenance (step, processed tokens, npz/pth SHA-256), exact flags,
   context, and artifact directory. Do not present partial JSON metrics as a finished run.
+- **Commit and push every new-record evaluation archive to GitHub:** Whenever a checkpoint
+  sets a new verified record on any primary benchmark (e.g., LiveCodeBench `release_v6`
+  `full1055` or `latest175` think/no-think/union, EvalPlus HumanEval+/MBPP+, GSM8K, MMLU),
+  archive its compact evaluation metadata (`*.metrics.json`, `*_union_summary.json`,
+  `*_benchmark_summary.json`, behavior-probe JSON) and updated `REPORT.md` under
+  `docs/reports/YYYY-MM-DD-<slug>/` (never commit `eval/`, weights, or large raw
+  `generations.json`/`responses.jsonl`/`results.jsonl` traces), stage only those report
+  files, commit (`docs(eval): ...`), and `git push` to `origin`.
 - Free the GPU first: pause any training through its save-and-pause flow; EvalPlus/LCB
   scoring is CPU (WASI) and may overlap generation.
 - Reference artifacts: `eval/evalplus/native_sft_*`, `eval/livecodebench/native_sft_*`,

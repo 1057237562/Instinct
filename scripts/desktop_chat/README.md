@@ -27,6 +27,8 @@ repository's Python dependencies and PyTorch. The shell uses
   `CUDA_VISIBLE_DEVICES=-1` before launching to force CPU. No model loads at startup.
 - Enter sends, Shift+Enter inserts a newline, and Esc requests cancellation at
   the next token block. Ctrl+N opens a chat and Ctrl+K searches local history.
+- While a reply streams, scroll up in the chat or the reasoning panel to pause
+  automatic scrolling there. Scroll back to the bottom to follow new text.
 - Hover over a chat or focus it with Tab to archive or delete it. Open
   **Archived** to restore a chat to **Recent**. Archived chats remain searchable.
   Deletion requires confirmation and leaves original files on disk.
@@ -48,13 +50,19 @@ calls. Capability depends on the checkpoint. A standalone fenced JSON proposal
 matching an enabled tool can be run manually. Fenced examples never execute
 automatically. The worker offers no shell, unrestricted file access or network tools.
 
+Review a proposed checklist and choose **Use plan** to display it as a task plan.
+This records the steps without performing them. The card highlights the next step
+and shows the latest progress reported in that reply. Copying or exporting the
+reply includes a Markdown checklist. **View JSON** reveals the tool data.
+
 ## Checks from the repository root
 
 ```powershell
-python -m pytest tests/test_desktop_chat.py tests/test_chat_native.py tests/test_chat_generation.py tests/test_chat_tools.py tests/test_convert_cublas_checkpoint.py --skip-gpu
+python -m pytest tests/test_desktop_chat.py tests/test_stream_metrics.py tests/test_chat_native.py tests/test_chat_generation.py tests/test_chat_tools.py tests/test_convert_cublas_checkpoint.py --skip-gpu
 cargo test --release --locked --manifest-path scripts/desktop_chat/Cargo.toml -- --ignored
 ```
 
 The Windows test opens an invisible, separate WebView2 profile. It checks the
-model list, logo, Agent toggle, generation halo, reasoning, code copying and
-chat history actions without loading model weights.
+model list, logo, Agent toggle, generation halo, reasoning, code copying, chat
+history and incremental rendering across tool calls and cancellation without
+loading model weights.

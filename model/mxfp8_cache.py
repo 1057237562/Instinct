@@ -13,11 +13,60 @@ from __future__ import annotations
 from collections import deque
 import gc
 import math
+import os
 import torch
 import triton
 import triton.language as tl
 
 PAGED_KV_BLOCK_SIZE = 64
+_SM_COUNT_CACHE: dict[int, int] = {}
+
+
+def _get_sm_count(device: torch.device) -> int:
+    if device.type != "cuda" or not torch.cuda.is_available():
+        return 64
+    idx = device.index if device.index is not None else torch.cuda.current_device()
+    cached = _SM_COUNT_CACHE.get(idx)
+    if cached is None:
+        cached = int(torch.cuda.get_device_properties(idx).multi_processor_count)
+        _SM_COUNT_CACHE[idx] = cached
+    return cached
+
+
+def _choose_decode_splits(
+    batch: int,
+    kv_heads: int,
+    capacity: int,
+    block_t: int,
+    device: torch.device,
+    *,
+    sm_count: int | None = None,
+) -> int:
+    """Choose FlashDecoding KV split count balancing SM occupancy and long-context stragglers.
+
+    At short contexts (`capacity < 8192`) with plenty of `(batch * kv_heads)` blocks, keep
+    `splits = 1` to avoid `_merge` overhead. At long contexts (`capacity >= 8192`), split
+    every KV head across `4..8` SMs so a single 15K-token slot never stalls the GPU while
+    shorter slots finish early.
+    """
+    max_splits = min(16, triton.next_power_of_2(max(1, triton.cdiv(capacity, block_t))))
+    env_override = os.environ.get("INSTINCT_DECODE_SPLITS", "").strip()
+    if env_override:
+        req = int(env_override)
+        if req >= 1:
+            return min(max_splits, triton.next_power_of_2(req))
+    base_blocks = max(1, batch * kv_heads)
+    sms = _get_sm_count(device) if sm_count is None else max(1, int(sm_count))
+    if capacity >= 8192:
+        target_blocks = max(128, sms * 4)
+        occ_splits = triton.next_power_of_2(triton.cdiv(target_blocks, base_blocks))
+        min_long = 8 if (capacity >= 16384 and base_blocks <= 256) else 4
+        splits = max(occ_splits, min_long)
+    elif base_blocks >= max(64, sms * 2):
+        splits = 1
+    else:
+        splits = triton.next_power_of_2(triton.cdiv(max(128, sms * 2), base_blocks))
+    return min(max_splits, max(1, splits))
 
 from model.static_cache import (
     DecodeState,
@@ -489,14 +538,7 @@ def static_gqa_attention(q, k, v, ks, vs, pad_starts, positions, finished):
     group = heads // kv_heads
     block_d = triton.next_power_of_2(dim)
     block_t = 64
-    if batch * kv_heads >= 64:
-        splits = 1
-    else:
-        splits = min(
-            16,
-            triton.next_power_of_2(triton.cdiv(128, batch * kv_heads)),
-            triton.next_power_of_2(triton.cdiv(capacity, block_t)),
-        )
+    splits = _choose_decode_splits(batch, kv_heads, capacity, block_t, q.device)
     out = torch.empty(q.shape, device=q.device, dtype=q.dtype)
     partial = stats = out
     if splits > 1:
@@ -535,14 +577,7 @@ def paged_gqa_attention(q, k, v, ks, vs, block_table, pad_starts, positions, fin
     assert page_size == PAGED_KV_BLOCK_SIZE
     group = heads // kv_heads
     block_d = triton.next_power_of_2(dim)
-    if batch * kv_heads >= 64:
-        splits = 1
-    else:
-        splits = min(
-            16,
-            triton.next_power_of_2(triton.cdiv(128, batch * kv_heads)),
-            triton.next_power_of_2(triton.cdiv(capacity, page_size)),
-        )
+    splits = _choose_decode_splits(batch, kv_heads, capacity, page_size, q.device)
     out = torch.empty(q.shape, device=q.device, dtype=q.dtype)
     partial = stats = out
     if splits > 1:
@@ -1081,6 +1116,7 @@ def generate_continuous(
     batch_size: int,
     temperature: float = 0.0,
     top_p: float = 1.0,
+    top_k: int = 0,
     seed: int = 42,
     check_interval: int = 16,
     paged: bool = True,
@@ -1197,7 +1233,7 @@ def generate_continuous(
         cache.block_table.zero_()
     graph = _capture_decode_step(
         model, cache, state.step_ids, state.step_position, last_tok, eos_t, max_pos_t,
-        temperature=temperature, top_p=top_p, step_u=step_u,
+        temperature=temperature, top_p=top_p, top_k=top_k, step_u=step_u,
     )
     if graph is None:
         raise RuntimeError("CUDA graph capture failed for continuous MXFP8 decode")
@@ -1248,8 +1284,14 @@ def generate_continuous(
             L = len(prompt_ids)
             if paged:
                 need_p = math.ceil((L + check_interval) / PAGED_KV_BLOCK_SIZE)
-                # Keep headroom so running slots can grow cleanly without preemption.
-                watermark = min(num_pages // 4, active_count * 8 + 16) if active_count > 0 else 0
+                # Dynamic headroom: scale admission watermark with already-allocated pages so
+                # long/16K-heavy waves throttle cleanly instead of triggering eviction thrashing.
+                used_p = num_pages - len(free_pages)
+                watermark = (
+                    min(num_pages // 2, max(active_count * 8 + 16, (used_p * 3) // 8))
+                    if active_count > 0
+                    else 0
+                )
                 if len(free_pages) < need_p + watermark:
                     return False
                 queue.popleft()
@@ -1271,7 +1313,7 @@ def generate_continuous(
                 prefill_u.uniform_(0.0, 1.0, generator=rng)
                 tok0 = int(
                     sample_next_tokens(
-                        out.logits[:, -1, :], temperature=temperature, top_p=top_p, uniform_u=prefill_u
+                        out.logits[:, -1, :], temperature=temperature, top_p=top_p, top_k=top_k, uniform_u=prefill_u
                     ).item()
                 )
             else:
@@ -1723,7 +1765,12 @@ class PersistentPagedRolloutEngine:
                     L = len(prompt_ids)
                     budget = min(int(max_new_tokens), context - L)
                     need_p = math.ceil(min(context, L + check_interval) / PAGED_KV_BLOCK_SIZE)
-                    watermark = min(self.num_pages // 4, active_count * 8 + 16) if active_count > 0 else 0
+                    used_p = self.num_pages - len(free_pages)
+                    watermark = (
+                        min(self.num_pages // 2, max(active_count * 8 + 16, (used_p * 3) // 8))
+                        if active_count > 0
+                        else 0
+                    )
                     avail_for_new = len(free_pages) - watermark
                     if avail_for_new < need_p:
                         break

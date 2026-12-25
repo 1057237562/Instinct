@@ -114,6 +114,7 @@ def generate(runtime, request, cancelled, emit):
     messages = agent.prompt_messages(request.get('history', []), request['text'], files, enabled,
                                      min(20, max(0, int(request.get('historySize', 6)))))
     temperature = float(request.get('temperature', .7))
+    deltas = request.get('streamDeltas', False)
     budget = min(65536, max(1, int(request.get('maxTokens', 2048))))
     stats, calls_left = [], agent.MAX_CALLS
     for turn in range(agent.MAX_ROUNDS + 1):
@@ -132,10 +133,18 @@ def generate(runtime, request, cancelled, emit):
         task.cancelled = cancelled
         task.start()
         try:
-            for text, final in render_updates(streamer, interval=.06):
+            previous = ''
+            for text, final in render_updates(streamer, interval=.06, adaptive=not deltas):
                 answer = restore_thinking_prefix(text, thinking)
                 visible, calls = split_tool_calls(answer, streaming=not final)
-                emit('text', round=turn, text=visible)
+                # A completed protocol marker can revise text that was visible earlier.
+                # Send a snapshot on correction and for clients using the original protocol.
+                if deltas and visible.startswith(previous):
+                    if len(visible) > len(previous):
+                        emit('text', round=turn, delta=visible[len(previous):])
+                else:
+                    emit('text', round=turn, text=visible)
+                previous = visible
             task.raise_if_failed()
         finally:
             # Do not reuse the static cache while another producer can write to it.

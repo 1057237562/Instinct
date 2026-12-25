@@ -149,8 +149,8 @@ def combine_generation_stats(items):
     return result
 
 
-def render_updates(streamer, interval=0.1, clock=time.perf_counter):
-    """Coalesce ready chunks, cap UI updates at 10 Hz, always flush the final text."""
+def render_updates(streamer, interval=0.1, clock=time.perf_counter, *, adaptive=True):
+    """Coalesce chunks and flush the final text. Slow down full-page renders as text grows."""
     previous_time = None
     text, pending = '', []
     delegate = getattr(streamer, 'streamer', None)
@@ -168,7 +168,7 @@ def render_updates(streamer, interval=0.1, clock=time.perf_counter):
                     break
                 pending.append(extra)
         now = clock()
-        effective_interval = max(interval, min(0.3, len(text) / 200000))
+        effective_interval = max(interval, min(0.3, len(text) / 200000)) if adaptive else interval
         if previous_time is not None and now - previous_time < effective_interval:
             continue
         addition = ''.join(pending)

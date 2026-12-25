@@ -102,6 +102,7 @@ def _fused_qkv_norm_rope_store_mxfp8_kernel(
     COS_FP32: tl.constexpr,
     HAS_FINISHED: tl.constexpr,
     PAGED: tl.constexpr,
+    USE_QK_NORM: tl.constexpr,
     BLOCK_D: tl.constexpr,
 ):
     """One program per (batch_row, head) across all Q, K, and V heads for seq_len == 1."""
@@ -112,17 +113,20 @@ def _fused_qkv_norm_rope_store_mxfp8_kernel(
     head_ptr = QKV + b * QKV_STRIDE + h * D
 
     if h < HQ:
-        # Query head: RMSNorm -> RoPE -> write Q_OUT[b, 0, h, :]
+        # Query head: optional RMSNorm -> RoPE -> write Q_OUT[b, 0, h, :]
         x = tl.load(head_ptr + d, mask, other=0.0)
-        xf = x.to(tl.float32)
-        inv_rms = tl.rsqrt(tl.sum(xf * xf, axis=0) / D + EPS)
-        w = tl.load(QW + d, mask, other=0.0).to(tl.float32)
-        xn = (w * (xf * inv_rms)).to(Q_OUT.dtype.element_ty)
-
         partner = tl.where(d < HALF, d + HALF, d - HALF)
-        xp = tl.load(head_ptr + partner, mask, other=0.0).to(tl.float32)
-        wp = tl.load(QW + partner, mask, other=0.0).to(tl.float32)
-        xnp = (wp * (xp * inv_rms)).to(Q_OUT.dtype.element_ty)
+        if USE_QK_NORM:
+            xf = x.to(tl.float32)
+            inv_rms = tl.rsqrt(tl.sum(xf * xf, axis=0) / D + EPS)
+            w = tl.load(QW + d, mask, other=0.0).to(tl.float32)
+            xn = (w * (xf * inv_rms)).to(Q_OUT.dtype.element_ty)
+            xp = tl.load(head_ptr + partner, mask, other=0.0).to(tl.float32)
+            wp = tl.load(QW + partner, mask, other=0.0).to(tl.float32)
+            xnp = (wp * (xp * inv_rms)).to(Q_OUT.dtype.element_ty)
+        else:
+            xn = x.to(Q_OUT.dtype.element_ty)
+            xnp = tl.load(head_ptr + partner, mask, other=0.0).to(Q_OUT.dtype.element_ty)
 
         c = tl.load(COS + b * COS_B_STRIDE + d, mask, other=0.0)
         s = tl.load(SIN + b * COS_B_STRIDE + d, mask, other=0.0)
@@ -154,17 +158,20 @@ def _fused_qkv_norm_rope_store_mxfp8_kernel(
         slot = (b * CAP + pos) * HKV + kv_h
 
     if h < HQ + HKV:
-        # Key head: RMSNorm -> RoPE -> MXFP8 E4M3 + UE8M0 store
+        # Key head: optional RMSNorm -> RoPE -> MXFP8 E4M3 + UE8M0 store
         x = tl.load(head_ptr + d, mask, other=0.0)
-        xf = x.to(tl.float32)
-        inv_rms = tl.rsqrt(tl.sum(xf * xf, axis=0) / D + EPS)
-        w = tl.load(KW + d, mask, other=0.0).to(tl.float32)
-        xn = (w * (xf * inv_rms)).to(QKV.dtype.element_ty)
-
         partner = tl.where(d < HALF, d + HALF, d - HALF)
-        xp = tl.load(head_ptr + partner, mask, other=0.0).to(tl.float32)
-        wp = tl.load(KW + partner, mask, other=0.0).to(tl.float32)
-        xnp = (wp * (xp * inv_rms)).to(QKV.dtype.element_ty)
+        if USE_QK_NORM:
+            xf = x.to(tl.float32)
+            inv_rms = tl.rsqrt(tl.sum(xf * xf, axis=0) / D + EPS)
+            w = tl.load(KW + d, mask, other=0.0).to(tl.float32)
+            xn = (w * (xf * inv_rms)).to(QKV.dtype.element_ty)
+            xp = tl.load(head_ptr + partner, mask, other=0.0).to(tl.float32)
+            wp = tl.load(KW + partner, mask, other=0.0).to(tl.float32)
+            xnp = (wp * (xp * inv_rms)).to(QKV.dtype.element_ty)
+        else:
+            xn = x.to(QKV.dtype.element_ty)
+            xnp = tl.load(head_ptr + partner, mask, other=0.0).to(QKV.dtype.element_ty)
 
         c = tl.load(COS + b * COS_B_STRIDE + d, mask, other=0.0)
         s = tl.load(SIN + b * COS_B_STRIDE + d, mask, other=0.0)
@@ -196,8 +203,8 @@ def _fused_qkv_norm_rope_store_mxfp8_kernel(
 
 def fused_qkv_norm_rope_store_mxfp8(
     qkv: torch.Tensor,
-    q_weight: torch.Tensor,
-    k_weight: torch.Tensor,
+    q_weight: torch.Tensor | None,
+    k_weight: torch.Tensor | None,
     cos: torch.Tensor,
     sin: torch.Tensor,
     positions: torch.Tensor,
@@ -213,6 +220,7 @@ def fused_qkv_norm_rope_store_mxfp8(
     finished: torch.Tensor | None = None,
     block_table: torch.Tensor | None = None,
     page_size: int = 0,
+    use_qk_norm: bool = True,
 ) -> torch.Tensor:
     """Fused decode (seq_len == 1) Q/K RMSNorm + RoPE + MXFP8 KV quantize & store.
 
@@ -240,16 +248,19 @@ def fused_qkv_norm_rope_store_mxfp8(
     has_fin = finished is not None
     fin_buf = finished if has_fin else q_out
     bt_buf = block_table if paged else q_out
+    eff_qk_norm = bool(use_qk_norm and q_weight is not None and k_weight is not None)
+    qw_buf = q_weight if eff_qk_norm else q_out
+    kw_buf = k_weight if eff_qk_norm else q_out
     block_d = triton.next_power_of_2(head_dim)
 
     _fused_qkv_norm_rope_store_mxfp8_kernel[(bsz, num_heads + 2 * num_kv_heads)](
-        qkv, q_weight, k_weight, cos_2d, sin_2d, positions, fin_buf, bt_buf,
+        qkv, qw_buf, kw_buf, cos_2d, sin_2d, positions, fin_buf, bt_buf,
         q_out, qk, qv, ks, vs,
         qkv.stride(0), cos_b_stride, pos_stride, bt_stride,
         num_heads, num_kv_heads, head_dim, head_dim // 2,
         cap, page_size if paged else 1, eps,
         cos_2d.dtype == torch.float32,
-        has_fin, paged, block_d,
+        has_fin, paged, eff_qk_norm, block_d,
         num_warps=2,
     )
     return q_out

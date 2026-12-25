@@ -3,6 +3,10 @@ name = "compcode_builder"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+ultracode = []
+pruned = ["ultracode"]
+
 [dependencies]
 aho-corasick = "1"
 anyhow = "1"
@@ -15,6 +19,7 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+zstd = "0.14"
 tokenizers = { version = "0.21", default-features = false, features = ["fancy-regex"] }
 
 [profile.release]

@@ -20,6 +20,8 @@ _TOKENS = re.compile(
     r'`+|~{3,}|</?think>|\\?</?tool_call>|<\|im_(?:start|end)\|>|<\|endoftext\|>'
 )
 _MARKERS = ('<|im_start|>', '<|im_end|>', '<|endoftext|>')
+_HIDDEN_TAGS = ('<tool_call>', '\\<tool_call>', *_MARKERS)
+_TAG_PREFIXES = tuple(tag[:n] for tag in _HIDDEN_TAGS for n in range(1, len(tag)))
 
 
 def has_matching_backtick_run(content, start, length):
@@ -91,6 +93,10 @@ def split_tool_calls(content, *, streaming=False):
     Markdown-escaped tool delimiters are accepted, while JSON itself remains
     strict. Malformed calls become explicit errors rather than silent no-ops.
     """
+    # Most streamed snapshots contain no protocol to hide. Skip walking all
+    # Markdown tokens unless a complete tag or possible partial tag is present.
+    if not any(tag in content for tag in _HIDDEN_TAGS) and not (streaming and content.endswith(_TAG_PREFIXES)):
+        return content, []
     visible, calls = [], []
     cursor = 0
     opened = None
@@ -147,9 +153,8 @@ def split_tool_calls(content, *, streaming=False):
         tail = content[cursor:]
         if streaming and not fence and not inline and not thinking:
             # A tag may arrive over multiple token blocks; hide its partial tail.
-            tags = ('<tool_call>', '\\<tool_call>', *_MARKERS)
-            for length in range(min(len(tail), max(map(len, tags))), 0, -1):
-                if any(tag.startswith(tail[-length:]) for tag in tags):
+            for length in range(min(len(tail), max(map(len, _HIDDEN_TAGS))), 0, -1):
+                if any(tag.startswith(tail[-length:]) for tag in _HIDDEN_TAGS):
                     tail = tail[:-length]
                     break
         visible.append(tail)

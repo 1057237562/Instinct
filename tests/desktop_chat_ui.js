@@ -93,6 +93,80 @@
     action('Delete').click();
     $('remove').click();
     if (stored().length || drafts.has(active.id) || attachments.has(active.id)) return;
+
+    // The hidden WebView may suspend animation frames. Drive each frame manually.
+    current = {user:'Stream', files:[], parts:[], answer:''};
+    chat.turns.push(current);
+    setBusy(true);
+    renderThread();
+    const flushFrame = () => { cancelAnimationFrame(frameId); updateLast(); };
+    const chunk = (delta,round=0) => handle({event:'text',round,delta});
+    chunk('<thi');
+    const pendingFrame = frameId;
+    chunk('nk>\n' + 'One **line**.\n\n'.repeat(200));
+    if (frameId !== pendingFrame || frameId === null) return;
+    flushFrame();
+    const reply = document.querySelector('#turns .reply');
+    const thought = reply.querySelector('.reasoning'), body = thought.lastElementChild;
+    const first = body.firstElementChild;
+    body.scrollTop = 0;
+    chunk('~~~py\r\nprint(');
+    flushFrame();
+    const code = body.querySelector('pre');
+    if (!thought.open || body.scrollTop !== 0 || first !== body.firstElementChild) return;
+    chunk('1)\r\n~~');
+    flushFrame();
+    chunk('~\r\n</think>\nDone.\n');
+    handle({event:'tool', tool:{name:'calculate_math',result:{result:4}}});
+    chunk('Temporary',1);
+    flushFrame();
+    const card = reply.querySelector('details:not(.reasoning)');
+    card.open = true;
+    if (thought.open || !reply.contains(first) || !reply.contains(code) || code.textContent !== 'print(1)\r\n') return;
+    handle({event:'text', round:1, text:'Corrected.\n\n' + 'Paragraph.\n\n'.repeat(200)});
+    flushFrame();
+    if (reply.textContent.includes('Temporary') || !reply.contains(card) || !card.open) return;
+    $('thread').scrollTop = 0;
+    chunk('Last chunk',1);
+    handle({event:'done',cancelled:true});
+    if (frameId !== null || !current.answer.endsWith('Last chunk') || !reply.textContent.includes('Last chunk')) return;
+    if ($('thread').scrollTop !== 0 || !reply.contains(first) || !card.open || !halo.animationsPaused()) return;
+
+    // A standalone code sample stays code until the worker flags a plan proposal.
+    const proposal = {name:'update_plan', arguments:{steps:'1. Connect to network\n2. Check <b>status</b>', completed:1}};
+    const json = '```json\n' + JSON.stringify(proposal,null,2) + '\n```';
+    current = {user:'Plan', files:[], agent:true, parts:[], answer:''};
+    chat.agent = true;
+    chat.turns = [current];
+    setBusy(true);
+    renderThread();
+    chunk(json);
+    flushFrame();
+    if (!$('turns').querySelector('.code-block') || $('turns').querySelector('.plan-card')) return;
+    handle({event:'proposal',action:proposal});
+    handle({event:'done'});
+    const plan = () => $('turns').querySelector('.plan-card');
+    if (!plan()?.querySelector('.run-tool') || plan().querySelector('b') || plan().querySelector('.plan-source').open) return;
+    if (plan().querySelector('progress').value !== 1 || $('turns').querySelector('.reply > .code-block')) return;
+    const approved = new Promise(resolve => {
+      event.listen('chat', ({payload}) => { if (payload.event === 'approved') resolve(); })
+        .then(() => plan().querySelector('.run-tool').click());
+    });
+    await approved;
+    if (current.proposal || !plan()?.querySelector('[aria-current="step"]') || plan().querySelector('.run-tool')) return;
+    if (current.answer !== '- [x] Connect to network\n- [ ] Check <b>status</b>') return;
+    // Reopen a legacy chat including the old automatic JSON echo.
+    const tool = current.parts.at(-1).tool;
+    current.parts.push({text:JSON.stringify(tool.result,null,2)});
+    renderThread();
+    if ($('turns').querySelector('.reply > .code-block, .reply > p') || !plan()) return;
+    plan().querySelector('.plan-source summary').click();
+    plan().querySelector('.code-bar button').click();
+    if (JSON.parse(copied).result.completed !== 1) return;
+    current.parts.push({tool:{...tool,result:{...tool.result,completed:2}}},{text:'All done.'});
+    renderThread();
+    if ($('turns').querySelectorAll('.plan-card').length !== 1 || !plan().classList.contains('complete')) return;
+    if ($('turns').querySelector('.reply > p')?.textContent !== 'All done.') return;
     window.__TAURI__.event.emit('startup-verified');
   }, 100);
 })();

@@ -58,6 +58,25 @@ def test_release_unfused_eval_projections_rejects_train_mode():
         release_unfused_eval_projections(model)
 
 
+def test_choose_decode_splits_long_context_and_env_override(monkeypatch):
+    from model.mxfp8_cache import _choose_decode_splits
+
+    dev = torch.device("cpu")
+    monkeypatch.delenv("INSTINCT_DECODE_SPLITS", raising=False)
+    # Short 4K high-batch nothink keeps splits=1 (no merge overhead).
+    assert _choose_decode_splits(105, 4, 4096, 64, dev, sm_count=70) == 1
+    # 16K continuous batching on 70-SM RTX 5070 Ti splits straggler slots across 8 SMs.
+    assert _choose_decode_splits(28, 4, 16384, 64, dev, sm_count=70) == 8
+    assert _choose_decode_splits(64, 4, 16384, 64, dev, sm_count=70) == 8
+    # 10K OPD rollouts on 170-SM RTX 5090 saturates SMs with 8 splits.
+    assert _choose_decode_splits(32, 4, 10240, 64, dev, sm_count=170) == 8
+    # Explicit env override takes precedence (rounded up to power of 2, capped by tiles).
+    monkeypatch.setenv("INSTINCT_DECODE_SPLITS", "1")
+    assert _choose_decode_splits(28, 4, 16384, 64, dev, sm_count=70) == 1
+    monkeypatch.setenv("INSTINCT_DECODE_SPLITS", "4")
+    assert _choose_decode_splits(28, 4, 16384, 64, dev, sm_count=70) == 4
+
+
 @pytest.mark.gpu
 def test_fused_add_rmsnorm_matches_pytorch_bf16():
     from model.inference_kernels import fused_add_rmsnorm

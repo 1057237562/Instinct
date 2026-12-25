@@ -84,6 +84,14 @@ def test_ui_updates_are_throttled_without_losing_text():
     assert updates[-1] == ('x' * 100, True)
 
 
+def test_incremental_ui_keeps_cadence_on_large_replies():
+    text = 'x' * 65000
+    times = iter([0, .07, .08])
+    assert list(render_updates(iter([text, 'y', 'z']), interval=.06,
+                               clock=lambda: next(times), adaptive=False)) == [
+        (text, False), (text + 'y', False), (text + 'yz', True)]
+
+
 def test_ready_blocks_coalesce_and_end_marker_is_preserved():
     from queue import Queue
     class Delegate:

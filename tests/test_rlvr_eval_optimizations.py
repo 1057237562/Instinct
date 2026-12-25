@@ -585,3 +585,108 @@ def test_dapo_overlong_filtering_and_length_norm_neg():
     )
     neg_masses = {c[0]: abs(w) * len(c) for _, c, w in trajs2 if w < 0}
     assert abs(neg_masses[20] - neg_masses[30]) < 1e-6
+
+
+def test_strict_pass_gate_and_correctness_first_pass_len_bonus():
+    """Verify wrong rollouts NEVER get positive advantage under strict_pass_gate=True,
+    and pass_len_bonus rewards concise passing traces only when >=2 clean passes exist."""
+    from trainer.train_code_rlvr import build_rlvr_step_trajectories
+
+    # 1 pass + 1 wrong closed + 6 looping unclosed => mean_r < r_failed
+    gens = [
+        ([1, 2], [10] * 40, False),   # pass
+        ([1, 2], [20] * 25, False),   # wrong closed code
+    ] + [([1, 2], [30 + i] * 60, True) for i in range(6)]
+    scored = [
+        {"passed": True, "rep_ratio": 0.96, "status": "passed"},
+        {"passed": False, "rep_ratio": 0.95, "status": "failed"},
+    ] + [{"passed": False, "rep_ratio": 0.50, "status": "unclosed_think"} for _ in range(6)]
+
+    trajs, _ = build_rlvr_step_trajectories(
+        gens, scored, problems_per_step=1, num_generations=8, max_total_len=200,
+        neg_ratio=1.0, advantage_mode="dapo_centered",
+        strict_pass_gate=True, pass_len_bonus=0.25, length_norm_pos=True,
+    )
+    by_tok = {c[0]: w for _, c, w in trajs}
+    assert by_tok[10] > 0.0
+    # Wrong closed rollout (tok 20) MUST NOT get positive advantage!
+    assert 20 not in by_tok or by_tok[20] <= 0.0
+    # Looping unclosed rollouts MUST still receive negative advantage
+    assert all(by_tok[30 + i] < 0.0 for i in range(6))
+
+    # 2 clean passing traces of different lengths (400 vs 1200) + 2 failed => shorter pass > longer pass
+    gens_len = [
+        ([1, 2], [10] * 400, False),
+        ([1, 2], [11] * 1200, False),
+        ([1, 2], [20] * 600, False),
+        ([1, 2], [21] * 600, False),
+    ]
+    scored_len = [
+        {"passed": True, "rep_ratio": 0.95, "status": "passed"},
+        {"passed": True, "rep_ratio": 0.95, "status": "passed"},
+        {"passed": False, "rep_ratio": 0.95, "status": "failed"},
+        {"passed": False, "rep_ratio": 0.95, "status": "failed"},
+    ]
+    trajs_len, _ = build_rlvr_step_trajectories(
+        gens_len, scored_len, problems_per_step=1, num_generations=4, max_total_len=2000,
+        neg_ratio=1.0, advantage_mode="dapo_centered",
+        strict_pass_gate=True, pass_len_bonus=0.25, length_norm_pos=True,
+    )
+    w_map = {c[0]: w for _, c, w in trajs_len}
+    assert w_map[10] > w_map[11] > 0.0
+    assert w_map[20] < 0.0 and w_map[21] < 0.0
+
+
+def test_wasi_judge_and_rlvr_correctness_over_short_wrong(monkeypatch):
+    """Long correct passing reasoning (typical digit_u5 ~0.65-0.80) must get full +1.0 reward
+    and strictly positive advantage, while short wrong code gets strictly negative reward (never >= 0)."""
+    import scripts.wasi_lcb_judge as wj
+    from trainer.train_code_rlvr import build_rlvr_step_trajectories
+
+    dummy_prob = {"inputs": ["1\n", "2\n"], "outputs": ["2\n", "4\n"], "fn_name": None}
+    # Realistic clean long passing CoT with digit_u5 in [0.60, 0.85] (unique algorithmic words + repeated trace)
+    unique_body = " ".join(f"tok_{chr(97 + (i // 26) % 26)}{chr(97 + i % 26)}" for i in range(120))
+    traced_cases = " ".join(
+        f"check state transition at index {i} updates running total cleanly" for i in range(5)
+    )
+    long_thought = f"{unique_body} {traced_cases}"
+    long_raw = f"{long_thought}</think>\n```python\nprint(int(input())*2)\n```"
+    short_raw = "quick guess</think>\n```python\nprint(0)\n```"
+
+    monkeypatch.setattr(
+        wj,
+        "judge_code_wasi",
+        lambda prob, code, timeout_s=2: (
+            {"status": "passed", "passed": True, "tests_passed": 2, "tests": 2}
+            if "*2" in code
+            else {"status": "failed", "passed": False, "tests_passed": 1, "tests": 2}
+        ),
+    )
+    sc_long = wj.score_trajectory(dummy_prob, long_raw, thinking=True, reached_cap=False)
+    sc_wrong = wj.score_trajectory(dummy_prob, short_raw, thinking=True, reached_cap=False)
+    assert sc_long["passed"] is True
+    assert 0.50 <= sc_long["rep_ratio"] < 0.88
+    assert sc_long["reward"] == pytest.approx(1.0)
+    assert sc_wrong["passed"] is False
+    assert sc_wrong["reward"] <= -0.25  # strictly negative, never >= 0!
+
+    # In build_rlvr_step_trajectories, a passing trace with rep=0.72 must NEVER land in prob_neg
+    gens = [
+        ([1, 2], [10] * 100, False),  # short pass
+        ([1, 2], [11] * 100, False),  # short pass
+        ([1, 2], [12] * 900, False),  # long pass with typical digit_u5=0.72
+        ([1, 2], [20] * 80, False),   # short wrong
+    ]
+    scored = [
+        {"passed": True, "rep_ratio": 0.96, "status": "passed"},
+        {"passed": True, "rep_ratio": 0.95, "status": "passed"},
+        {"passed": True, "rep_ratio": 0.72, "status": "passed"},
+        {"passed": False, "rep_ratio": 0.98, "status": "failed"},
+    ]
+    trajs, _ = build_rlvr_step_trajectories(
+        gens, scored, problems_per_step=1, num_generations=4, max_total_len=2000,
+        neg_ratio=1.0, advantage_mode="dapo_centered", strict_pass_gate=True,
+    )
+    w_map = {c[0]: w for _, c, w in trajs}
+    assert w_map[12] > 0.0 and w_map[12] == pytest.approx(w_map[10], rel=1e-5)
+    assert w_map[20] < 0.0

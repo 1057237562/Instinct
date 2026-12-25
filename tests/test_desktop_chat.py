@@ -61,6 +61,39 @@ def test_plain_chat_stream_and_greedy_path(tokenizer):
                                      'temperature', 'top_p', 'repetition_penalty', 'stream_chunk_size'}
 
 
+def test_delta_stream_sends_only_changes_and_corrects_protocol_revisions(tokenizer, monkeypatch):
+    from scripts import stream_metrics
+
+    def updates(streamer, *, interval, adaptive):
+        assert not adaptive
+        list(streamer)
+        yield '你好', False
+        yield '你好 world', False
+        yield '你好 world<tool_', False
+        yield '你好 world<tool_x', False
+        yield '你好 world<tool_x', True
+
+    monkeypatch.setattr(stream_metrics, 'render_updates', updates)
+    events, _ = run(ScriptedModel(tokenizer, 'Ok'), streamDeltas=True)
+    assert events == [('text', {'round': 0, 'delta': s}) for s in ('你好', ' world', '<tool_x')]
+
+    def revised(streamer, **kwargs):
+        list(streamer)
+        yield '<think>hi<|im_', False
+        yield '<think>hi<|im_end|>', True
+
+    monkeypatch.setattr(stream_metrics, 'render_updates', revised)
+    events, _ = run(ScriptedModel(tokenizer, 'Ok'), streamDeltas=True)
+    assert events[-1] == ('text', {'round': 0, 'text': '<think>hi'})
+
+
+def test_delta_stream_restarts_after_tool_and_hides_protocol(tokenizer):
+    model = ScriptedModel(tokenizer, 'Checking. ' + call('calculate_math', expression='2+2'), 'Four.')
+    events, _ = run(model, tools=['math'], streamDeltas=True)
+    assert [fields for name, fields in events if name == 'text'] == [
+        {'round': 0, 'delta': 'Checking. '}, {'round': 1, 'delta': 'Four.'}]
+
+
 def test_max_tokens_budget_up_to_64k_and_context_bound(tokenizer):
     for requested in (65536, 100000):
         wide = ScriptedModel(tokenizer, 'Ok')

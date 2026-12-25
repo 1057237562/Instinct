@@ -26,6 +26,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import time
@@ -279,6 +280,74 @@ def audit_arrow_stream_shards(
     }
 
 
+def load_teacher_logps_sidecar(path: Path) -> dict[str, tuple[int, int, list[float]]]:
+    """Load `score_muse_offpolicy_logprobs.py` sidecar keyed by document `input_sha256`."""
+    out: dict[str, tuple[int, int, list[float]]] = {}
+    with path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            if rec.get("status") != "ok":
+                continue
+            sha = rec.get("input_sha256")
+            lps = rec.get("teacher_logps")
+            if isinstance(sha, str) and isinstance(lps, list):
+                out[sha] = (int(rec["comp_start"]), int(rec["comp_len"]), [float(x) for x in lps])
+    return out
+
+
+def attach_teacher_logps_column(
+    arrow_table: pa.Table,
+    sidecar: dict[str, tuple[int, int, list[float]]],
+) -> tuple[pa.Table, dict]:
+    """Match packed SFT documents by cryptographic `input_sha256` and append `teacher_logps`."""
+    ids_col = arrow_table["input_ids"].to_pylist()
+    segs_col = arrow_table["segment_lengths"].to_pylist()
+    width_col = arrow_table["block_length"].to_pylist()
+    mask_col = arrow_table["loss_mask"].to_pylist()
+
+    tlp_rows: list[np.ndarray] = []
+    docs_total = 0
+    docs_matched = 0
+    sup_total = 0
+    sup_calibrated = 0
+    for ids, segs, width, mask in zip(ids_col, segs_col, width_col, mask_col):
+        arr = np.full(int(width), 1.0, dtype=np.float16)  # +1.0 = missing sentinel (standard CE)
+        off = 0
+        for dlen in segs:
+            dlen = int(dlen)
+            docs_total += 1
+            doc_ids = ids[off : off + dlen]
+            doc_sha = hashlib.sha256(struct.pack(f"<{dlen}i", *doc_ids)).hexdigest()
+            hit = sidecar.get(doc_sha)
+            if hit is not None:
+                comp_start, comp_len, lps = hit
+                if comp_start >= 0 and comp_start + comp_len <= dlen and len(lps) == comp_len:
+                    arr[off + comp_start : off + comp_start + comp_len] = np.asarray(lps, dtype=np.float16)
+                    docs_matched += 1
+            off += dlen
+        for k in range(off):
+            if mask[k]:
+                sup_total += 1
+                if float(arr[k]) <= 0.0:
+                    sup_calibrated += 1
+        tlp_rows.append(arr)
+
+    tlp_arr = pa.array([r.tolist() for r in tlp_rows], type=pa.list_(pa.float16()))
+    new_table = arrow_table.append_column("teacher_logps", tlp_arr)
+    stats = {
+        "sidecar_entries": len(sidecar),
+        "docs_total": docs_total,
+        "docs_matched": docs_matched,
+        "doc_match_ratio": round(docs_matched / max(docs_total, 1), 4),
+        "supervised_tokens_total": sup_total,
+        "supervised_tokens_calibrated": sup_calibrated,
+        "supervised_calibrated_ratio": round(sup_calibrated / max(sup_total, 1), 4),
+    }
+    return new_table, stats
+
+
 def export_packed_sft_v2(
     sft_ds: SFTDataset,
     out_dir: Path,
@@ -286,7 +355,8 @@ def export_packed_sft_v2(
     max_length: int,
     num_export_shards: int,
     source_tag: str,
-) -> tuple[list[dict], dict]:
+    teacher_logps_sidecar: Path | None = None,
+) -> tuple[list[dict], dict, dict | None]:
     out_dir.mkdir(parents=True, exist_ok=True)
     # Remove stale arrow shards if re-packing into an existing directory
     for stale in out_dir.glob("part-*.arrow"):
@@ -307,6 +377,13 @@ def export_packed_sft_v2(
     required_cols = ["input_ids", "loss_mask", "segment_lengths", "valid_tokens", "train_tokens", "block_length"]
     present_cols = [c for c in required_cols if c in arrow_table.column_names]
     arrow_table = arrow_table.select(present_cols)
+
+    tlp_stats: dict | None = None
+    if teacher_logps_sidecar is not None:
+        print(f"[4/4] Attaching teacher_logps from sidecar {teacher_logps_sidecar}...", flush=True)
+        sidecar = load_teacher_logps_sidecar(teacher_logps_sidecar)
+        arrow_table, tlp_stats = attach_teacher_logps_column(arrow_table, sidecar)
+        print(f"[4/4] teacher_logps attached: {tlp_stats}", flush=True)
 
     for s in range(shards):
         start = s * rows_per_shard
@@ -363,7 +440,7 @@ def export_packed_sft_v2(
         "native_tokenizer_namespace": native_tok.cache_namespace,
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    return shard_hashes, manifest
+    return shard_hashes, manifest, tlp_stats
 
 
 def main() -> None:
@@ -381,6 +458,7 @@ def main() -> None:
     parser.add_argument("--num-proc", type=int, default=8)
     parser.add_argument("--skip-compile", action="store_true", help="Reuse already-verified Parquet directory")
     parser.add_argument("--allow-discarded-long", action="store_true", help="Do not fail if discarded_long_sample_count > 0")
+    parser.add_argument("--teacher-logps-sidecar", type=Path, default=None, help="Optional JSONL sidecar from score_muse_offpolicy_logprobs.py to attach per-token FP16 teacher_logps")
     args = parser.parse_args()
 
     t0 = time.time()
@@ -429,13 +507,14 @@ def main() -> None:
         )
 
     print(f"[4/4] Exporting Arrow IPC Stream shards + auditing every packed block...", flush=True)
-    shard_hashes, manifest = export_packed_sft_v2(
+    shard_hashes, manifest, tlp_stats = export_packed_sft_v2(
         sft_ds,
         args.out_dir,
         native_tok,
         args.max_length,
         args.num_export_shards,
         str(args.parquet_dir.resolve()),
+        teacher_logps_sidecar=args.teacher_logps_sidecar,
     )
 
     shard_paths = [args.out_dir / x["name"] for x in shard_hashes]
@@ -456,10 +535,14 @@ def main() -> None:
     packed = PackedSFT(args.out_dir, native_tok, max_length=args.max_length)
     assert len(packed) == audit["total_blocks"]
     sample_indices = [0] if len(packed) == 1 else [0, len(packed) - 1]
-    ids_b, labels_b, segs_b = packed.batch(sample_indices)
+    batch_out = packed.batch(sample_indices)
+    ids_b, labels_b, segs_b = batch_out[:3]
     assert ids_b.shape == (len(sample_indices), args.max_length)
     assert labels_b.shape == (len(sample_indices), args.max_length)
     assert segs_b.shape == (len(sample_indices), args.max_length)
+    if args.teacher_logps_sidecar is not None:
+        assert packed.has_teacher_logps and len(batch_out) == 4
+        assert batch_out[3].shape == (len(sample_indices), args.max_length)
 
     report = {
         "tool": "pack_v3_sft_16k",
@@ -474,6 +557,7 @@ def main() -> None:
         "discarded_long_sample_count": discarded,
         "parquet_verified": verified_shards,
         "audit": audit,
+        "teacher_logps_stats": tlp_stats,
         "packed_sft_fingerprint": packed.fingerprint,
         "shards": shard_hashes,
     }

@@ -4,8 +4,10 @@ import numpy as np
 
 
 class DevicePrefetch:
-    def __init__(self,engine,batch_size,sequence_length,enabled=False,fields=2):
+    def __init__(self,engine,batch_size,sequence_length,enabled=False,fields=2,dtypes=None):
         self.e,self.b,self.enabled=engine,engine.backend,enabled
+        self.dtypes=tuple(dtypes) if dtypes is not None else ('i64',)*fields
+        if len(self.dtypes)!=fields:raise ValueError('prefetch dtypes length differs from fields')
         self.slots=[]
         if not enabled:return
         b=self.b;p=ct.c_void_p;u64=ct.c_uint64;size=ct.c_size_t
@@ -18,9 +20,10 @@ class DevicePrefetch:
             for _ in range(2):
                 slot={'device':[],'host':[],'ready':b.create_event(),'consumed':b.create_event()}
                 self.slots.append(slot)
-                for _ in range(fields):
-                    ptr=p();self.alloc(ct.byref(ptr),capacity*8,0);slot['host'].append(ptr)
-                    slot['device'].append(b.empty((capacity,),'i64'))
+                for dt in self.dtypes:
+                    item_bytes=4 if dt=='fp32' else 8
+                    ptr=p();self.alloc(ct.byref(ptr),capacity*item_bytes,0);slot['host'].append(ptr)
+                    slot['device'].append(b.empty((capacity,),dt))
         except BaseException:self.close();raise
     def __enter__(self):return self
     def _stage(self,slot,batch):
@@ -31,14 +34,15 @@ class DevicePrefetch:
         values=[]
         with self.b.on_stream(self.stream):
             if slot.get('computed'):self.b.wait_event(slot['consumed'])
-            for array,host,device in zip(batch,slot['host'],slot['device']):
-                array=np.ascontiguousarray(array,dtype=np.int64)
+            for array,host,device,dt in zip(batch,slot['host'],slot['device'],self.dtypes):
+                np_dt=np.float32 if dt=='fp32' else np.int64
+                array=np.ascontiguousarray(array,dtype=np_dt)
                 if array.size>device.numel:raise ValueError('prefetch batch exceeds slot capacity')
                 ct.memmove(host,array.ctypes.data,array.nbytes)
                 self.upload(device.storage,host,array.nbytes,self.stream)
                 from model.dense_triton.runtime import Tensor
-                values.append(self.e.wrap(Tensor(array.shape,'i64',device.storage,self.b)))
-                if getattr(self.b,'native_attention',None) is not None:
+                values.append(self.e.wrap(Tensor(array.shape,dt,device.storage,self.b)))
+                if dt=='i64' and getattr(self.b,'native_attention',None) is not None:
                     values[-1].host_array=array
             self.b.record_event(slot['ready'])
         slot['used']=True

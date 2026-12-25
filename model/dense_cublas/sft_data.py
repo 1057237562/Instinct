@@ -29,6 +29,7 @@ class PackedSFT:
         digest = hashlib.sha256(raw)
         count = 0
         self.total_tokens = self.total_supervised_tokens = 0
+        has_tlp_flags = []
         for item in self.manifest['files']:
             file = (self.path.parent / item['name']).resolve()
             if file.parent != self.path.parent or file.is_symlink():
@@ -42,11 +43,13 @@ class PackedSFT:
                 required = {'input_ids', 'loss_mask', 'segment_lengths', 'valid_tokens', 'block_length'}
                 if not required.issubset(table.column_names):
                     raise ValueError('SFT cache is missing token masks or document boundaries')
+                has_tlp_flags.append('teacher_logps' in table.column_names)
                 count += table.num_rows
                 self.total_tokens += pc.sum(table['valid_tokens']).as_py()
                 self.total_supervised_tokens += pc.sum(table['train_tokens']).as_py() if 'train_tokens' in table.column_names else 0
             self.files.append(str(file))
             self.ends.append(count)
+        self.has_teacher_logps = bool(has_tlp_flags) and all(has_tlp_flags)
         if count != sum(item['blocks'] for item in self.manifest['bucket_ranges']):
             raise ValueError('SFT cache row count differs from manifest')
         self.fingerprint = digest.hexdigest()
@@ -74,6 +77,7 @@ class PackedSFT:
         ids = np.full((len(indices), self.max_length), self.tokenizer.pad, np.int64)
         labels = np.full_like(ids, -100)
         segments = np.full_like(ids, -1)
+        teacher_lps = np.full((len(indices), self.max_length), 1.0, np.float32) if self.has_teacher_logps else None
         for slot, index in enumerate(indices):
             row = self.row(index)
             valid, width = row['valid_tokens'], row['block_length']
@@ -86,4 +90,11 @@ class PackedSFT:
             labels[slot, :valid] = np.where(row['loss_mask'][:valid], ids[slot, :valid], -100)
             segments[slot, :valid] = np.repeat(np.arange(len(lengths)), lengths)
             labels[slot, np.r_[0, np.cumsum(lengths)[:-1]]] = -100
+            if teacher_lps is not None:
+                tlp = row['teacher_logps']
+                if len(tlp) != width:
+                    raise ValueError('invalid SFT cache teacher_logps width')
+                teacher_lps[slot, :valid] = np.asarray(tlp[:valid], np.float32)
+        if teacher_lps is not None:
+            return ids, labels, segments, teacher_lps
         return ids, labels, segments

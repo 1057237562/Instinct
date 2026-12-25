@@ -49,8 +49,8 @@ def parser():
     p.add_argument('--kv_cache_dtype',choices=['fp32','bf16','fp16','fp8_e4m3','fp8_e5m2'],default='fp32')
     p.add_argument('--fp8',choices=['auto','0','1'],default='auto')
     p.add_argument('--fp8_filter',choices=['auto','eligible'],default='eligible')
-    p.add_argument('--compute_profile',choices=['tensorwise','v2_mxfp8','v2_mxfp8_sft','v2_mxfp8_16k','v3_mxfp8_sft_16k'],default='tensorwise',
-                   help='Native compute policy; v2_mxfp8 enables the validated SM120 V2 production path; v3_mxfp8_sft_16k adds ckpt5 + fp32 momentum for 32 GiB 16K SFT')
+    p.add_argument('--compute_profile',choices=['tensorwise','v2_mxfp8','v2_mxfp8_sft','v2_mxfp8_16k','v3_mxfp8_sft_16k','v3_mxfp8_sft_32k'],default='tensorwise',
+                   help='Native compute policy; v2_mxfp8 enables the validated SM120 V2 production path; v3_mxfp8_sft_16k/32k add ckpt5 + fp32 momentum for 32 GiB 16K/32K SFT')
     p.add_argument('--muon_mantissa',type=int,choices=[0,1],default=0)
     p.add_argument('--muon_momentum_dtype',choices=['fp32','bf16'],default='fp32')
     p.add_argument('--muon_batch_size',type=int,default=16)
@@ -117,6 +117,9 @@ def parser():
     p.add_argument('--workspace_mib',type=int,default=32);p.add_argument('--candidates',type=int,default=8)
     p.add_argument('--tune',action='store_true');p.add_argument('--overlap_dw',action='store_true');p.add_argument('--dw_sm_target',type=int,default=0)
     p.add_argument('--beta',type=float,default=.1);p.add_argument('--alpha',type=float,default=.5);p.add_argument('--temperature',type=float,default=1.)
+    p.add_argument('--teacher_cal_alpha_min',type=float,default=1.0,help='Floor weight for teacher-calibrated off-policy SFT CE (< 1.0 enables calibration when packed cache has teacher_logps; 1.0 = standard CE)')
+    p.add_argument('--teacher_cal_beta',type=float,default=1.5,help='Sigmoid sharpness for teacher-calibrated off-policy SFT CE')
+    p.add_argument('--teacher_cal_margin',type=float,default=0.25,help='Log-prob slack margin (nats) above teacher logprob before damping student CE')
     p.add_argument('--max_gen_len',type=int,default=256);p.add_argument('--max_total_len',type=int,default=2500);p.add_argument('--max_turns',type=int,default=3)
     p.add_argument('--num_generations',type=int,default=4);p.add_argument('--thinking_ratio',type=float,default=.5)
     p.add_argument('--loss_type',choices=['grpo','cispo'],default='cispo');p.add_argument('--epsilon',type=float,default=.2);p.add_argument('--epsilon_high',type=float,default=5.)
@@ -175,6 +178,11 @@ def read_config(args):
     z_loss_coef=getattr(args,'z_loss_coef',0.)
     if not math.isfinite(z_loss_coef) or z_loss_coef<0.:
         raise ValueError('z_loss_coef must be finite and nonnegative')
+    tcal_alpha=getattr(args,'teacher_cal_alpha_min',1.0)
+    tcal_beta=getattr(args,'teacher_cal_beta',1.5)
+    tcal_margin=getattr(args,'teacher_cal_margin',0.25)
+    if not (math.isfinite(tcal_alpha) and 0.<=tcal_alpha<=1.) or not (math.isfinite(tcal_beta) and tcal_beta>0.) or not math.isfinite(tcal_margin):
+        raise ValueError('invalid teacher_cal_* hyperparameters')
     lr_warmup_ratio=getattr(args,'lr_warmup_ratio',0.)
     lr_init_ratio=getattr(args,'lr_init_ratio',.1)
     if not (math.isfinite(lr_warmup_ratio) and 0.<=lr_warmup_ratio<1.):
@@ -253,7 +261,8 @@ def critic_values(model,ids,mask):
 def supervised_step(args,model,batch,reference=None,teacher=None):
     e=model.e;ids,labels=batch[:2]
     out=model(ids,labels,return_logits=args.train_type in ('dpo','distillation'),
-              sequence_ids=batch[2] if len(batch)==3 else None)
+              sequence_ids=batch[2] if len(batch)>=3 else None,
+              teacher_logps=batch[3] if len(batch)>=4 else None)
     if args.train_type=='dpo':
         policy=objectives.sequence_logps(e,out.logits[:,:-1],labels[:,1:] if hasattr(labels,'data') and not isinstance(labels,np.ndarray) else e.array(labels[:,1:]))
         with e.no_grad():ref=reference(ids)
@@ -422,6 +431,9 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         model.fuse_projections=args.fuse_projections;model.loss_chunk_size=args.loss_chunk_size
         model.ckpt5_hybrid_layers=getattr(args,'ckpt5_hybrid_layers',None)
         model.z_loss_coef=float(getattr(args,'z_loss_coef',0.))
+        model.teacher_cal_alpha_min=float(getattr(args,'teacher_cal_alpha_min',1.0))
+        model.teacher_cal_beta=float(getattr(args,'teacher_cal_beta',1.5))
+        model.teacher_cal_margin=float(getattr(args,'teacher_cal_margin',0.25))
         if args.loss_chunk_size<0:raise ValueError('loss_chunk_size must be nonnegative')
         if args.train_type=='lora':model.add_lora(args.lora_rank)
         name=args.lora_name or args.save_weight or args.train_type
@@ -612,7 +624,10 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
             saver.save_training(resume, model, optimizer, progress, rng, extra_models,
                                 extra_optimizers, weights=rank_weights, adapter=adapter,
                                 on_complete=on_complete)
-        prefetch=DevicePrefetch(e,args.batch_size*(2 if args.train_type=='dpo' or merge_packed_pairs else 1),args.max_seq_len,args.copy_prefetch,fields=3 if args.packed_attention else 2)
+        has_tlp=bool(packed_sft and getattr(data,'has_teacher_logps',False))
+        prefetch_fields=4 if has_tlp else (3 if args.packed_attention else 2)
+        prefetch_dtypes=('i64','i64','i64','fp32') if has_tlp else ('i64',)*prefetch_fields
+        prefetch=DevicePrefetch(e,args.batch_size*(2 if args.train_type=='dpo' or merge_packed_pairs else 1),args.max_seq_len,args.copy_prefetch,fields=prefetch_fields,dtypes=prefetch_dtypes)
         next_save=(progress['steps']//args.save_interval+1)*args.save_interval
         milestone_dir=Path(args.milestone_dir) if getattr(args,'milestone_dir',None) else None
         milestone_fracs=sorted({float(x.strip()) for x in (getattr(args,'milestone_fracs','') or '').split(',') if x.strip()})

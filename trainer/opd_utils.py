@@ -685,7 +685,14 @@ def split_completion_segments(
         if in_think:
             if close_pos >= 0:
                 # Keep trailing newlines before `</think>` outside the thought span when possible
+                # so teachers whose closing delimiter omits a newline (e.g. Muse `<|eom|>`) do not
+                # penalize the final token right before `</think>`.
                 raw_thought_end = close_pos
+                while (
+                    raw_thought_end > cum[thought_start_tok]
+                    and full_bytes[raw_thought_end - 1 : raw_thought_end] in (b"\r", b"\n")
+                ):
+                    raw_thought_end -= 1
                 t_end_tok = _valid_cut_floor(raw_thought_end)
                 t_start_tok = min(thought_start_tok, t_end_tok)
                 t_bytes = full_bytes[cum[t_start_tok] : cum[t_end_tok]]
@@ -777,13 +784,28 @@ def split_completion_segments(
         )
 
 
-def render_chat_prompt(tokenizer, messages: list[dict[str, str]], *, thinking: bool) -> str:
+def is_muse_glimmer_template(tokenizer) -> bool:
+    """Return True if tokenizer uses Meta Muse-Glimmer-1.5 `to=self` / `to=user` channels."""
+    tmpl = str(getattr(tokenizer, "chat_template", "") or "")
+    return "assistant to=self<|message|>" in tmpl or "<|start|>assistant to=" in tmpl
+
+
+def render_chat_prompt(
+    tokenizer,
+    messages: list[dict[str, str]],
+    *,
+    thinking: bool,
+    reasoning_effort: str = "medium",
+) -> str:
     """Render generation prompt using a tokenizer's native chat template safely."""
     has_tmpl = bool(getattr(tokenizer, "chat_template", None))
     if has_tmpl and hasattr(tokenizer, "apply_chat_template"):
-        # Try HuggingFace standard `enable_thinking` (MiniCPM5 / Qwen3), then Instinct `open_thinking`.
+        # Try HuggingFace standard `enable_thinking` (MiniCPM5 / Qwen3), Instinct `open_thinking`,
+        # or Meta Muse-Glimmer `reasoning_effort`.
         tmpl_str = str(getattr(tokenizer, "chat_template", ""))
         kw_candidates: list[dict[str, Any]] = []
+        if "reasoning_effort" in tmpl_str:
+            kw_candidates.append({"reasoning_effort": reasoning_effort or "medium"})
         if "open_thinking" in tmpl_str:
             kw_candidates.append({"open_thinking": thinking})
         if "enable_thinking" in tmpl_str:
@@ -820,16 +842,23 @@ class TeacherSequencePlan:
 
 
 def resolve_chat_eos_token_id(tokenizer, prompt_str: str = "") -> int | None:
-    """Return the assistant turn-stop token ID (prefers `<|im_end|>` for ChatML models
-    such as `openbmb/MiniCPM5-2B` where `tokenizer.eos_token` is `</s>` but chat turns end
-    with `<|im_end|>`).
+    """Return the assistant turn-stop token ID (prefers `<|eot|>` for Muse-Glimmer,
+    `<|im_end|>` for ChatML models such as `openbmb/MiniCPM5-2B`, else `eos_token_id`).
     """
-    if "<|im_start|>" in prompt_str or "<|im_end|>" in str(getattr(tokenizer, "chat_template", "") or ""):
-        conv = getattr(tokenizer, "convert_tokens_to_ids", None)
-        if callable(conv):
+    tmpl_str = str(getattr(tokenizer, "chat_template", "") or "")
+    conv = getattr(tokenizer, "convert_tokens_to_ids", None)
+    unk_id = getattr(tokenizer, "unk_token_id", None)
+    if callable(conv):
+        if is_muse_glimmer_template(tokenizer) or "<|eot|>" in prompt_str or "<|eot|>" in tmpl_str:
+            try:
+                eot_id = conv("<|eot|>")
+                if isinstance(eot_id, int) and eot_id >= 0 and eot_id != unk_id:
+                    return eot_id
+            except Exception:
+                pass
+        if "<|im_start|>" in prompt_str or "<|im_end|>" in tmpl_str:
             try:
                 im_end_id = conv("<|im_end|>")
-                unk_id = getattr(tokenizer, "unk_token_id", None)
                 if isinstance(im_end_id, int) and im_end_id >= 0 and im_end_id != unk_id:
                     return im_end_id
             except Exception:
@@ -846,13 +875,29 @@ def build_teacher_sequence_plan(
     thinking: bool,
     align_eos: bool = True,
     max_teacher_len: int = 0,
+    reasoning_effort: str = "medium",
 ) -> TeacherSequencePlan:
     """Assemble teacher input_ids matching student's thought/answer segments in native template."""
     # If segments already split out a thought block (e.g. caller kept inline `<think>`), ensure the
-    # teacher prompt opens `<think>` rather than emitting an unbalanced `</think>` after no-think tags.
+    # teacher prompt opens its native thinking channel rather than emitting an unbalanced close.
     eff_thinking = bool(thinking or segments.has_closed_think or segments.thought_slice is not None)
-    prompt_str = render_chat_prompt(teacher_tok, messages, thinking=eff_thinking)
-    if eff_thinking:
+    is_muse = is_muse_glimmer_template(teacher_tok)
+    prompt_str = render_chat_prompt(
+        teacher_tok,
+        messages,
+        thinking=eff_thinking,
+        reasoning_effort=reasoning_effort,
+    )
+    if is_muse:
+        # Muse-Glimmer `add_generation_prompt=True` ends with `<|start|>assistant`.
+        # Open ` to=self<|message|>` for thought, or ` to=user<|message|>` for direct answer.
+        if eff_thinking:
+            if not prompt_str.endswith("to=self<|message|>"):
+                prompt_str = prompt_str + " to=self<|message|>"
+        else:
+            if not prompt_str.endswith("to=user<|message|>"):
+                prompt_str = prompt_str + " to=user<|message|>"
+    elif eff_thinking:
         stripped = prompt_str.rstrip(" \t\r\n")
         if not stripped.endswith("<think>"):
             if stripped.endswith("</think>"):
@@ -888,11 +933,20 @@ def build_teacher_sequence_plan(
         thought_exact = t_ok
 
     if segments.thought_glue_text:
-        seq.extend(teacher_tok.encode(segments.thought_glue_text, add_special_tokens=False))
+        glue_for_teacher = (
+            segments.thought_glue_text.rstrip("\r\n")
+            if (is_muse and segments.has_closed_think)
+            else segments.thought_glue_text
+        )
+        if glue_for_teacher:
+            seq.extend(teacher_tok.encode(glue_for_teacher, add_special_tokens=False))
 
     if segments.has_closed_think:
-        lead_nl = "" if (segments.thought_text + segments.thought_glue_text).endswith("\n") else "\n"
-        close_delim = f"{lead_nl}</think>\n\n"
+        if is_muse:
+            close_delim = "<|eom|><|start|>assistant to=user<|message|>"
+        else:
+            lead_nl = "" if (segments.thought_text + segments.thought_glue_text).endswith("\n") else "\n"
+            close_delim = f"{lead_nl}</think>\n\n"
         seq.extend(teacher_tok.encode(close_delim, add_special_tokens=False))
 
     if segments.answer_lead_glue:
@@ -1083,6 +1137,109 @@ def compute_cross_tokenizer_span_advantages(
     )
 
 
+TEACHER_LP_MISSING_SENTINEL = 1.0
+
+
+def align_teacher_logps_to_student_completion(
+    comp_len: int,
+    teacher_seq_logps: torch.Tensor | Sequence[float],
+    segments: CompletionSegments,
+    t_plan: TeacherSequencePlan,
+    *,
+    max_span_tokens: int = 16,
+    align_eos: bool = True,
+    missing_sentinel: float = TEACHER_LP_MISSING_SENTINEL,
+) -> tuple[list[float], dict[str, Any]]:
+    """Map cross-tokenizer teacher sequence log-probs onto student completion positions.
+
+    For each aligned UTF-8 byte span `u` covering student tokens `S_u` and teacher tokens
+    `T_u`, `sum_t = sum(log P_T(t) for t in T_u)` is conserved across `S_u` proportionally
+    to each student token's byte length (falling back to equal split if 0 bytes). Unaligned
+    tokens (delimiters, prompt glue, or skipped long spans) receive `missing_sentinel` (`> 0`),
+    telling calibrated CE to apply exact standard CE weight `1.0`.
+    """
+    t_lp = (
+        teacher_seq_logps.detach().float().cpu().tolist()
+        if isinstance(teacher_seq_logps, torch.Tensor)
+        else [float(v) for v in teacher_seq_logps]
+    )
+    out = [float(missing_sentinel)] * comp_len
+    aligned_tok = 0
+    aligned_spans = 0
+    skipped_long = 0
+    utf8_bad = not segments.is_exact
+
+    def _apply_seg(
+        s_slice: tuple[int, int] | None,
+        s_chunks: list[bytes],
+        t_slice: tuple[int, int] | None,
+        t_chunks: list[bytes],
+        t_exact: bool,
+    ) -> None:
+        nonlocal aligned_tok, aligned_spans, skipped_long, utf8_bad
+        if s_slice is None or t_slice is None:
+            return
+        if not t_exact:
+            utf8_bad = True
+            return
+        st_s, _ = s_slice
+        st_t, en_t = t_slice
+        if st_t < 1 or en_t > len(t_lp):
+            utf8_bad = True
+            return
+        res = align_byte_chunks(s_chunks, t_chunks, max_span_tokens=max_span_tokens)
+        skipped_long += res.skipped_too_long_spans
+        if res.utf8_mismatch:
+            utf8_bad = True
+            return
+        for sp in res.spans:
+            sum_t = sum(min(0.0, float(t_lp[st_t + k])) for k in range(sp.t_start, sp.t_end))
+            byte_lens = [len(s_chunks[k]) for k in range(sp.s_start, sp.s_end)]
+            total_b = sum(byte_lens)
+            for idx_in_span, k_rel in enumerate(range(sp.s_start, sp.s_end)):
+                pos = st_s + k_rel
+                if 0 <= pos < comp_len:
+                    frac = (byte_lens[idx_in_span] / total_b) if total_b > 0 else (1.0 / max(sp.s_len, 1))
+                    out[pos] = min(0.0, sum_t * frac)
+            aligned_tok += sp.s_len
+            aligned_spans += 1
+
+    if segments.is_exact:
+        _apply_seg(
+            segments.thought_slice,
+            segments.thought_chunks,
+            t_plan.thought_t_slice,
+            t_plan.thought_t_chunks,
+            t_plan.thought_exact,
+        )
+        _apply_seg(
+            segments.answer_slice,
+            segments.answer_chunks,
+            t_plan.answer_t_slice,
+            t_plan.answer_t_chunks,
+            t_plan.answer_exact,
+        )
+        if (
+            align_eos
+            and segments.eos_index is not None
+            and t_plan.eos_t_index is not None
+            and 1 <= t_plan.eos_t_index < len(t_lp)
+            and 0 <= segments.eos_index < comp_len
+        ):
+            out[segments.eos_index] = min(0.0, float(t_lp[t_plan.eos_t_index]))
+            aligned_tok += 1
+            aligned_spans += 1
+
+    return out, {
+        "aligned_tokens": aligned_tok,
+        "total_tokens": comp_len,
+        "coverage": aligned_tok / max(comp_len, 1),
+        "aligned_spans": aligned_spans,
+        "skipped_too_long_spans": skipped_long,
+        "utf8_mismatch": utf8_bad,
+    }
+
+
 def compute_same_tokenizer_advantages(
     student_logps: torch.Tensor,
     teacher_comp_logps: torch.Tensor,
@@ -1123,10 +1280,19 @@ def combine_and_normalize_advantages(
     opd_weight: float = 1.0,
     rlvr_rewards: Sequence[float | None] | None = None,
     rlvr_group_rewards: dict[int, Sequence[float]] | None = None,
+    rlvr_group_pass_counts: dict[int, tuple[int, int]] | None = None,
+    rlvr_passed: Sequence[bool | None] | None = None,
+    strict_pass_gate: bool = False,
+    rlvr_skip_zero_pass: bool = False,
+    rlvr_skip_all_pass: bool = False,
+    opd_clamp_failed_pos: bool = False,
     rlvr_weight: float = 0.0,
     adv_norm: str = "auto",
     num_generations: int = 1,
     neg_ratio: float = 0.0,
+    length_norm_neg: bool = False,
+    loop_tail_penalties: Sequence[float] | None = None,
+    loop_tail_frac: float = 0.35,
 ) -> tuple[list[torch.Tensor], list[torch.Tensor], dict[str, float]]:
     """Center/normalize masked OPD reverse-KL advantages and optionally add RLVR.
 
@@ -1182,6 +1348,14 @@ def combine_and_normalize_advantages(
                 for i in idxs:
                     norm_opd[i] = (norm_opd[i] - g_mean) * masks_f[i]
 
+    # When opd_clamp_failed_pos is enabled, WASI-verified wrong rollouts may only receive
+    # negative (corrective) teacher token advantages — never positive reinforcement from
+    # batch-whitened low-KL shallow wrong answers.
+    if opd_clamp_failed_pos and opd_weight != 0.0 and rlvr_passed is not None:
+        for i in range(n):
+            if rlvr_passed[i] is False:
+                norm_opd[i] = norm_opd[i].clamp_max(0.0)
+
     # Combine with optional group-normalized RLVR outcome advantages.
     final_advs: list[torch.Tensor] = []
     final_masks: list[torch.Tensor] = []
@@ -1194,6 +1368,24 @@ def combine_and_normalize_advantages(
                 by_gid_r.setdefault(int(gid), []).append((i, float(r)))
                 has_rlvr[i] = True
         for gid, items in by_gid_r.items():
+            # Optional GRPO/DAPO informative-group filter: skip group-relative RLVR contrast
+            # on 0-pass groups (prevents favoring wrong short answers over unclosed attempts
+            # when nobody solved the problem) and on all-pass groups (prevents penalizing a
+            # long correct reasoning trace against shorter passing siblings).
+            if rlvr_skip_zero_pass or rlvr_skip_all_pass:
+                if rlvr_group_pass_counts is not None and gid in rlvr_group_pass_counts:
+                    g_pass, g_tot = rlvr_group_pass_counts[gid]
+                elif rlvr_passed is not None:
+                    p_flags = [rlvr_passed[idx] for idx, _ in items if rlvr_passed[idx] is not None]
+                    g_pass = sum(1 for f in p_flags if f)
+                    g_tot = len(p_flags)
+                else:
+                    g_pass, g_tot = -1, 0
+                if g_tot > 0:
+                    if rlvr_skip_zero_pass and g_pass == 0:
+                        continue
+                    if rlvr_skip_all_pass and g_pass >= g_tot:
+                        continue
             full_vals = (
                 [float(v) for v in rlvr_group_rewards[gid]]
                 if (rlvr_group_rewards is not None and gid in rlvr_group_rewards and rlvr_group_rewards[gid])
@@ -1211,16 +1403,45 @@ def combine_and_normalize_advantages(
                 std_r = math.sqrt(var_r)
                 if std_r > 1e-6:
                     for idx, rv in items:
-                        rlvr_adv_scalar[idx] = (rv - mean_r) / (std_r + 1e-4)
+                        adv_s = (rv - mean_r) / (std_r + 1e-4)
+                        if strict_pass_gate and rlvr_passed is not None:
+                            if rlvr_passed[idx] is False and adv_s > 0.0:
+                                adv_s = 0.0
+                            elif rlvr_passed[idx] is True and adv_s < 0.0:
+                                adv_s = 0.0
+                        rlvr_adv_scalar[idx] = adv_s
+
+    avg_pos_len = 0.0
+    if length_norm_neg:
+        pos_lens = [int(opd_advs[i].numel()) for i in range(n) if rlvr_adv_scalar[i] > 0.0]
+        if not pos_lens:
+            pos_lens = [int(opd_advs[i].numel()) for i in range(n) if (masks_f[i] > 0.5).any()]
+        if not pos_lens:
+            pos_lens = [int(opd_advs[i].numel()) for i in range(n)]
+        avg_pos_len = sum(pos_lens) / max(len(pos_lens), 1)
 
     for i in range(n):
         comb = opd_weight * norm_opd[i]
         m = masks_f[i].clone()
+        L = int(comb.numel())
         if rlvr_weight > 0.0 and has_rlvr[i] and rlvr_adv_scalar[i] != 0.0:
-            comb = comb + (rlvr_weight * rlvr_adv_scalar[i])
+            s_val = rlvr_adv_scalar[i]
+            if length_norm_neg and s_val < 0.0 and avg_pos_len > 0.0 and L > 0:
+                s_val = s_val * min(1.0, avg_pos_len / L)
+            comb = comb + (rlvr_weight * s_val)
             m = torch.ones_like(m)
         else:
             comb = comb * m
+        if loop_tail_penalties is not None and i < len(loop_tail_penalties):
+            pen = float(loop_tail_penalties[i])
+            if pen > 0.0 and L > 0:
+                frac = max(0.05, min(1.0, float(loop_tail_frac)))
+                tail_n = max(1, int(round(L * frac)))
+                start = L - tail_n
+                eff_pen = pen * min(1.0, avg_pos_len / tail_n) if (length_norm_neg and avg_pos_len > 0.0) else pen
+                comb = comb.clone()
+                comb[start:] = comb[start:] - eff_pen
+                m[start:] = 1.0
         final_advs.append(comb)
         final_masks.append(m)
 
@@ -1703,7 +1924,9 @@ class InstinctTeacherScorer(LocalHFTeacherScorer):
 
 
 class HttpVllmTeacherScorer(TeacherScorer):
-    """OpenAI-compatible `/v1/completions` teacher log-prob scorer (vLLM / SGLang)."""
+    """OpenAI-compatible `/v1/completions` teacher log-prob scorer (vLLM / SGLang) with optional
+    vLLM sleep-mode VRAM swapping (`POST /sleep?level=1` / `POST /wake_up`) and parallel prefill.
+    """
 
     def __init__(
         self,
@@ -1718,11 +1941,27 @@ class HttpVllmTeacherScorer(TeacherScorer):
         allow_hf_fallback: bool = True,
         local_files_only: bool = False,
         tokenizer: Any = None,
+        sleep_mode: bool = False,
+        sleep_level: int = 1,
+        http_concurrency: int = 8,
+        reasoning_effort: str = "medium",
     ) -> None:
         self.base_url = base_url.rstrip("/")
+        # Derive server root (strip trailing `/v1` or `/v1/completions`) for `/sleep` & `/wake_up`.
+        root_url = self.base_url
+        for suf in ("/v1/completions", "/v1"):
+            if root_url.endswith(suf):
+                root_url = root_url[: -len(suf)]
+                break
+        self.server_root = root_url.rstrip("/")
         self.model_name = model_name
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY") or ""
         self.timeout = float(timeout)
+        self.sleep_mode = bool(sleep_mode)
+        self.sleep_level = int(sleep_level)
+        self.http_concurrency = max(1, int(http_concurrency))
+        self.reasoning_effort = str(reasoning_effort or "medium")
+        self._is_sleeping = False
         self.supports_full_vocab = False
         if tokenizer is None:
             from transformers import AutoTokenizer
@@ -1741,6 +1980,34 @@ class HttpVllmTeacherScorer(TeacherScorer):
         if self.max_context_len > 10_000_000:
             self.max_context_len = 0
 
+    def _post_control(self, endpoint: str) -> None:
+        import urllib.request
+
+        url = f"{self.server_root}{endpoint}"
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        req = urllib.request.Request(url, data=b"{}", headers=headers, method="POST")
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            resp.read()
+
+    def sleep(self, level: int | None = None) -> None:
+        lvl = self.sleep_level if level is None else int(level)
+        self._post_control(f"/sleep?level={lvl}")
+        self._is_sleeping = True
+
+    def wake_up(self) -> None:
+        self._post_control("/wake_up")
+        self._is_sleeping = False
+
+    def prepare_for_scoring(self) -> None:
+        if self.sleep_mode and self._is_sleeping:
+            self.wake_up()
+
+    def finish_scoring(self) -> None:
+        if self.sleep_mode and not self._is_sleeping:
+            self.sleep()
+
     def score_sequence_logps(
         self,
         input_ids: Sequence[int],
@@ -1753,14 +2020,19 @@ class HttpVllmTeacherScorer(TeacherScorer):
         if abs(float(temperature) - 1.0) > 1e-6:
             raise ValueError(
                 f"HttpVllmTeacherScorer does not support temperature={temperature} != 1.0 "
-                f"(OpenAI /v1/completions with echo=True, max_tokens=0 ignores temperature on echoed prompt logprobs)."
+                f"(OpenAI /v1/completions with echo=True ignores temperature on echoed prompt logprobs)."
             )
         ids_list = [int(x) for x in input_ids]
         seq_len = len(ids_list)
         out = torch.zeros(seq_len, dtype=torch.float32)
         if seq_len <= 1:
             return out
-        url = self.base_url if self.base_url.endswith("/completions") else f"{self.base_url}/v1/completions"
+        if self.base_url.endswith("/completions"):
+            url = self.base_url
+        elif self.base_url.endswith("/v1"):
+            url = f"{self.base_url}/completions"
+        else:
+            url = f"{self.base_url}/v1/completions"
         payload = {
             "model": self.model_name,
             "prompt": ids_list,
@@ -1782,16 +2054,41 @@ class HttpVllmTeacherScorer(TeacherScorer):
             data = json.loads(resp.read().decode("utf-8"))
         choice = (data.get("choices") or [{}])[0]
         tok_lps = (choice.get("logprobs") or {}).get("token_logprobs")
-        if not isinstance(tok_lps, list) or len(tok_lps) != seq_len:
+        # `max_tokens=1, echo=True` returns `seq_len` (if EOS hit immediately) or `seq_len + 1`
+        # entries; prompt token logprobs always occupy indices `0..seq_len-1`.
+        if not isinstance(tok_lps, list) or len(tok_lps) < seq_len:
             raise RuntimeError(
                 f"HTTP teacher returned invalid token_logprobs length "
-                f"{None if tok_lps is None else len(tok_lps)} != {seq_len}"
+                f"{None if tok_lps is None else len(tok_lps)} < {seq_len}"
             )
         st = max(1, int(start_pos))
         for k in range(st, seq_len):
             v = tok_lps[k]
             out[k] = 0.0 if v is None else float(v)
         return out
+
+    def score_sequences_logps_parallel(
+        self,
+        items: Sequence[tuple[Sequence[int], int]],
+        *,
+        temperature: float = 1.0,
+    ) -> list[torch.Tensor]:
+        """Score multiple `(input_ids, start_pos)` sequences concurrently against vLLM."""
+        if not items:
+            return []
+        if self.http_concurrency <= 1 or len(items) == 1:
+            return [
+                self.score_sequence_logps(ids, start_pos=st, temperature=temperature)
+                for ids, st in items
+            ]
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _one(arg: tuple[Sequence[int], int]) -> torch.Tensor:
+            ids, st = arg
+            return self.score_sequence_logps(ids, start_pos=st, temperature=temperature)
+
+        with ThreadPoolExecutor(max_workers=min(self.http_concurrency, len(items))) as ex:
+            return list(ex.map(_one, items))
 
 
 # ---------------------------------------------------------------------------
@@ -1882,11 +2179,12 @@ def normalize_prompt_row(
 
     has_wasi_tests = bool(
         (raw.get("inputs") and raw.get("outputs"))
+        or raw.get("test_code")
         or raw.get("test_cases")
         or raw.get("public_tests")
         or raw.get("private_tests")
         or raw.get("tests")
-    ) and ("user_prompt" in raw or "is_fn_call" in raw or "fn_name" in raw)
+    ) and ("user_prompt" in raw or "is_fn_call" in raw or "fn_name" in raw or "test_code" in raw)
 
     out = dict(raw)
     out["id"] = row_id

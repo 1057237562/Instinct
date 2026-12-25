@@ -366,8 +366,9 @@ class Engine:
         dtype='preserve' if getattr(self.backend,'compact_gradients',False) else 'fp32'
         return self._node(output,(residual,x,weight),backward,dtype)
 
-    def linear_ce(self, x, weight, labels, chunk_size=256, z_loss_coef=0.0):
-        """Chunked projection + fused CE (+ optional logit z-loss); never retain full T×V logits.
+    def linear_ce(self, x, weight, labels, chunk_size=256, z_loss_coef=0.0,
+                  teacher_logps=None, cal_alpha_min=1.0, cal_beta=1.5, cal_margin=0.25):
+        """Chunked projection + fused CE (+ optional logit z-loss & teacher log-prob calibration).
 
         On direct high-precision cuBLASLt backends (e.g. BF16/FP32 lm_head),
         computes loss, dX, and beta=1.0 accumulated dW in a single pass per
@@ -377,9 +378,17 @@ class Engine:
         from model.dense_triton.runtime import ITEMSIZE, Tensor
         z_loss_coef=float(z_loss_coef)
         if not math.isfinite(z_loss_coef) or z_loss_coef<0.:raise ValueError('z_loss_coef must be finite and nonnegative')
+        cal_alpha_min=float(cal_alpha_min);cal_beta=float(cal_beta);cal_margin=float(cal_margin)
+        use_teacher_lp=(teacher_logps is not None and cal_alpha_min<1.0)
+        if use_teacher_lp and (not (0.<=cal_alpha_min<1.) or cal_beta<=0. or not math.isfinite(cal_margin)):
+            raise ValueError('invalid teacher calibration hyperparameters')
         shape=x.shape;flat=x.reshape(-1,shape[-1]);target=labels.reshape(-1)
         rows,dim,vocab=flat.shape[0],shape[-1],weight.shape[0]
         if target.size!=rows or chunk_size<1:raise ValueError('invalid linear CE shape/chunk')
+        flat_tlp=None
+        if use_teacher_lp:
+            flat_tlp=teacher_logps.cast('fp32').reshape(-1)
+            if flat_tlp.size!=rows:raise ValueError('teacher_logps shape mismatch in linear_ce')
         denom_mark=self.backend.mark()
         with self.no_grad():
             valid=self.binary(target,0.,'ge')*self.binary(self.full((1,),vocab),target,'gt')
@@ -423,13 +432,22 @@ class Engine:
                         if not ok_y: yy = target[begin:end].data
                         ll, ok_l = row_view(losses, begin, end)
                         if not ok_l: ll = self.backend.empty((n,), 'fp32')
+                        if use_teacher_lp:
+                            tt, ok_t = row_view(flat_tlp.data, begin, end)
+                            if not ok_t: tt = flat_tlp[begin:end].data
+                        else:
+                            tt = ll
                         self.ops._role = 'forward'
                         logits = self.ops.mm(xx, qw, transpose_b=True, out_dtype=x.dtype)
                         self.backend.launch(
                             ew.cross_entropy_scaled, (n,),
-                            (logits, yy, ll, logits, denom.data, denom.data),
+                            (logits, yy, ll, logits, denom.data, denom.data, tt),
                             VOCAB=vocab, BLOCK=ce_block, STORE_GRAD=need_grad, HAS_G=False,
                             Z_LOSS_COEF=z_loss_coef,
+                            HAS_TEACHER_LP=use_teacher_lp,
+                            CAL_ALPHA_MIN=cal_alpha_min,
+                            CAL_BETA=cal_beta,
+                            CAL_MARGIN=cal_margin,
                         )
                         if not ok_l:
                             self.backend.launch(tk.strided_copy, (triton.cdiv(n, 256),), (ll, losses),
@@ -484,10 +502,15 @@ class Engine:
             finally:self.ops.fp8=previous
             losses=self.backend.empty((end-begin,),'fp32')
             dy=self.backend.empty((end-begin,vocab),x.dtype) if need_grad else losses
+            tt=flat_tlp[begin:end].data if use_teacher_lp else losses
             self.backend.launch(ew.cross_entropy_scaled,(end-begin,),
-                (logits,yy.data,losses,dy,denom.data,g_ptr if g_ptr is not None else denom.data),
+                (logits,yy.data,losses,dy,denom.data,g_ptr if g_ptr is not None else denom.data,tt),
                 VOCAB=vocab,BLOCK=ce_block,STORE_GRAD=need_grad,HAS_G=g_ptr is not None,
-                Z_LOSS_COEF=z_loss_coef)
+                Z_LOSS_COEF=z_loss_coef,
+                HAS_TEACHER_LP=use_teacher_lp,
+                CAL_ALPHA_MIN=cal_alpha_min,
+                CAL_BETA=cal_beta,
+                CAL_MARGIN=cal_margin)
             return losses,dy if need_grad else None,saved
         loss=self.full((1,),0.)
         with self.no_grad():

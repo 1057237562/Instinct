@@ -266,7 +266,7 @@ function download(filename,text) {
 }
 $('export').onclick = () => {
   download('Instinct chat.md','# ' + chat.title + '\n\n' + chat.turns.map(
-    t => '## You\n\n' + t.user + '\n\n## Instinct\n\n' + t.answer).join('\n\n'));
+    t => '## You\n\n' + t.user + '\n\n## Instinct\n\n' + answerText(t)).join('\n\n'));
   $('options').close();
 };
 
@@ -316,9 +316,9 @@ function inline(node, text) {
     else node.append(piece);
   }
 }
-function codeBlock(language, source) {
+function codeBlock(language) {
   const box = el('div', null, 'code-block'), bar = el('div', null, 'code-bar');
-  const pre = el('pre', source);
+  const pre = el('pre');
   const copy = button('Copy', async () => {
     try {
       await navigator.clipboard.writeText(pre.textContent);
@@ -335,14 +335,14 @@ function codeBlock(language, source) {
     copy.disabled = true;
     setTimeout(() => {
       copy.replaceChildren(icon('copy'),'Copy');
-      copy.disabled = false;
+      copy.disabled = !pre.hasChildNodes();
     }, 1600);
   }, 'copy');
   copy.setAttribute('aria-label', 'Copy code');
-  copy.disabled = !source;
+  copy.disabled = true;
   bar.append(el('span', language || 'Code', 'clip'), copy);
   box.append(bar,pre);
-  return box;
+  return {box, pre, copy};
 }
 
 const reasoningOpen = new WeakMap();
@@ -359,74 +359,233 @@ function reasoningPanel(part, index, streaming) {
   return panel;
 }
 
+// Commit complete lines once. Only the unfinished line can change its Markdown
+// structure as more characters arrive. History and live replies use the same parser.
 function markdown(node,part,streaming) {
-  let block, fence, thought, language, start, offset = 0, index = 0;
-  const text = part.text;
-  // Slice the original text so blank lines, indentation and CRLF survive copying.
-  for (const raw of text.split(/(?<=\n)/)) {
-    const lineStart = offset;
-    offset += raw.length;
-    let line = raw.replace(/\r?\n$/, '');
-    const ticks = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
-    if (fence) {
-      if (ticks && ticks[1].startsWith(fence) && !ticks[2].trim()) {
-        (thought || node).append(codeBlock(language,text.slice(start,lineStart)));
-        fence = null;
-      }
-      continue;
-    }
-    if (ticks) {
-      fence = ticks[1];
-      language = ticks[2].trim().split(/\s+/)[0];
-      start = offset;
-      block = null;
-      continue;
-    }
-    if (!thought && /^\s*<think>/.test(line)) {
-      const panel = reasoningPanel(part,index++,streaming);
-      node.append(panel);
-      thought = panel.lastElementChild;
-      line = line.replace(/^\s*<think>/,'');
-      block = null;
-    }
-    // An inline example like `</think>` is part of the explanation.
-    const end = thought ? line.replace(/`[^`]*`/g, s => ' '.repeat(s.length)).indexOf('</think>') : -1;
-    if (end >= 0) {
-      if (line.slice(0,end).trim()) inline(thought,line.slice(0,end));
-      const panel = thought.parentElement;
-      if (!thought.hasChildNodes()) panel.remove();
-      else {
-        panel.querySelector('small').remove();
-        panel.open = reasoningOpen.get(part)?.[index-1] ?? false;
-      }
-      line = line.slice(end+8);
-      thought = block = null;
-    }
+  let block, fence, thought, preview, offset = 0, index = 0, plainEnd = 0;
+
+  function content(line, partial) {
     const target = thought || node;
-    if (!line.trim()) { block = null; continue; }
+    if (!line.trim()) { if (!partial) block = null; return; }
     const heading = line.match(/^(#{1,6})\s+(.*)/);
     const bullet = line.match(/^\s*([-*+]|\d+\.)\s+(.*)/);
     if (heading) {
       const h = el('h'+Math.min(4,1+heading[1].length));
-      inline(h,heading[2]); target.append(h); block = null;
-    } else if (bullet) {
-      const tag = bullet[1].length === 1 ? 'ul' : 'ol';
-      if (block?.localName !== tag) { block = el(tag); target.append(block); }
-      const li = el('li'); inline(li,bullet[2]); block.append(li);
-    } else {
-      if (block?.localName !== 'p') { block = el('p'); target.append(block); }
-      else block.append('\n');
-      inline(block,line);
+      inline(h,heading[2]); target.append(h);
+      if (!partial) block = null;
+      return h;
+    }
+    const tag = bullet ? (bullet[1].length === 1 ? 'ul' : 'ol') : 'p';
+    const reuse = block?.localName === tag;
+    const group = reuse ? block : el(tag);
+    const child = bullet ? el('li') : partial && reuse ? el('span') : group;
+    if (reuse && !bullet) child.append('\n');
+    inline(child,bullet ? bullet[2] : line);
+    if (child !== group) group.append(child);
+    if (!reuse) target.append(group);
+    if (!partial) block = group;
+    return reuse ? child : group;
+  }
+
+  // Batch code lines into a single text node per update. Preserve CRLF for Copy.
+  function appendCode(end) {
+    if (end <= fence.start) return;
+    if (!fence.pre.hasChildNodes()) fence.copy.disabled = false;
+    fence.pre.append(part.text.slice(fence.start,end));
+    fence.start = end;
+  }
+
+  function update(live) {
+    const text = part.text;
+    // Long unbroken paragraphs can arrive in hundreds of chunks. Keep their
+    // text node until a line break or potential formatting delimiter arrives.
+    if (live && plainEnd) {
+      const extra = text.slice(plainEnd);
+      if (!/[\r\n*`<]/.test(extra)) {
+        preview.lastChild.appendData(extra);
+        plainEnd = text.length;
+        return;
+      }
+    }
+    plainEnd = 0;
+    preview?.remove();
+    preview = null;
+    if (fence && !fence.pre.hasChildNodes()) fence.copy.disabled = true;
+    while (offset < text.length) {
+      const newline = text.indexOf('\n',offset);
+      const end = newline < 0 ? text.length : newline + 1;
+      const partial = live && newline < 0;
+      const raw = text.slice(offset,end);
+      const line = raw.replace(/\r?\n$/, '');
+      const ticks = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+      if (fence) {
+        if (ticks && ticks[1].startsWith(fence.ticks) && !ticks[2].trim()) {
+          appendCode(offset);
+          if (!partial) fence = null;
+        } else if (partial) {
+          appendCode(offset);
+          preview = document.createTextNode(raw);
+          if (!fence.pre.hasChildNodes()) fence.copy.disabled = false;
+          fence.pre.append(preview);
+        }
+      } else if (ticks) {
+        const code = codeBlock(ticks[2].trim().split(/\s+/)[0]);
+        (thought || node).append(code.box);
+        if (partial) preview = code.box;
+        else {
+          fence = {...code, ticks:ticks[1], start:end};
+          block = null;
+        }
+      } else {
+        const opening = !thought && line.match(/^\s*<think>/);
+        if (opening) {
+          const panel = reasoningPanel(part,index++,live);
+          node.append(panel);
+          thought = panel.lastElementChild;
+          offset += opening[0].length;
+          block = null;
+          continue;
+        }
+        // A quoted closing tag inside inline code is ordinary text.
+        const unquoted = thought && line.includes('</think>') ?
+          line.replace(/`[^`]*`/g, s => ' '.repeat(s.length)) : '';
+        const close = unquoted.indexOf('</think>');
+        if (close >= 0 && (!partial || !unquoted.slice(0,close).includes('`'))) {
+          if (line.slice(0,close).trim()) inline(thought,line.slice(0,close));
+          const panel = thought.parentElement;
+          if (!thought.hasChildNodes()) panel.remove();
+          else {
+            panel.querySelector('small').remove();
+            panel.open = reasoningOpen.get(part)[index-1] ?? false;
+          }
+          offset += close+8;
+          thought = block = null;
+          continue;
+        }
+        const tail = content(line,partial);
+        if (partial) {
+          preview = tail;
+          if (tail?.localName === 'p' && /^\p{L}/u.test(line) && !/[*`<]/.test(line)) plainEnd = end;
+        }
+      }
+      if (partial) break;
+      offset = end;
+    }
+    if (fence) appendCode(offset);
+    if (!live && thought) {
+      const panel = thought.parentElement;
+      panel.querySelector('small').textContent = 'Incomplete';
+      panel.open = reasoningOpen.get(part)[index-1] ?? false;
     }
   }
-  if (fence) (thought || node).append(codeBlock(language,text.slice(start)));
+  update(streaming);
+  return {part, update, get thought() { return thought; }};
 }
+function planData(action) {
+  if (action?.name !== 'update_plan' || action.error) return;
+  const data = action.result || action.arguments;
+  const steps = typeof data?.steps === 'string'
+    ? data.steps.split(/\r\n?|\n/).map(s => s.trim()).filter(Boolean) : data?.steps;
+  if (!Array.isArray(steps) || !steps.length || steps.length > 12 ||
+      !steps.every(s => typeof s === 'string' && s.trim()) ||
+      !Number.isInteger(data.completed) || data.completed < 0 || data.completed > steps.length) return;
+  return {steps:steps.map(s => s.replace(/^(?:\d+[.)、]|[-*•])\s+(?:\[[ xX]\]\s+)?/, '') || s),
+    completed:data.completed};
+}
+
+// Older approved plans were saved as a fenced proposal, a tool and a JSON echo.
+// Hide only the matching wrappers, keeping ordinary code examples and prose intact.
+function planParts(turn) {
+  return turn.parts.filter((part,i,parts) => {
+    if (!part.text) return true;
+    const before = parts[i-1]?.tool;
+    if (planData(before) && part.text === JSON.stringify(before.result,null,2)) return false;
+    const after = i === parts.length-1 ? turn.proposal : parts[i+1]?.tool;
+    if (!after?.arguments || !planData(after)) return true;
+    const match = part.text.trim().match(/^```(?:json)?\s*(\{[\s\S]*\})\s*```$/i);
+    if (!match) return true;
+    try {
+      const obj = JSON.parse(match[1]);
+      const value = v => v?.value ?? v;
+      return obj.name !== after.name || value(obj.arguments?.steps) !== after.arguments.steps ||
+        value(obj.arguments?.completed) !== after.arguments.completed;
+    } catch { return true; }
+  });
+}
+
+function planText(plan) {
+  return plan.steps.map((step,i) => (i < plan.completed ? '- [x] ' : '- [ ] ') + step).join('\n');
+}
+
+function answerText(turn) {
+  const parts = planParts(turn);
+  const proposal = planData(turn.proposal);
+  const lastPlan = parts.findLast(p => planData(p.tool));
+  const lines = parts.map(p => p === lastPlan ? planText(planData(p.tool)) : p.text);
+  if (proposal) lines.push(planText(proposal));
+  return lines.filter(Boolean).join('\n\n').trim();
+}
+
+function planCard(action,plan,proposed=false) {
+  const {steps,completed} = plan;
+  const card = el('section',null,'plan-card');
+  const details = el('details',null,'plan-steps'), summary = el('summary');
+  details.open = true;
+  const title = proposed ? 'Proposed plan' : 'Task plan';
+  const count = el('span',completed + ' of ' + steps.length + ' done','plan-count');
+  card.classList.toggle('complete',completed === steps.length);
+  summary.append(icon('list'),title,count,icon('down'));
+  if (steps.length > 1) {
+    const bar = el('progress');
+    bar.max = steps.length;
+    bar.value = completed;
+    bar.setAttribute('aria-label','Steps completed');
+    summary.append(bar);
+  }
+  const list = el('ol');
+  steps.forEach((text,i) => {
+    const done = i < completed, next = i === completed;
+    const step = el('li',null,done ? 'done' : next ? 'next' : '');
+    const marker = el('span',done ? null : i+1,'step-number');
+    if (done) marker.append(icon('check'));
+    marker.setAttribute('aria-label',done ? 'Completed' : 'Step ' + (i+1));
+    const label = el('span');
+    inline(label,text);
+    step.append(marker,label);
+    if (next && !proposed) {
+      step.setAttribute('aria-current','step');
+      step.append(el('small','Up next'));
+    }
+    list.append(step);
+  });
+  details.append(summary,list);
+  const footer = el('div',null,'plan-footer');
+  const source = el('details',null,'plan-source'), toggle = el('summary','View JSON');
+  toggle.prepend(icon('code'));
+  const code = codeBlock('json');
+  code.pre.textContent = JSON.stringify(action,null,2);
+  code.copy.disabled = false;
+  source.append(toggle,code.box);
+  footer.append(source);
+  card.append(details,footer);
+  return card;
+}
+
 function toolCard(node,tool) {
+  const plan = planData(tool);
+  if (plan) {
+    const previous = node.querySelector('.task-plan');
+    const card = planCard(tool,plan);
+    card.classList.add('task-plan');
+    if (previous) {
+      card.firstElementChild.open = previous.firstElementChild.open;
+      previous.replaceWith(card);
+    } else node.append(card);
+    return;
+  }
   const details = el('details');
   const title = names[tool.name] || tool.name || 'Tool request';
-  const progress = !tool.error && tool.name === 'update_plan'
-    ? tool.result.completed + ' of ' + tool.result.steps.length + ' done' : 'Completed';
-  const summary = el('summary',title + ' · ' + (tool.error ? 'Failed' : progress));
+  const summary = el('summary',title + ' · ' + (tool.error ? 'Failed' : 'Completed'));
   if (tool.error) summary.className = 'error';
   details.append(summary,el('pre',JSON.stringify({arguments:tool.arguments,result:tool.result},null,2)));
   node.append(details);
@@ -435,9 +594,6 @@ function toolCard(node,tool) {
     const file = button(tool.result.filename, () => download(tool.result.filename,tool.arguments.content),'download');
     file.className = 'file';
     node.append(file);
-  }
-  if (tool.name === 'update_plan') {
-    tool.result.steps.forEach((step,i) => node.append(el('div',(i < tool.result.completed ? '☑ ' : '☐ ')+ step)));
   }
 }
 function turnNode(turn, last) {
@@ -449,37 +605,50 @@ function turnNode(turn, last) {
   author.append(mark,'Instinct',el('small',turn.agent ? 'Agent' : ''));
   reply.append(author);
   row.append(user,reply);
-  for (const part of turn.parts) {
-    if (part.tool) toolCard(reply,part.tool);
-    else markdown(reply,part,last && busy && part === turn.parts.at(-1));
-  }
-  if (last && !busy && turn.proposal) {
-    const run = button('Run · ' + names[turn.proposal.name], () => {
-      if (!chat.agent) { toast('Enable Agent to run this tool.'); return; }
-      current = turn;
-      current.status = 'Running tool…';
-      setBusy(true); updateLast();
-      send({op:'run', action:turn.proposal, files:files(), tools:prefs.enabled});
-    }, 'bot');
-    run.className = 'run-tool';
-    reply.append(run);
-  }
-  if (turn.error) reply.append(el('div',turn.error,'error'));
-  if (turn.cancelled) reply.append(el('small','Stopped'));
-  if (!last || !busy) {
-    const actions = el('div',null,'row');
-    if (turn.answer) actions.append(button('Copy',async () => {
-      try { await navigator.clipboard.writeText(turn.answer); toast('Copied'); }
-      catch { toast('Select the reply and press Ctrl C to copy.'); }
-    },'copy'));
-    if (last) actions.append(button('Regenerate',() => submit(turn),'refresh'));
-    if (prefs.speed && turn.stats) actions.append(el('span',turn.stats.tokens+' tokens · '+
-      turn.stats.tokens_per_second.toFixed(1)+' tokens/s'));
-    reply.append(actions);
+  if (last && busy) {
+    liveReply = {reply, index:0};
+    writeParts();
+  } else {
+    for (const part of planParts(turn)) {
+      if (part.tool) toolCard(reply,part.tool);
+      else markdown(reply,part,false);
+    }
+    turnActions(reply,turn,last);
   }
   return row;
 }
-// Keep the halo outside the turn that is replaced for each streamed block.
+function turnActions(reply,turn,last) {
+  const plan = planData(turn.proposal);
+  const preview = plan && planCard(turn.proposal,plan,true);
+  if (preview) reply.append(preview);
+  if (last && turn.proposal) {
+    const run = button(plan ? 'Use plan' : 'Run · ' + names[turn.proposal.name], () => {
+      if (!chat.agent) { toast('Enable Agent to run this tool.'); return; }
+      current = turn;
+      current.status = 'Running tool…';
+      const control = preview || run;
+      while (control.nextSibling) control.nextSibling.remove();
+      control.remove();
+      liveReply = {reply, index:turn.parts.length};
+      setBusy(true); updatePending();
+      send({op:'run', action:turn.proposal, files:files(), tools:prefs.enabled});
+    }, plan ? 'check' : 'bot');
+    run.className = 'run-tool';
+    (preview?.querySelector('.plan-footer') || reply).append(run);
+  }
+  if (turn.error) reply.append(el('div',turn.error,'error'));
+  if (turn.cancelled) reply.append(el('small','Stopped'));
+  const actions = el('div',null,'row');
+  if (turn.answer || plan || reply.querySelector('.task-plan')) actions.append(button('Copy',async () => {
+    try { await navigator.clipboard.writeText(answerText(turn)); toast('Copied'); }
+    catch { toast('Select the reply and press Ctrl C to copy.'); }
+  },'copy'));
+  if (last) actions.append(button('Regenerate',() => submit(turn),'refresh'));
+  if (prefs.speed && turn.stats) actions.append(el('span',turn.stats.tokens+' tokens · '+
+    turn.stats.tokens_per_second.toFixed(1)+' tokens/s'));
+  reply.append(actions);
+}
+let liveReply, frameId = null;
 const halo = $('pending').querySelector('svg');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function updatePending() {
@@ -491,6 +660,7 @@ function updatePending() {
 }
 reducedMotion.addEventListener('change', updatePending);
 function renderThread() {
+  liveReply = null;
   const filled = !!chat.turns.length;
   document.querySelector('main').classList.toggle('filled',filled);
   $('thread').hidden = !filled;
@@ -498,25 +668,52 @@ function renderThread() {
   updatePending();
   $('thread').scrollTop = $('thread').scrollHeight;
 }
+// Only the last text part is mutable. Tool cards and previous rounds stay mounted.
+function writeParts() {
+  const state = liveReply;
+  const {reply} = state;
+  while (state.index < current.parts.length) {
+    const part = current.parts[state.index];
+    if (part.tool) toolCard(reply,part.tool);
+    else {
+      const streaming = busy && state.index === current.parts.length-1;
+      // Only the worker can designate a standalone code block as a proposal.
+      const preview = state.index === current.parts.length-1 && planData(current.proposal);
+      if (state.writer && (preview || state.writer.part !== part)) {
+        // Replace just the active part, preserving earlier tool rounds.
+        while (reply.lastChild !== state.anchor) reply.lastChild.remove();
+        state.writer = null;
+      }
+      if (preview) break;
+      if (state.writer) state.writer.update(streaming);
+      else {
+        state.anchor = reply.lastChild;
+        state.writer = markdown(reply,part,streaming);
+      }
+      if (streaming) break;
+      state.writer = null;
+    }
+    state.index++;
+  }
+}
+
+function queueReply() {
+  if (frameId === null) frameId = requestAnimationFrame(updateLast);
+}
+
 function updateLast() {
-  const thread = $('thread'), row = $('turns').lastElementChild;
+  frameId = null;
+  const thread = $('thread'), body = liveReply.writer?.thought;
   const follow = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 72;
-  const next = turnNode(current,true);
-  const expanded = [...row.querySelectorAll('details:not(.reasoning)')].map(node => node.open);
-  next.querySelectorAll('details:not(.reasoning)').forEach((node,i) => node.open = !!expanded[i]);
-  const scroll = [...row.querySelectorAll('.reasoning-body')].map(body =>
-    body.scrollTop + body.clientHeight >= body.scrollHeight - 16 ? null : body.scrollTop);
-  const oldCode = row.querySelectorAll('.code-block');
-  next.querySelectorAll('.code-block').forEach((box,i) => {
-    const old = oldCode[i];
-    if (old && old.querySelector('.clip').textContent === box.querySelector('.clip').textContent &&
-        old.lastElementChild.textContent === box.lastElementChild.textContent) box.replaceWith(old);
-  });
-  row.replaceWith(next);
-  next.querySelectorAll('.reasoning-body').forEach((body,i) => {
-    body.scrollTop = scroll[i] ?? body.scrollHeight;
-  });
+  const followThought = !body || body.scrollHeight - body.clientHeight - body.scrollTop < 16;
+  writeParts();
+  if (!busy) {
+    turnActions(liveReply.reply,current,true);
+    liveReply = null;
+  }
   updatePending();
+  const nextBody = liveReply?.writer?.thought;
+  if (nextBody && (nextBody !== body || followThought)) nextBody.scrollTop = nextBody.scrollHeight;
   if (follow) thread.scrollTop = thread.scrollHeight;
 }
 
@@ -552,17 +749,19 @@ function submit(retry) {
   if (chats.includes(chat)) chats.splice(chats.indexOf(chat),1);
   chats.unshift(chat);
   setBusy(true); renderThread(); persist();
-  send({op:'generate', text:user, history, files:files(), model:prefs.model,
+  send({op:'generate', streamDeltas:true, text:user, history, files:files(), model:prefs.model,
     tools:chat.agent ? prefs.enabled : [], thinking:chat.think,
     temperature:prefs.temperature, penalty:prefs.penalty, maxTokens:prefs.maxTokens, historySize:prefs.historySize});
 }
 function finish(error, result = {}) {
   if (!busy) { if (error) toast(error); return; }
-  current.answer = current.parts.filter(p => p.text).map(p => p.text).join('\n\n').trim();
+  // Flush synchronously even if the WebView has suspended animation frames.
+  if (frameId !== null) cancelAnimationFrame(frameId);
+  current.answer = answerText(current);
   current.error = error;
   current.stats = result.stats;
   current.cancelled = result.cancelled;
-  if (!error && !current.cancelled && !current.parts.some(p => p.tool || p.text?.trim())) {
+  if (!error && !current.cancelled && !current.proposal && !current.parts.some(p => p.tool || p.text?.trim())) {
     current.error = 'The model returned no text. Try a chat checkpoint or regenerate.';
   }
   delete current.status;
@@ -584,24 +783,31 @@ function handle(message) {
     case 'unloaded':
       $('status').textContent = 'On device'; $('unload').disabled = true; $('backend').textContent = ''; break;
     case 'loading':
-      $('status').textContent = 'Loading model…'; current.status = 'Loading '+modelLabel(message.path)+'…'; updateLast(); break;
+      $('status').textContent = 'Loading model…'; current.status = 'Loading '+modelLabel(message.path)+'…'; updatePending(); break;
     case 'ready':
       $('status').textContent = message.device.toUpperCase() + ' · Model loaded';
       $('backend').textContent = 'Loaded '+message.path+' · '+message.context+' context tokens'+(message.static ? ' · Static cache' : '');
       $('unload').disabled = false;
-      current.status = 'Generating…'; updateLast(); break;
+      current.status = 'Generating…'; updatePending(); break;
     case 'text': {
       const last = current.parts.at(-1);
-      if (last?.round === message.round) last.text = message.text;
-      else current.parts.push({round:message.round,text:message.text});
-      current.status = 'Generating…'; updateLast(); break;
+      if (!last || last.tool || last.round !== message.round) {
+        current.parts.push({round:message.round, text:message.delta ?? message.text});
+      } else if (message.delta !== undefined) last.text += message.delta;
+      else if (message.text.startsWith(last.text)) last.text = message.text;
+      else current.parts[current.parts.length-1] = {round:message.round, text:message.text};
+      current.status = 'Generating…'; queueReply(); break;
     }
     case 'tool':
-      current.parts.push({tool:message.tool}); current.status = 'Working…'; updateLast(); break;
+      current.parts.push({tool:message.tool}); current.status = 'Working…'; queueReply(); break;
     case 'proposal':
       current.proposal = message.action; break;
     case 'approved': {
       delete current.proposal;
+      if (planData(message.tool)) {
+        current.parts.push({tool:message.tool});
+        finish(); break;
+      }
       const result = message.tool.result;
       const text = String(result.result ?? result.time ?? result.text ?? result.filename ??
         JSON.stringify(result,null,2));
@@ -620,7 +826,7 @@ function handle(message) {
 $('prompt').oninput = resize;
 $('send').onclick = () => {
   if (!busy) { submit(); return; }
-  current.status = 'Stopping…'; updateLast(); send({op:'stop'});
+  current.status = 'Stopping…'; updatePending(); send({op:'stop'});
 };
 $('prompt').onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {

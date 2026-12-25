@@ -420,13 +420,16 @@ def build_rlvr_step_trajectories(
     neg_ratio: float = 0.05,
     skip_all_pass: bool = True,
     per_problem_norm: bool = True,
-    min_rep_ratio: float = 0.88,
+    min_rep_ratio: float = 0.68,
     advantage_mode: str = "rft_balanced",
     max_new_tokens: int = 0,
     overlong_buffer_frac: float = 0.15,
     overlong_penalty: float = 0.25,
     mask_truncated_nonloop: bool = False,
     length_norm_neg: bool = False,
+    strict_pass_gate: bool = True,
+    pass_len_bonus: float = 0.0,
+    length_norm_pos: bool = False,
 ) -> tuple[list[tuple[list[int], list[int], float]], list[float]]:
     """Construct boundary-filtered, mass-balanced RLVR trajectories for one step.
 
@@ -453,8 +456,24 @@ def build_rlvr_step_trajectories(
                 continue
             if n_pass == 0:
                 continue
+            # Pre-compute min/max length among clean passing rollouts of this problem for
+            # correctness-first within-group length shaping (never penalizes a lone Hard pass).
+            clean_pass_lens = [
+                len(gens[p_idx * G + offset][1])
+                for offset in range(G)
+                if g_scored[offset]["passed"]
+                and float(g_scored[offset].get("rep_ratio", 1.0)) >= min_rep_ratio
+            ]
+            use_pass_len_bonus = (
+                pass_len_bonus > 0.0
+                and len(clean_pass_lens) >= 2
+                and (max(clean_pass_lens) - min(clean_pass_lens)) >= 256
+            )
+            min_pass_len = min(clean_pass_lens) if use_pass_len_bonus else 0
+            span_pass_len = (max(clean_pass_lens) - min_pass_len) if use_pass_len_bonus else 1
+
             rewards: list[float] = []
-            valid_items: list[tuple[list[int], list[int], float]] = []
+            valid_items: list[tuple[list[int], list[int], float, bool]] = []
             for offset in range(G):
                 idx = p_idx * G + offset
                 p_ids, c_ids, hit_cap = gens[idx]
@@ -469,31 +488,48 @@ def build_rlvr_step_trajectories(
                     # DAPO Overlong Filtering: mask genuine non-looping truncated trajectories out
                     # of both group baseline and gradient updates so they do not compress depth.
                     continue
-                if sc["passed"]:
-                    if rep >= min_rep_ratio:
+                is_pass = bool(sc["passed"])
+                if is_pass:
+                    if rep >= 0.50:
                         r = 1.0 - _soft_overlong_penalty(
                             len(c_ids), max_new_tokens, overlong_buffer_frac, overlong_penalty
                         )
+                        if use_pass_len_bonus:
+                            rel = (len(c_ids) - min_pass_len) / max(span_pass_len, 1)
+                            r += float(pass_len_bonus) * (0.5 - rel)
                     else:
-                        r = 0.55
+                        r = 0.85
                 elif sc["status"] in ("unclosed_think", "no_code"):
-                    r = -0.50 if rep < 0.70 else -0.35
+                    r = -0.50 if rep < 0.65 else -0.35
                 else:
-                    r = -0.20 if rep < 0.80 else 0.0
+                    r = -0.35 if rep < 0.65 else -0.25
                 rewards.append(r)
                 if len(c_ids) >= 2 and len(p_ids) + len(c_ids) <= max_total_len:
-                    valid_items.append((p_ids, c_ids, r))
+                    valid_items.append((p_ids, c_ids, r, is_pass))
             if not valid_items:
                 continue
             mean_r = sum(rewards) / max(len(rewards), 1)
             prob_pos: list[tuple[list[int], list[int], float]] = []
             prob_neg: list[tuple[list[int], list[int], float]] = []
-            for p_ids, c_ids, r in valid_items:
+            for p_ids, c_ids, r, is_pass in valid_items:
                 adv = r - mean_r
                 if adv > 1e-4:
+                    if strict_pass_gate and not is_pass:
+                        # Strict correctness gate: never positively reinforce wrong code even
+                        # when unclosed sibling rollouts pull the group mean below r_failed.
+                        continue
                     prob_pos.append((p_ids, c_ids, adv))
                 elif adv < -1e-4:
+                    if strict_pass_gate and is_pass:
+                        # Strict pass floor: never negatively penalize a verified passing trace!
+                        continue
                     prob_neg.append((p_ids, c_ids, adv))
+            if length_norm_pos and prob_pos:
+                avg_pos_len = sum(len(c) for _, c, _ in prob_pos) / len(prob_pos)
+                prob_pos = [
+                    (p, c, adv * math.sqrt(avg_pos_len / max(len(c), 1)))
+                    for p, c, adv in prob_pos
+                ]
             if length_norm_neg and prob_neg:
                 avg_neg_len = sum(len(c) for _, c, _ in prob_neg) / len(prob_neg)
                 prob_neg = [
@@ -1049,6 +1085,8 @@ def main():
     ap.add_argument("--per_problem_norm", type=int, default=1, help="Normalize positive token mass per problem so long traces cannot drown out concise verified passes")
     ap.add_argument("--mask_truncated_nonloop", type=int, default=0, help="DAPO Overlong Filtering: mask cap-truncated non-looping unclosed_think trajectories out of baseline and loss so RLVR does not compress thinking depth")
     ap.add_argument("--length_norm_neg", type=int, default=0, help="Normalize per-trajectory negative advantage by completion length so long failed attempts do not receive disproportionate length-compressing negative mass")
+    ap.add_argument("--pass_len_bonus", type=float, default=0.0, help="Correctness-first within-group length bonus amplitude among >=2 clean passing rollouts of the same problem (0 disables; never penalizes lone Hard passes)")
+    ap.add_argument("--length_norm_pos", type=int, default=0, help="Mild sqrt length balance across positive passing trajectories of the same problem so rambling passes do not drown out concise passes")
     args = ap.parse_args()
 
     random.seed(args.seed)
@@ -1346,7 +1384,7 @@ def main():
             # Save verified passing clean trajectories to RFT buffer
             with passing_buf_path.open("a", encoding="utf-8") as pbf:
                 for (_, prob, thinking), sc in zip(rollout_meta, scored):
-                    if sc["passed"] and sc["rep_ratio"] >= 0.90:
+                    if sc["passed"] and sc["rep_ratio"] >= 0.60:
                         conv = [
                             {"role": "system", "content": prob["system_prompt"]},
                             {"role": "user", "content": prob["user_prompt"]},
@@ -1386,6 +1424,9 @@ def main():
                 overlong_penalty=args.overlong_penalty,
                 mask_truncated_nonloop=bool(args.mask_truncated_nonloop),
                 length_norm_neg=bool(args.length_norm_neg),
+                strict_pass_gate=bool(args.strict_pass_gate),
+                pass_len_bonus=float(args.pass_len_bonus),
+                length_norm_pos=bool(args.length_norm_pos),
             )
 
             all_rewards = [s["reward"] for s in scored]

@@ -107,6 +107,9 @@ class Model:
         self.loss_chunk_size=0
         self.ckpt5_hybrid_layers=None
         self.z_loss_coef=0.0
+        self.teacher_cal_alpha_min=1.0
+        self.teacher_cal_beta=1.5
+        self.teacher_cal_margin=0.25
         self.rng = np.random.default_rng(seed)
         c, h = self.config, self.config['hidden_size']
         self._parameter('model.embed_tokens.weight', (c['vocab_size'], h))
@@ -477,14 +480,14 @@ class Model:
         f,a = unpack(e.checkpoint(mlp,x,ps) if checkpoint == 1 else mlp(x))
         return x+f,a
 
-    def __call__(self, ids, labels=None, attention_mask=None, cache=None, use_cache=False, return_logits=True, sequence_ids=None):
+    def __call__(self, ids, labels=None, attention_mask=None, cache=None, use_cache=False, return_logits=True, sequence_ids=None, teacher_logps=None):
         self._input_norm_hint=None;self._boundary_active=False
         try:
-            return self._forward(ids,labels,attention_mask,cache,use_cache,return_logits,sequence_ids)
+            return self._forward(ids,labels,attention_mask,cache,use_cache,return_logits,sequence_ids,teacher_logps)
         finally:
             self._input_norm_hint=None;self._boundary_active=False
 
-    def _forward(self, ids, labels=None, attention_mask=None, cache=None, use_cache=False, return_logits=True, sequence_ids=None):
+    def _forward(self, ids, labels=None, attention_mask=None, cache=None, use_cache=False, return_logits=True, sequence_ids=None, teacher_logps=None):
         e,c = self.e,self.config
         if (getattr(e.backend,'fused_boundary_norm',False) and hasattr(e.backend,'pin_since') and self.training
             and c['model_architecture']=='standard' and not c['use_moe'] and c['use_grad_checkpoint'] in (3,4)
@@ -516,6 +519,7 @@ class Model:
             native_context=native.context
         if not isinstance(ids, Value): ids = e.array(np.asarray(ids,np.int64))
         if labels is not None and not isinstance(labels,Value): labels=e.array(np.asarray(labels,np.int64))
+        if teacher_logps is not None and not isinstance(teacher_logps,Value): teacher_logps=e.array(np.asarray(teacher_logps,np.float32))
         if attention_mask is not None and not isinstance(attention_mask,Value): attention_mask=e.array(np.asarray(attention_mask,np.int64))
         start = 0 if cache is None else cache.get('position',0)
         rotary = (self.cos, self.sin)
@@ -583,7 +587,10 @@ class Model:
         fused=labels is not None and self.loss_chunk_size>0 and not return_logits and 'lm_head.weight' not in self.adapters
         logits=self.linear(hidden,'lm_head.weight') if return_logits or (labels is not None and not fused) else None
         head_in=(hidden[:,:-1].cast(self.activation_dtype) if self.muon_mantissa else hidden[:,:-1]) if fused else None
-        loss=e.linear_ce(head_in,self.params['lm_head.weight'],labels[:,1:],self.loss_chunk_size,z_loss_coef=self.z_loss_coef) if fused else (None if labels is None else e.ce(logits,labels,shift=True,z_loss_coef=self.z_loss_coef))
+        shifted_tlp=teacher_logps[:,1:] if (teacher_logps is not None and self.teacher_cal_alpha_min<1.0) else None
+        if shifted_tlp is not None and not fused:
+            raise ValueError('teacher_logps calibration requires fused chunked CE (--loss_chunk_size > 0)')
+        loss=e.linear_ce(head_in,self.params['lm_head.weight'],labels[:,1:],self.loss_chunk_size,z_loss_coef=self.z_loss_coef,teacher_logps=shifted_tlp,cal_alpha_min=self.teacher_cal_alpha_min,cal_beta=self.teacher_cal_beta,cal_margin=self.teacher_cal_margin) if fused else (None if labels is None else e.ce(logits,labels,shift=True,z_loss_coef=self.z_loss_coef))
         if loss is not None and early: loss=loss+sum(early)*c['early_exit_loss_weight']/len(early)
         return Output(logits,hidden,aux,loss,new_cache,depth)
 

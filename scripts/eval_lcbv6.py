@@ -413,6 +413,7 @@ class StreamingWasiScorer:
         self._cache_max_items = cache_max_items
         self._cache_max_bytes = cache_max_bytes
         self._cache_lock = threading.Lock()
+        self._io_lock = threading.Lock()
 
     def __enter__(self):
         from wasi_python import run as wasi_run
@@ -436,9 +437,18 @@ class StreamingWasiScorer:
                 self._cache.move_to_end(qid)
                 return cached[0], cached[1], cached[2]
         shard_name, shard_path, off, n_bytes = self.index[qid]
-        with shard_path.open("rb") as sf:
-            sf.seek(off)
-            raw_line = sf.read(n_bytes)
+        raw_line = b""
+        for attempt in range(6):
+            try:
+                with self._io_lock:
+                    with shard_path.open("rb") as sf:
+                        sf.seek(off)
+                        raw_line = sf.read(n_bytes)
+                break
+            except PermissionError:
+                if attempt == 5:
+                    raise
+                sleep(0.05 * (attempt + 1))
         prob = json.loads(raw_line)
         sample, tests = unpack_tests(prob)
         fields = {k: prob[k] for k in ("question_id", "platform", "difficulty", "contest_date")}
@@ -535,7 +545,9 @@ def run_generation(
     num_samples: int = 1,
     temperature: float = 0.0,
     top_p: float = 0.95,
+    top_k: int = 0,
     seed: int = 42,
+    check_interval: int = 32,
     continuous: bool = True,
     paged: bool = True,
     scorer: StreamingWasiScorer | None = None,
@@ -686,8 +698,9 @@ def run_generation(
                         batch_size=batch_size,
                         temperature=temperature,
                         top_p=top_p,
+                        top_k=top_k,
                         seed=seed,
-                        check_interval=16,
+                        check_interval=check_interval,
                         paged=paged,
                     )
                 )
@@ -1013,22 +1026,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out_prefix", required=True, help="Output directory prefix under eval/livecodebench/")
     p.add_argument("--split", choices=["latest175", "full"], default="latest175",
                    help="Dataset split: latest175 (test6.jsonl, 175 tasks) or full (all 6 shards, 1,055 tasks)")
-    p.add_argument("--modes", default="nothink,think", help="Comma-separated modes: nothink, think, think16k")
+    p.add_argument("--modes", default="nothink,think", help="Comma-separated modes: nothink, think, think16k, think32k")
     p.add_argument("--num_samples", type=int, default=1, help="Samples per task (e.g. 10 for pass@10)")
     p.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature (0=greedy; required >0 when --num_samples > 1)")
     p.add_argument("--top_p", type=float, default=0.95, help="Nucleus sampling top_p (used when --temperature > 0)")
+    p.add_argument("--top_k", type=int, default=0, help="Optional top_k cap before top_p sampling (0 = exact full-vocab top_p)")
     p.add_argument("--seed", type=int, default=42, help="Base RNG seed for sampled generation")
     p.add_argument("--k", default="1,5,10", help="Comma-separated pass@K values to report when --num_samples > 1")
     p.add_argument("--ctx_nothink", type=int, default=4096)
     p.add_argument("--ctx_think", type=int, default=8192)
     p.add_argument("--ctx_think16k", type=int, default=16384)
+    p.add_argument("--ctx_think32k", type=int, default=32768)
     p.add_argument("--batch_nothink", type=int, default=105)
     p.add_argument("--batch_think", type=int, default=70)
-    p.add_argument("--batch_think16k", type=int, default=35)
+    p.add_argument("--batch_think16k", type=int, default=48)
+    p.add_argument("--batch_think32k", type=int, default=32)
+    p.add_argument("--check_interval", type=int, default=32, help="Decode tokens between host EOS/refill checks in continuous batching")
     p.add_argument("--no_continuous", action="store_true", help="Disable continuous slot-refill batching (use legacy static batches)")
     p.add_argument("--no_paged", action="store_true", help="Disable paged MXFP8 KV cache (use fixed-slab static continuous pool)")
     p.add_argument("--no_pipeline_wasi", action="store_true", help="Disable overlapping CPU WASI grading with GPU generation")
     p.add_argument("--score_only", action="store_true", help="Skip generation and re-score existing generations.json files")
+    p.add_argument("--generate_only", action="store_true", help="Run generation only and save generations.json/responses.jsonl without WASI scoring")
     p.add_argument("--skip_existing", action="store_true", help="Skip modes whose metrics JSON is already complete")
     p.add_argument("--wasi_workers", type=int, default=8)
     return p
@@ -1064,11 +1082,12 @@ def main():
         "nothink": (False, args.ctx_nothink, args.batch_nothink),
         "think": (True, args.ctx_think, args.batch_think),
         "think16k": (True, args.ctx_think16k, args.batch_think16k),
+        "think32k": (True, args.ctx_think32k, args.batch_think32k),
     }
     mode_dirs = {}
     for m in modes:
         if m not in mode_cfg:
-            raise ValueError(f"Unknown mode: {m!r} (expected nothink, think, think16k)")
+            raise ValueError(f"Unknown mode: {m!r} (expected nothink, think, think16k, think32k)")
         thinking, ctx, bsz = mode_cfg[m]
         tag = "think" if thinking else "nothink"
         out_dir = Path(f"{args.out_prefix}_{tag}_ctx{ctx}_{split_tag}")
@@ -1076,13 +1095,23 @@ def main():
             print(f"[skip_existing] reusing {out_dir / f'{file_prefix}.metrics.json'}", flush=True)
         elif args.score_only:
             score_wasi(out_dir, workers=args.wasi_workers, split=args.split, ks=ks)
+        elif args.generate_only:
+            run_generation(
+                pth, tok_path, cfg_path, out_dir,
+                thinking=thinking, context=ctx, batch_size=bsz,
+                split=args.split, num_samples=args.num_samples,
+                temperature=args.temperature, top_p=args.top_p, top_k=args.top_k, seed=args.seed,
+                check_interval=args.check_interval,
+                continuous=continuous, paged=paged,
+            )
         elif pipeline_wasi:
             with StreamingWasiScorer(args.split, workers=args.wasi_workers, num_samples=args.num_samples, ks=ks) as scorer:
                 inference = run_generation(
                     pth, tok_path, cfg_path, out_dir,
                     thinking=thinking, context=ctx, batch_size=bsz,
                     split=args.split, num_samples=args.num_samples,
-                    temperature=args.temperature, top_p=args.top_p, seed=args.seed,
+                    temperature=args.temperature, top_p=args.top_p, top_k=args.top_k, seed=args.seed,
+                    check_interval=args.check_interval,
                     continuous=continuous, paged=paged, scorer=scorer,
                 )
                 scorer.finish(out_dir, inference)
@@ -1091,13 +1120,15 @@ def main():
                 pth, tok_path, cfg_path, out_dir,
                 thinking=thinking, context=ctx, batch_size=bsz,
                 split=args.split, num_samples=args.num_samples,
-                temperature=args.temperature, top_p=args.top_p, seed=args.seed,
+                temperature=args.temperature, top_p=args.top_p, top_k=args.top_k, seed=args.seed,
+                check_interval=args.check_interval,
                 continuous=continuous, paged=paged,
             )
             score_wasi(out_dir, workers=args.wasi_workers, split=args.split, ks=ks)
         mode_dirs[m] = out_dir
 
-    write_union_summary(args.out_prefix, mode_dirs, split=args.split, num_samples=args.num_samples)
+    if not args.generate_only:
+        write_union_summary(args.out_prefix, mode_dirs, split=args.split, num_samples=args.num_samples)
 
 
 if __name__ == "__main__":

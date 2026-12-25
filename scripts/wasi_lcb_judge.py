@@ -339,17 +339,22 @@ def score_trajectory(
         r = 1.0
         if empty_think:
             r = 0.50
-        elif thinking and rep < 0.88:
-            r -= 0.25
+        elif thinking and rep < 0.50:
+            # Digit-normalized 5-gram ratio naturally sits around 0.60-0.85 on clean
+            # long coding CoTs (index/example tracing), so only discount genuinely
+            # degenerate repetition loops while keeping passing rewards >> failed.
+            r -= 0.15
     else:
         frac = verdict["tests_passed"] / max(verdict["tests"], 1)
-        r = 0.20 * frac
+        # Keep wrong closed answers strictly negative ([-0.35, -0.25]) so short
+        # plausible wrong answers never outrank group baselines in mixed groups.
+        r = -0.35 + 0.10 * frac
         if empty_think:
-            r -= 0.25
-        elif thinking and rep < 0.88:
-            r -= 0.20
-        if reached_cap:
             r -= 0.15
+        elif thinking and rep < 0.65:
+            r -= 0.15
+        if reached_cap:
+            r -= 0.10
     return {
         "reward": float(r),
         "passed": verdict["passed"],

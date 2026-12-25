@@ -369,7 +369,8 @@ def optimize_inference(model, mode='auto'):
             for layer in trunk.layers:
                 attn = getattr(layer, 'self_attn', None)
                 if attn is not None and type(attn).__name__ == 'Attention':
-                    attn._fused_qk_norm_rope = fused_qk_norm_rope
+                    if getattr(attn, 'use_qk_norm', True):
+                        attn._fused_qk_norm_rope = fused_qk_norm_rope
                     attn._fused_qkv_norm_rope_store_mxfp8 = fused_qkv_norm_rope_store_mxfp8
             detail += ', fused-QKNormRoPE+AddNorm'
     _prime_traced_path(model)

@@ -79,6 +79,7 @@ class InstinctConfig(PretrainedConfig):
         if self.num_attention_heads % self.num_key_value_heads != 0:
             raise ValueError("num_attention_heads must be divisible by num_key_value_heads")
         self.head_dim = kwargs.get("head_dim", self.hidden_size // self.num_attention_heads)
+        self.use_qk_norm = bool(kwargs.get("use_qk_norm", True))
         self.hidden_act = kwargs.get("hidden_act", 'silu')
         self.intermediate_size = kwargs.get("intermediate_size", math.ceil(hidden_size * math.pi / 64) * 64)
         self.max_position_embeddings = kwargs.get("max_position_embeddings", 32768)
@@ -263,8 +264,9 @@ class Attention(nn.Module):
         self.k_proj = nn.Linear(config.hidden_size, self.num_key_value_heads * self.head_dim, bias=False)
         self.v_proj = nn.Linear(config.hidden_size, self.num_key_value_heads * self.head_dim, bias=False)
         self.o_proj = nn.Linear(config.num_attention_heads * self.head_dim, config.hidden_size, bias=False)
-        self.q_norm = RMSNorm(self.head_dim, eps=config.rms_norm_eps)
-        self.k_norm = RMSNorm(self.head_dim, eps=config.rms_norm_eps)
+        self.use_qk_norm = bool(getattr(config, "use_qk_norm", True))
+        self.q_norm = RMSNorm(self.head_dim, eps=config.rms_norm_eps) if self.use_qk_norm else None
+        self.k_norm = RMSNorm(self.head_dim, eps=config.rms_norm_eps) if self.use_qk_norm else None
         self.attn_dropout = nn.Dropout(config.dropout)
         self.resid_dropout = nn.Dropout(config.dropout)
         self.dropout = config.dropout
@@ -286,14 +288,18 @@ class Attention(nn.Module):
                     and hasattr(past_key_value, 'key_scale')
                     and getattr(self, '_fused_qkv_norm_rope_store_mxfp8', None) is not None):
                 xq = self._fused_qkv_norm_rope_store_mxfp8(
-                    qkv, self.q_norm.weight, self.k_norm.weight, cos, sin, cache_positions,
+                    qkv,
+                    self.q_norm.weight if self.q_norm is not None else None,
+                    self.k_norm.weight if self.k_norm is not None else None,
+                    cos, sin, cache_positions,
                     past_key_value.key, past_key_value.value,
                     past_key_value.key_scale, past_key_value.value_scale,
                     num_heads=self.n_local_heads, num_kv_heads=self.n_local_kv_heads,
-                    head_dim=self.head_dim, eps=self.q_norm.eps,
+                    head_dim=self.head_dim, eps=(self.q_norm.eps if self.q_norm is not None else 1e-6),
                     finished=past_key_value.finished,
                     block_table=getattr(past_key_value, 'block_table', None),
                     page_size=getattr(past_key_value, 'page_size', 0),
+                    use_qk_norm=self.use_qk_norm,
                 )
                 output = past_key_value.decode_attention(
                     xq, past_key_value.key, past_key_value.value,
@@ -301,7 +307,7 @@ class Attention(nn.Module):
                 ).reshape(bsz, 1, -1)
                 output = self.resid_dropout(self.o_proj(output))
                 return output, (past_key_value if use_cache else None)
-            if x.is_cuda and getattr(self, '_fused_qk_norm_rope', None) is not None:
+            if x.is_cuda and self.use_qk_norm and getattr(self, '_fused_qk_norm_rope', None) is not None:
                 xq, xk, xv = self._fused_qk_norm_rope(
                     qkv, self.q_norm.weight, self.k_norm.weight, cos, sin,
                     num_heads=self.n_local_heads, num_kv_heads=self.n_local_kv_heads,
@@ -312,14 +318,16 @@ class Attention(nn.Module):
                 xq = xq.view(bsz, seq_len, self.n_local_heads, self.head_dim)
                 xk = xk.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
                 xv = xv.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
-                xq, xk = self.q_norm(xq), self.k_norm(xk)
+                if self.use_qk_norm:
+                    xq, xk = self.q_norm(xq), self.k_norm(xk)
                 xq, xk = apply_rotary_pos_emb(xq, xk, cos, sin)
         else:
             xq, xk, xv = self.q_proj(x), self.k_proj(x), self.v_proj(x)
             xq = xq.view(bsz, seq_len, self.n_local_heads, self.head_dim)
             xk = xk.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
             xv = xv.view(bsz, seq_len, self.n_local_kv_heads, self.head_dim)
-            xq, xk = self.q_norm(xq), self.k_norm(xk)
+            if self.use_qk_norm:
+                xq, xk = self.q_norm(xq), self.k_norm(xk)
             xq, xk = apply_rotary_pos_emb(xq, xk, cos, sin)
         decode_attention = None
         if static:

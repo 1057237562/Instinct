@@ -526,15 +526,25 @@ def test_load_opd_prompts_auto_detects_all_schemas(tmp_path: Path):
             "question": "Reverse a linked list.",
             "starter_code": "class Solution:\n    pass",
         },
+        # test_code-style WASI-testable problem (e.g. PrimeIntellect / HumanEval-style check())
+        {
+            "id": "tc_1",
+            "difficulty": "hard",
+            "domain": "code",
+            "user_prompt": "Implement solve(x).",
+            "test_code": "def check(fn): assert fn(2) == 4",
+            "entry_point": "solve",
+        },
         # Unhydrated placeholder "-" must be skipped!
         {"id": "bad_1", "question": "-"},
     ]
     jsonl_p.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
 
     loaded = opd.load_opd_prompts(jsonl_p)
-    assert [r["id"] for r in loaded] == ["rlvr_1", "chat_1", "rstar_1"]
+    assert [r["id"] for r in loaded] == ["rlvr_1", "chat_1", "rstar_1", "tc_1"]
     assert loaded[0]["has_wasi_tests"] is True
     assert loaded[1]["has_wasi_tests"] is False
+    assert loaded[3]["has_wasi_tests"] is True
     assert loaded[1]["messages"][-1]["role"] == "user"
     assert "Starter code:" in loaded[2]["user_prompt"]
 
@@ -1120,3 +1130,168 @@ def test_download_opd_teacher_security_range_and_metadata(tmp_path: Path, monkey
             token=None,
         )
     assert read_sizes == []  # Status check rejected HTTP 200 before calling read()!
+
+
+def test_opd_strict_pass_gate_blocks_positive_rlvr_for_wrong_code():
+    """When strict_pass_gate=True, a failed rollout with reward > group_mean (due to
+    unclosed sibling rollouts) must NEVER receive positive RLVR advantage."""
+    zeros = [torch.zeros(4) for _ in range(4)]
+    masks = [torch.zeros(4) for _ in range(4)]
+    gids = [0, 0, 0, 0]
+    rewards = [1.0, 0.0, -0.5, -0.5]  # mean = 0.0; make mean negative with 3 unclosed
+    zeros5 = [torch.zeros(4) for _ in range(5)]
+    masks5 = [torch.zeros(4) for _ in range(5)]
+    gids5 = [0] * 5
+    rewards5 = [1.0, 0.0, -0.5, -0.5, -0.5]  # mean = -0.10 => wrong(0.0) has +z > 0 without gate!
+    passed5 = [True, False, False, False, False]
+
+    adv_ungated, _, _ = opd.combine_and_normalize_advantages(
+        zeros5, masks5, gids5,
+        opd_weight=0.0, rlvr_rewards=rewards5, rlvr_passed=passed5,
+        strict_pass_gate=False, rlvr_weight=1.0, adv_norm="none", num_generations=5,
+    )
+    assert float(adv_ungated[1][0].item()) > 0.0
+
+    adv_gated, _, _ = opd.combine_and_normalize_advantages(
+        zeros5, masks5, gids5,
+        opd_weight=0.0, rlvr_rewards=rewards5, rlvr_passed=passed5,
+        strict_pass_gate=True, rlvr_weight=1.0, adv_norm="none", num_generations=5,
+    )
+    assert float(adv_gated[0][0].item()) > 0.0
+    assert float(adv_gated[1][0].item()) == 0.0
+    assert all(float(adv_gated[i][0].item()) < 0.0 for i in (2, 3, 4))
+
+
+def test_opd_length_norm_neg_prevents_long_unclosed_from_swamping_neg_ratio():
+    """With length_norm_neg=True, a 10x longer unclosed negative trajectory is scaled by
+    avg_pos_len/L so its total negative token mass equals a short trajectory's mass."""
+    short_pos = torch.zeros(10)
+    long_neg = torch.zeros(100)
+    masks = [torch.zeros(10), torch.zeros(100)]
+    gids = [0, 0]
+    rewards = [1.0, -0.5]
+    passed = [True, False]
+
+    adv_raw, _, _ = opd.combine_and_normalize_advantages(
+        [short_pos, long_neg], masks, gids,
+        opd_weight=0.0, rlvr_rewards=rewards, rlvr_passed=passed,
+        strict_pass_gate=True, rlvr_weight=1.0, adv_norm="none", num_generations=2,
+        length_norm_neg=False,
+    )
+    adv_norm, _, _ = opd.combine_and_normalize_advantages(
+        [short_pos, long_neg], masks, gids,
+        opd_weight=0.0, rlvr_rewards=rewards, rlvr_passed=passed,
+        strict_pass_gate=True, rlvr_weight=1.0, adv_norm="none", num_generations=2,
+        length_norm_neg=True,
+    )
+    # Without length_norm_neg, negative token mass is 10x positive token mass; with it, 1x.
+    assert float((-adv_raw[1]).sum().item()) == pytest.approx(10.0 * float(adv_raw[0].sum().item()), rel=1e-3)
+    assert float((-adv_norm[1]).sum().item()) == pytest.approx(float(adv_norm[0].sum().item()), rel=1e-3)
+
+
+def test_opd_loop_tail_penalty_breaks_zero_variance_hard_loop_groups():
+    """On an all-looping Hard group (std_r == 0), loop_tail_penalties must penalize ONLY the
+    trailing loop_tail_frac of tokens while leaving the early reasoning prefix at 0.0."""
+    # Group 0: 2 closed OPD rollouts (gives positive OPD mass so neg_ratio keeps tail penalties alive)
+    # Group 1: 2 all-looping unclosed rollouts (identical reward -0.5 -> std_r == 0, OPD skipped!)
+    advs = [torch.tensor([1.0, -0.2, 0.8, 0.4]), torch.tensor([0.5, 0.5, -0.5, 0.5]), torch.zeros(20), torch.zeros(20)]
+    masks = [torch.ones(4), torch.ones(4), torch.zeros(20), torch.zeros(20)]
+    gids = [0, 0, 1, 1]
+    rewards = [1.0, 1.0, -0.5, -0.5]
+    passed = [True, True, False, False]
+    ltp = [0.0, 0.0, 0.25, 0.25]
+
+    out_a, out_m, _ = opd.combine_and_normalize_advantages(
+        advs, masks, gids,
+        opd_weight=0.7, rlvr_rewards=rewards, rlvr_passed=passed,
+        strict_pass_gate=True, rlvr_weight=0.8, adv_norm="whiten", num_generations=2,
+        neg_ratio=0.5, length_norm_neg=True, loop_tail_penalties=ltp, loop_tail_frac=0.35,
+    )
+    # Group 1 prefix (first 13 tokens of 20) stays completely masked & zeroed; last 7 tokens negative!
+    for idx in (2, 3):
+        assert torch.all(out_m[idx][:13] == 0.0)
+        assert torch.all(out_a[idx][:13] == 0.0)
+        assert torch.all(out_m[idx][13:] == 1.0)
+        assert torch.all(out_a[idx][13:] < 0.0)
+
+
+def test_opd_never_rewards_short_wrong_over_long_correct_reasoning():
+    """Verify all correctness-first invariants across mixed, 0-pass, and all-pass groups:
+    1. Long correct passing reasoning ALWAYS gets >= 0 RLVR (never negative even vs shorter passes).
+    2. Short wrong closed code gets strictly negative RLVR in mixed groups AND zero positive OPD
+       tokens under opd_clamp_failed_pos=True (even when low-KL shallow text would whiten > 0).
+    3. 0-pass groups skip relative RLVR contrast so short wrong never beats unclosed attempts,
+       while loop_tail_penalties still trim degenerate looping tails.
+    4. All-pass groups skip relative RLVR contrast so long passes are never punished vs short passes.
+    """
+    # Group 0 (mixed): [long_pass, short_wrong (high raw OPD = low KL!), loop_unclosed, loop_unclosed]
+    # Group 1 (0/4 zero-pass): [short_wrong (low KL!), loop_unclosed, loop_unclosed]
+    # Group 2 (all-pass): [short_pass, short_pass, long_pass (slightly lower r)]
+    opd_advs = [
+        torch.tensor([-0.30] * 12),          # G0[0]: long_pass (higher KL than batch mean -> negative if whitened alone)
+        torch.tensor([-0.02] * 4),           # G0[1]: short_wrong (very low KL -> would whiten STRONGLY POSITIVE!)
+        torch.zeros(20),                     # G0[2]: loop_unclosed (OPD skipped)
+        torch.zeros(20),                     # G0[3]: loop_unclosed (OPD skipped)
+        torch.tensor([-0.01] * 4),           # G1[0]: short_wrong in 0-pass group (very low KL!)
+        torch.zeros(20),                     # G1[1]: loop_unclosed
+        torch.zeros(20),                     # G1[2]: loop_unclosed
+        torch.tensor([-0.15] * 4),           # G2[0]: short_pass
+        torch.tensor([-0.15] * 4),           # G2[1]: short_pass
+        torch.tensor([-0.25] * 10),          # G2[2]: long_pass
+    ]
+    opd_masks = [
+        torch.ones(12), torch.ones(4), torch.zeros(20), torch.zeros(20),
+        torch.ones(4), torch.zeros(20), torch.zeros(20),
+        torch.ones(4), torch.ones(4), torch.ones(10),
+    ]
+    gids = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2]
+    # Realistic shaped rewards: pass=+1.0, wrong=-0.25, unclosed=-0.60; G2 has slight pass spread
+    rewards = [1.0, -0.25, -0.60, -0.60, -0.25, -0.60, -0.60, 1.0, 1.0, 0.85]
+    passed = [True, False, False, False, False, False, False, True, True, True]
+    pass_counts = {0: (1, 4), 1: (0, 3), 2: (3, 3)}
+    ltp = [0.0, 0.0, 0.25, 0.25, 0.0, 0.25, 0.25, 0.0, 0.0, 0.0]
+
+    out_a, out_m, _ = opd.combine_and_normalize_advantages(
+        opd_advs, opd_masks, gids,
+        opd_weight=0.70,
+        rlvr_rewards=rewards,
+        rlvr_group_pass_counts=pass_counts,
+        rlvr_passed=passed,
+        strict_pass_gate=True,
+        rlvr_skip_zero_pass=True,
+        rlvr_skip_all_pass=True,
+        opd_clamp_failed_pos=True,
+        rlvr_weight=0.80,
+        adv_norm="whiten",
+        num_generations=4,
+        neg_ratio=0.50,
+        length_norm_neg=True,
+        loop_tail_penalties=ltp,
+        loop_tail_frac=0.35,
+    )
+
+    # 1. Mixed group G0: long_pass must be strictly POSITIVE overall, short_wrong strictly NEGATIVE on every token!
+    assert float(out_a[0].mean().item()) > 0.5
+    assert torch.all(out_a[1] < 0.0), f"short_wrong in mixed group must be strictly negative, got {out_a[1]}"
+    assert float(out_a[0].mean().item()) > float(out_a[1].mean().item())
+
+    # 2. Zero-pass group G1: short_wrong must have ZERO positive tokens (opd_clamp_failed_pos + skip_zero_pass),
+    #    and unclosed prefix stays 0.0 while only its looping tail gets penalized.
+    assert torch.all(out_a[4] <= 0.0), f"short_wrong in 0-pass group got positive token adv: {out_a[4]}"
+    assert torch.all(out_a[5][:13] == 0.0) and torch.all(out_a[5][13:] < 0.0)
+
+    # 3. All-pass group G2: even without rlvr_skip_all_pass, strict_pass_gate floor prevents negative RLVR on long_pass.
+    out_floor, _, _ = opd.combine_and_normalize_advantages(
+        [torch.zeros(4), torch.zeros(4), torch.zeros(10)],
+        [torch.zeros(4), torch.zeros(4), torch.zeros(10)],
+        [0, 0, 0],
+        opd_weight=0.0,
+        rlvr_rewards=[1.0, 1.0, 0.55],
+        rlvr_passed=[True, True, True],
+        strict_pass_gate=True,
+        rlvr_skip_all_pass=False,
+        rlvr_weight=1.0,
+        adv_norm="none",
+        num_generations=3,
+    )
+    assert torch.all(out_floor[2] >= 0.0), f"passing trace got negative RLVR advantage: {out_floor[2]}"
