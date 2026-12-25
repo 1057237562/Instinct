@@ -1,0 +1,73 @@
+{
+  "evaluated_at": "2026-12-25 14:15:35",
+  "device": "cuda",
+  "batch_size": 32,
+  "max_new_tokens": 384,
+  "selection_rule": "max(0.5*humaneval_pass1 + 0.5*mbpp_base_pass1, tie->humaneval_pass1, tie->first_candidate)",
+  "winner": {
+    "name": "cpt_v4_ultracode_step125418",
+    "path": "/root/autodl-tmp/cpt_v4_ultracode_out/pretrain_v3_cpt_v4_ultracode_1536.npz",
+    "sha256": "9edc61c7ea17738f463c494bcbd529675489c968e5381ddcd0c456b98330f375",
+    "humaneval_pass1": 0.5671,
+    "mbpp_base_pass1": 0.6693,
+    "combined_pass1": 0.6182
+  },
+  "candidates": [
+    {
+      "name": "cpt_v3_verified_3b_soup_w4",
+      "path": "/root/autodl-tmp/cpt_v3_verified_3b_soup/instinct_v3_cpt_v3_verified_3b_soup_w4.npz",
+      "sha256": "518583d9534df70810f47cdfc319f72d6a651b56bac94a50ca77c54c341975cf",
+      "health": {
+        "tensors": 355,
+        "nan": 0,
+        "inf": 0,
+        "global_max_abs": 4.5149,
+        "steps": 183116
+      },
+      "valid": true,
+      "humaneval_passed": 81,
+      "humaneval_total": 164,
+      "humaneval_pass1": 0.4939,
+      "mbpp_base_passed": 245,
+      "mbpp_base_total": 378,
+      "mbpp_base_pass1": 0.6481,
+      "combined_pass1": 0.571,
+      "timing_s": {
+        "load": 32.6,
+        "humaneval_gen": 51.3,
+        "humaneval_total": 67.4,
+        "mbpp_gen": 101.5,
+        "mbpp_total": 141.6,
+        "total": 242.0
+      }
+    },
+    {
+      "name": "cpt_v4_ultracode_step125418",
+      "path": "/root/autodl-tmp/cpt_v4_ultracode_out/pretrain_v3_cpt_v4_ultracode_1536.npz",
+      "sha256": "9edc61c7ea17738f463c494bcbd529675489c968e5381ddcd0c456b98330f375",
+      "health": {
+        "tensors": 355,
+        "nan": 0,
+        "inf": 0,
+        "global_max_abs": 4.5529,
+        "steps": 125418
+      },
+      "valid": true,
+      "humaneval_passed": 93,
+      "humaneval_total": 164,
+      "humaneval_pass1": 0.5671,
+      "mbpp_base_passed": 253,
+      "mbpp_base_total": 378,
+      "mbpp_base_pass1": 0.6693,
+      "combined_pass1": 0.6182,
+      "timing_s": {
+        "load": 33.3,
+        "humaneval_gen": 52.0,
+        "humaneval_total": 76.8,
+        "mbpp_gen": 101.3,
+        "mbpp_total": 163.1,
+        "total": 273.6
+      }
+    }
+  ]
+}
