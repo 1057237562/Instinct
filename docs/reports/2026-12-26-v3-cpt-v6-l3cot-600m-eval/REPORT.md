@@ -8,7 +8,7 @@ Initialized directly from **`CPT v4 Final`** (`59.76% HE / 66.93% MBPP / 15.04 W
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Init `CPT v4 Final` (`244k`) | 0.0% (init) | 59.76% (`98/164`) | 66.93% (`253/378`) | 54.23% (`205/378`) | 98.4% / 13.5% | 44.67% | 27.35% | 62.20% | 15.04 / 14.86 |
 | **CPT v6-L3CoT `m08` (`step 3,000`)** | 8.2% | **56.71%** (`93/164`) | **68.78%** (`260/378`) | **56.08%** (`212/378`) | 98.4% / 10.3% | — | — | — | **13.99 / 13.74** |
-| CPT v6-L3CoT `m16` (`target >= 6,000`, resume) | ~16% | Pending | — | — | — | — | — | — | — |
+| **CPT v6-L3CoT `m16` (`step 6,000`)** | 16.4% | **53.66%** (`88/164`) | **66.40%** (`251/378`) | **55.56%** (`210/378`) | 97.6% / 8.5% | — | — | — | **13.64 / 13.39** |
 | CPT v6-L3CoT `m33` (`target >= 12,000`, resume) | ~33% | Pending | — | — | — | — | — | — | — |
 | CPT v6-L3CoT `m49` (`target >= 18,000`, resume) | ~49% | Pending | — | — | — | — | — | — | — |
 | CPT v6-L3CoT `m66` (`target >= 24,000`, resume) | ~66% | Pending | — | — | — | — | — | — | — |
@@ -19,4 +19,15 @@ Initialized directly from **`CPT v4 Final`** (`59.76% HE / 66.93% MBPP / 15.04 W
 ## Archived Milestones
 
 - **`m08` (`step 3,000`, `2026-12-26 20:32:17`):** [`v3_cpt_v6_l3cot_m08_step3000_benchmark_summary.json`](v3_cpt_v6_l3cot_m08_step3000_benchmark_summary.json) | `.npz` SHA `d9f157e68df2487c...` | Gates: ABORT_HE: HumanEval=56.71% (< 57.5%)
+- **`m16` (`step 6,000`, `2026-12-26 20:56:35`):** [`v3_cpt_v6_l3cot_m16_step6000_benchmark_summary.json`](v3_cpt_v6_l3cot_m16_step6000_benchmark_summary.json) | `.npz` SHA `e13ea4d0403d08ad...` | Gates: ABORT_HE: HumanEval=53.66% (< 57.5%); ABORT_MBPP: MBPP=66.40% (< 66.8%)
+
+## Clean Pause & Forensic Root Cause (`step 7,344`)
+
+- **Cleanly paused at `step 7,344` (`2026-12-26 20:57 CST`)** via `/dev/shm/cpt_v6_l3cot_ckpt/.pause_request` (`verified full state at step 7344`, GPU `0%`, saved `~3.9h` RTX 5090 compute).
+- **Root Cause Found (`shuf_k` Reuse Stratification Bug in `cpt_v6/l3cot.rs:199,252`):**
+  - `l3cot.rs` sorted each lane by `a.shuf_k` to select its quota (concentrating oversupplied `Math` & `EN` lanes into the bottom `[0, 0.35]` range of `shuf_k`), and then globally sorted all `picked` rows by the **same** `a.shuf_k` instead of an independent second-stage shuffle key.
+  - As a result, `0M–300M` (covering both `m08` and `m16` at peak LR `2.9–3.0e-6`) was actually **`53.4%` Math + English (`26.7%` Math + `26.7%` EN) and only `26.1%` `l3_py`** (`+ 10.6%` `cp_py`, `6.7%` `l3_cpp`, `3.2%` `codeio`), while `400M–600M` was `81–92%` `l3_py` + `8–11%` `codeio` with **`0.0%` Math and `0.0%` EN**!
+  - Despite receiving double the intended non-code ratio (`53.6%`), `m08` (`49M` tok) still boosted MBPP **`+1.85 pp`** (`66.93% -> 68.78%`), MBPP+ **`+1.85 pp`** (`54.23% -> 56.08%`), and WT2 **`-1.05`** (`15.04 -> 13.99`) with `98.4%` `Args:` CoT intact — confirming the uncompressed-CoT hypothesis while pinpointing why `m16` slid (`NameError 8 -> 12`, `HE 53.66%`) under sustained `53%` high-loss Math/EN gradients.
+  - **Fix:** Use an independent second-stage shuffle hash (`global_shuf_k`) + enforce a mandatory `50M`-slice quota tolerance assertion (`<= ±3%`) in the Rust builder before packing.
+
 
