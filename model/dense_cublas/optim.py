@@ -33,9 +33,13 @@ def upload_parameter(engine,parameter,values):
     engine.backend.release_since(mark)
 
 
-def _no_weight_decay(parameter):
+def _is_embed_param(parameter):
     name=parameter.name or ''
-    return len(parameter.shape)<2 or 'embed_tokens' in name or 'lm_head' in name
+    return 'embed_tokens' in name or 'lm_head' in name
+
+
+def _no_weight_decay(parameter):
+    return len(parameter.shape)<2 or _is_embed_param(parameter)
 
 
 @triton.jit
@@ -53,12 +57,15 @@ class Optimizer:
     def __init__(self,engine,parameters,kind='adamw',lr=5e-4,weight_decay=.01,grad_clip=1.,
                  betas=(.9,.95),eps=1e-8,loss_scaling=False,momentum=.95,ns_steps=5,
                  muon_mantissa=False,muon_momentum_dtype='fp32',muon_batch_size=16,muon_workspace_mb=512,
-                 embed_cpu_offload=False):
+                 embed_cpu_offload=False,adam_embed_lr_scale=1.):
         if kind not in ('adamw','adafactor','muon'): raise ValueError('unknown optimizer')
         self.e,self.parameters,self.kind=engine,list(parameters),kind
         self.muon_mantissa=bool(muon_mantissa);self.muon_momentum_dtype=muon_momentum_dtype
         self.muon_batch_size=muon_batch_size;self.muon_workspace_mb=muon_workspace_mb
         self.embed_cpu_offload=bool(embed_cpu_offload)
+        self.adam_embed_lr_scale=float(adam_embed_lr_scale)
+        if not (math.isfinite(self.adam_embed_lr_scale) and self.adam_embed_lr_scale>=0.):
+            raise ValueError('adam_embed_lr_scale must be finite and >= 0')
         if self.muon_mantissa and kind != 'muon':raise ValueError('mantissa requires Muon')
         if muon_momentum_dtype not in ('fp32','bf16') or (muon_momentum_dtype=='bf16' and not self.muon_mantissa):
             raise ValueError('BF16 momentum requires Muon mantissa')
@@ -115,6 +122,9 @@ class Optimizer:
         if 'weight_decay' in options:return options['weight_decay']
         return 0. if _no_weight_decay(parameter) else self.weight_decay
 
+    def _param_adam_lr_scale(self,parameter):
+        return self.adam_embed_lr_scale if _is_embed_param(parameter) else 1.
+
     def backward(self,loss):
         def consume(parameter,gradient):
             if parameter in self.gradients:
@@ -149,6 +159,7 @@ class Optimizer:
         cleared=set()
         bulk=(self.multi_tensor is not None and len(self.present)==len(self.parameters)
               and not self.param_options and not self.scheduler
+              and self.adam_embed_lr_scale==1.
               and len({self.state[p]['step'] for p in self.parameters})==1)
         with e.no_grad():
             divisor=1./(self.scale*self.accumulated)
@@ -185,8 +196,9 @@ class Optimizer:
                     rate_lr=self.scheduler['_last_lr'][options.get('group',0)]
                 local_scale=-scale if options.get('maximize',False) else scale
                 if 'm' in state:
+                    eff_lr=rate_lr*self._param_adam_lr_scale(p)
                     b1,b2=options.get('betas',self.betas)
-                    args=(p.data,grad.data,state['m'].data,state['v'].data)+tuple(Scalar(v) for v in (rate_lr,decay,b1,b2,1.-b1**t,1.-b2**t,options.get('eps',self.eps),local_scale))
+                    args=(p.data,grad.data,state['m'].data,state['v'].data)+tuple(Scalar(v) for v in (eff_lr,decay,b1,b2,1.-b1**t,1.-b2**t,options.get('eps',self.eps),local_scale))
                     e.backend.launch(adamw_update,(triton.cdiv(p.size,256),),args,N=p.size)
                     cleared.add(p)
                 elif self.kind=='adafactor':
@@ -262,8 +274,9 @@ class Optimizer:
                 v*=np.float32(b2);v+=np.float32(1.-b2)*(g*g)
                 master=state.get('master')
                 if master is None:master=e.numpy(p).astype(np.float32,copy=True)
-                master*=np.float32(1.-rate_lr*decay)
-                master-=np.float32(rate_lr)*(m/bc1)/(np.sqrt(v/bc2)+np.float32(eps))
+                eff_lr=rate_lr*self._param_adam_lr_scale(p)
+                master*=np.float32(1.-eff_lr*decay)
+                master-=np.float32(eff_lr)*(m/bc1)/(np.sqrt(v/bc2)+np.float32(eps))
                 upload_parameter(e,p,master)
                 if hasattr(p.data,'quant_scale_valid'):p.data.quant_scale_valid=False
                 grad=self.gradients[p]
@@ -281,7 +294,7 @@ class Optimizer:
         return {'updated':True,'grad_norm':norm,'loss_scale':self.scale}
 
     def metadata(self):
-        return {k:getattr(self,k) for k in ('kind','lr','weight_decay','grad_clip','betas','eps','momentum','ns_steps','scale','loss_scaling','good_steps','updates','accumulated','growth_factor','backoff_factor','growth_interval','param_options','scheduler','muon_mantissa','muon_momentum_dtype')}
+        return {k:getattr(self,k) for k in ('kind','lr','weight_decay','grad_clip','betas','eps','momentum','ns_steps','scale','loss_scaling','good_steps','updates','accumulated','growth_factor','backoff_factor','growth_interval','param_options','scheduler','muon_mantissa','muon_momentum_dtype','adam_embed_lr_scale')}
 
 
 def cosine_lr(step,total,maximum):

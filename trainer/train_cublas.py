@@ -61,6 +61,8 @@ def parser():
     p.add_argument('--learning_rate',type=float,default=None);p.add_argument('--weight_decay',type=float,default=.01,action=_TrackExplicitFloat)
     p.add_argument('--adam_beta1',type=float,default=.9,action=_TrackExplicitFloat)
     p.add_argument('--adam_beta2',type=float,default=.95,action=_TrackExplicitFloat)
+    p.add_argument('--adam_embed_lr_scale',type=float,default=1.,action=_TrackExplicitFloat,
+                   help='LR multiplier for AdamW embed_tokens/lm_head parameters (default: 1.0; e.g. 0.25 damps embedding drift during CPT)')
     p.add_argument('--lr_schedule',choices=['cosine','constant','linear','sqrt','reciprocal'],default='cosine')
     p.add_argument('--lr_min_ratio',type=float,default=.1)
     p.add_argument('--lr_decay_k',type=float,default=.4)
@@ -175,6 +177,9 @@ def read_config(args):
     adam_beta1=getattr(args,'adam_beta1',.9);adam_beta2=getattr(args,'adam_beta2',.95)
     if not (math.isfinite(adam_beta1) and 0.<=adam_beta1<1.) or not (math.isfinite(adam_beta2) and 0.<=adam_beta2<1.):
         raise ValueError('adam_beta1 and adam_beta2 must be finite and in [0, 1)')
+    adam_embed_lr_scale=float(getattr(args,'adam_embed_lr_scale',1.))
+    if not (math.isfinite(adam_embed_lr_scale) and adam_embed_lr_scale>=0.):
+        raise ValueError('adam_embed_lr_scale must be finite and >= 0')
     z_loss_coef=getattr(args,'z_loss_coef',0.)
     if not math.isfinite(z_loss_coef) or z_loss_coef<0.:
         raise ValueError('z_loss_coef must be finite and nonnegative')
@@ -464,7 +469,8 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         optimizer=Optimizer(e,model.parameters(),args.optimizer,lr,args.weight_decay,args.grad_clip,betas=betas,loss_scaling=dtype=='fp16',
                             muon_mantissa=args.muon_mantissa,muon_momentum_dtype=args.muon_momentum_dtype,
                             muon_batch_size=args.muon_batch_size,muon_workspace_mb=args.muon_workspace_mb,
-                            embed_cpu_offload=args.embed_cpu_offload)
+                            embed_cpu_offload=args.embed_cpu_offload,
+                            adam_embed_lr_scale=float(getattr(args,'adam_embed_lr_scale',1.)))
         if critic:critic_optimizer=Optimizer(e,critic.parameters(),args.optimizer,args.critic_learning_rate,args.weight_decay,args.grad_clip,betas=betas,loss_scaling=dtype=='fp16')
         optimizer.distributed=group
         if critic_optimizer:critic_optimizer.distributed=group
@@ -513,6 +519,11 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                     if opt is not None and float(opt.grad_clip)!=float(args.grad_clip):
                         print(f'[Native Resume] overriding optimizer grad_clip {opt.grad_clip} -> {float(args.grad_clip)}',flush=True)
                         opt.grad_clip=float(args.grad_clip)
+            if 'adam_embed_lr_scale' in explicit:
+                for opt in (optimizer,critic_optimizer):
+                    if opt is not None and float(getattr(opt,'adam_embed_lr_scale',1.))!=float(args.adam_embed_lr_scale):
+                        print(f'[Native Resume] overriding optimizer adam_embed_lr_scale {getattr(opt,"adam_embed_lr_scale",1.)} -> {float(args.adam_embed_lr_scale)}',flush=True)
+                        opt.adam_embed_lr_scale=float(args.adam_embed_lr_scale)
             imported=checkpoint.metadata(resume).get('legacy_import')
             if imported:progress['legacy_import']=imported
             progress.get('data_options',{}).setdefault('packed_attention',False)

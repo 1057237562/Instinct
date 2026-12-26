@@ -85,8 +85,8 @@ class StepGraph:
     def __init__(self,model,optimizer,batch,loss_fn,accumulation):
         self.model,self.opt,self.e=model,optimizer,model.e
         self.b=self.e.backend;self.shape=tuple(x.shape for x in batch)
-        if optimizer.kind!='adamw' or optimizer.scheduler or optimizer.param_options:
-            raise ValueError('CUDA Graph currently requires native AdamW without imported per-group schedules')
+        if optimizer.kind!='adamw' or optimizer.scheduler or optimizer.param_options or getattr(optimizer,'adam_embed_lr_scale',1.)!=1.:
+            raise ValueError('CUDA Graph currently requires native AdamW without imported per-group schedules or custom embed LR scale')
         if getattr(optimizer,'cpu_offload',None):
             raise ValueError('CUDA Graph does not support CPU-offloaded embeddings')
         if model.config['dropout'] or model.config['model_architecture']=='looped':

@@ -31,6 +31,33 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+
+def _ensure_direct_root_finder() -> bool:
+    try:
+        os.listdir(REPO_ROOT)
+        return False
+    except OSError:
+        import importlib.util
+        sc = REPO_ROOT / "scripts" / "_win_root_finder" / "sitecustomize.py"
+        if sc.is_file():
+            spec = importlib.util.spec_from_file_location("_win_root_finder_sc", sc)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+        return True
+
+
+_NEED_ROOT_FINDER = _ensure_direct_root_finder()
+
+
+def _child_env(**extra: str) -> dict[str, str]:
+    env = dict(os.environ, **extra)
+    if _NEED_ROOT_FINDER:
+        finder_dir = str(REPO_ROOT / "scripts" / "_win_root_finder")
+        prev = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = f"{finder_dir}{os.pathsep}{prev}" if prev else finder_dir
+    return env
+
 try:
     import truststore
     truststore.inject_into_ssl()
@@ -184,7 +211,7 @@ def ensure_pth(weights_path: Path) -> Path:
     pth = weights_path.with_suffix(".pth")
     if not pth.is_file() or pth.stat().st_mtime < weights_path.stat().st_mtime:
         print(f"[convert] {weights_path} -> {pth}", flush=True)
-        env = dict(os.environ, CUDA_VISIBLE_DEVICES="", PYTHONUTF8="1")
+        env = _child_env(CUDA_VISIBLE_DEVICES="", PYTHONUTF8="1")
         subprocess.run(
             [
                 sys.executable,
@@ -229,7 +256,7 @@ def run_humaneval_base(
     if config_path:
         cmd.extend(["--config_path", config_path])
     t0 = time.monotonic()
-    env = dict(os.environ, PYTHONUTF8="1")
+    env = _child_env(PYTHONUTF8="1")
     subprocess.run(cmd, check=True, cwd=str(REPO_ROOT), env=env)
     metrics_path = Path(str(output_jsonl) + "_metrics.json")
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
@@ -617,36 +644,75 @@ def eval_gsm8k_4shot(
     return res
 
 
-def eval_mbpp_plus_base(model, tokenizer, base_args, out_dir: Path, batch_size: int = 8, workers: int = 8) -> dict:
+MBPP_3SHOT_PREFIX = (
+    '"""\n'
+    'Write a function to return the sum of all even integers in a given list.\n'
+    'assert sum_even([1, 2, 3, 4]) == 6\n'
+    '"""\n'
+    'def sum_even(nums):\n'
+    '    return sum(x for x in nums if x % 2 == 0)\n\n'
+    '"""\n'
+    'Write a python function to check whether a given string is a palindrome.\n'
+    'assert is_pal("radar") == True\n'
+    '"""\n'
+    'def is_pal(s):\n'
+    '    return s == s[::-1]\n\n'
+    '"""\n'
+    'Write a function to count how many times a target character appears in a string.\n'
+    'assert count_char("banana", "a") == 3\n'
+    '"""\n'
+    'def count_char(text, ch):\n'
+    '    return text.count(ch)\n\n'
+)
+
+
+def eval_mbpp_plus_base(
+    model,
+    tokenizer,
+    base_args,
+    out_dir: Path,
+    batch_size: int = 8,
+    workers: int = 8,
+    *,
+    max_new_tokens: int = 384,
+    few_shot_prefix: str = "",
+    tag: str = "MBPP / MBPP+ base greedy",
+) -> dict:
     t0 = time.monotonic()
     from scripts import eval_mbpp_wasi
 
     tasks = eval_mbpp_wasi.load_mbpp_plus_problems()
     jobs = [
-        {"task_id": key, "text": prob["prompt"], "index": idx, "entry_point": prob["entry_point"]}
+        {"task_id": key, "text": few_shot_prefix + prob["prompt"], "raw_prompt": prob["prompt"], "index": idx, "entry_point": prob["entry_point"]}
         for idx, (key, prob) in enumerate(tasks.items())
     ]
 
     gen_args = argparse.Namespace(**vars(base_args))
     gen_args.temperature = 0.0
     gen_args.top_p = 1.0
-    gen_args.max_new_tokens = 384
+    gen_args.max_new_tokens = int(max_new_tokens)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     samples_path = out_dir / "mbpp_base_samples.jsonl"
     raw_rows = []
     for job, response, tok_count in generate_batches(gen_args, model, tokenizer, jobs, batch_size, 42):
+        # For 3-shot base completion, cut before the next few-shot problem boundary if generated.
+        cut_resp = response
+        if few_shot_prefix:
+            for marker in ('\n"""\nWrite a ', '\n"""\nwrite a '):
+                if marker in cut_resp:
+                    cut_resp = cut_resp.split(marker, 1)[0]
         raw_rows.append({
             "task_id": job["task_id"],
-            "raw_response": job["text"] + response,
-            "completion": response,
+            "raw_response": job["raw_prompt"] + cut_resp,
+            "completion": cut_resp,
             "generated_tokens": tok_count,
         })
     with samples_path.open("w", encoding="utf-8") as f:
         for r in raw_rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     gen_s = time.monotonic() - t0
-    print(f"[MBPP+ base] Generated {len(raw_rows)} greedy completions in {gen_s:.1f}s; grading in WASI...", flush=True)
+    print(f"[{tag}] Generated {len(raw_rows)} greedy completions (max_new={max_new_tokens}) in {gen_s:.1f}s; grading in WASI...", flush=True)
 
     t_grade = time.monotonic()
     sanitize, common, _ = eval_mbpp_wasi.load_official_evalplus_code()
@@ -659,7 +725,25 @@ def eval_mbpp_plus_base(model, tokenizer, base_args, out_dir: Path, batch_size: 
         cleaned_raw = strip_markdown_unit_tests(row["raw_response"])
         solution = sanitize(cleaned_raw, entrypoint=prob["entry_point"])
         grades = eval_mbpp_wasi.grade_mbpp_solution(prob, solution, references[key], judge)
-        return {"task_id": key, "base": grades["base"]["result"], "plus": grades["plus"]["result"], "grades": grades}
+        comp = row["completion"]
+        m_doc = re.search(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'', comp)
+        doc_chars = len(m_doc.group(0)) if m_doc else 0
+        has_gdoc = bool(re.search(r"(Args:|Parameters:|Returns:|Raises:|Examples:)", comp))
+        has_raise = bool(re.search(r"raise\s+(ValueError|TypeError|IndexError|KeyError)\s*\(", solution))
+        san_empty = (not solution.strip()) or (f"def {prob['entry_point']}" not in solution)
+        return {
+            "task_id": key,
+            "base": grades["base"]["result"],
+            "plus": grades["plus"]["result"],
+            "grades": grades,
+            "_diag": {
+                "doc_chars": doc_chars,
+                "has_gdoc": has_gdoc,
+                "has_raise": has_raise,
+                "san_empty": san_empty,
+                "code_lines": len([ln for ln in solution.splitlines() if ln.strip()]),
+            },
+        }
 
     graded = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -669,24 +753,36 @@ def eval_mbpp_plus_base(model, tokenizer, base_args, out_dir: Path, batch_size: 
     base_pass = sum(1 for g in graded if g["base"] == "passed")
     plus_pass = sum(1 for g in graded if g["base"] == "passed" and g["plus"] == "passed")
     n = len(graded)
+    diag = {
+        "avg_doc_chars": round(sum(g["_diag"]["doc_chars"] for g in graded) / max(n, 1), 1),
+        "google_doc_rate": round(sum(1 for g in graded if g["_diag"]["has_gdoc"]) / max(n, 1), 4),
+        "defensive_raise_rate": round(sum(1 for g in graded if g["_diag"]["has_raise"]) / max(n, 1), 4),
+        "sanitized_empty_count": sum(1 for g in graded if g["_diag"]["san_empty"]),
+        "avg_code_lines": round(sum(g["_diag"]["code_lines"] for g in graded) / max(n, 1), 1),
+    }
     results_path = out_dir / "mbpp_base_results.jsonl"
     with results_path.open("w", encoding="utf-8") as f:
         for g in sorted(graded, key=lambda x: x["task_id"]):
-            f.write(json.dumps(g, ensure_ascii=False) + "\n")
+            clean_g = {k: v for k, v in g.items() if k != "_diag"}
+            f.write(json.dumps(clean_g, ensure_ascii=False) + "\n")
 
     res = {
         "n": n,
+        "max_new_tokens": int(max_new_tokens),
+        "few_shot": bool(few_shot_prefix),
         "mbpp_base_pass1": round(base_pass / n, 4),
         "mbpp_base_passed": base_pass,
         "mbpp_plus_pass1": round(plus_pass / n, 4),
         "mbpp_plus_passed": plus_pass,
+        "diagnostics": diag,
         "gen_elapsed_s": round(gen_s, 1),
         "grade_elapsed_s": round(time.monotonic() - t_grade, 1),
     }
     print(
-        f"[MBPP / MBPP+ base greedy] n={n} MBPP={res['mbpp_base_pass1']*100:.2f}% ({base_pass}/{n}) | "
-        f"MBPP+={res['mbpp_plus_pass1']*100:.2f}% ({plus_pass}/{n}) "
-        f"(gen {res['gen_elapsed_s']}s, grade {res['grade_elapsed_s']}s)",
+        f"[{tag}] n={n} MBPP={res['mbpp_base_pass1']*100:.2f}% ({base_pass}/{n}) | "
+        f"MBPP+={res['mbpp_plus_pass1']*100:.2f}% ({plus_pass}/{n}) | "
+        f"raise={diag['defensive_raise_rate']*100:.1f}% san_empty={diag['sanitized_empty_count']} "
+        f"avg_doc={diag['avg_doc_chars']}c (gen {res['gen_elapsed_s']}s, grade {res['grade_elapsed_s']}s)",
         flush=True,
     )
     return res
@@ -779,6 +875,31 @@ def main():
         elif task == "mbpp":
             summary["benchmarks"]["mbpp_plus_base_greedy"] = eval_mbpp_plus_base(
                 model, tokenizer, llm_args, mbpp_dir, batch_size=args.batch_size, workers=args.wasi_workers
+            )
+            torch.cuda.empty_cache()
+        elif task == "mbpp512":
+            summary["benchmarks"]["mbpp_plus_base_greedy_512"] = eval_mbpp_plus_base(
+                model,
+                tokenizer,
+                llm_args,
+                mbpp_dir.with_name(mbpp_dir.name + "_512"),
+                batch_size=args.batch_size,
+                workers=args.wasi_workers,
+                max_new_tokens=512,
+                tag="MBPP / MBPP+ base greedy (512 tok)",
+            )
+            torch.cuda.empty_cache()
+        elif task == "mbpp3shot":
+            summary["benchmarks"]["mbpp_plus_3shot_greedy"] = eval_mbpp_plus_base(
+                model,
+                tokenizer,
+                llm_args,
+                mbpp_dir.with_name(mbpp_dir.name + "_3shot"),
+                batch_size=args.batch_size,
+                workers=args.wasi_workers,
+                max_new_tokens=384,
+                few_shot_prefix=MBPP_3SHOT_PREFIX,
+                tag="MBPP / MBPP+ 3-shot greedy",
             )
             torch.cuda.empty_cache()
         elif task == "gsm8k":
