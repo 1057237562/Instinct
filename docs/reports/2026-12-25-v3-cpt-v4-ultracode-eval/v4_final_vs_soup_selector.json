@@ -1,0 +1,73 @@
+{
+  "evaluated_at": "2026-12-26 09:15:30",
+  "device": "cuda",
+  "batch_size": 32,
+  "max_new_tokens": 384,
+  "selection_rule": "max(0.5*humaneval_pass1 + 0.5*mbpp_base_pass1, tie->humaneval_pass1, tie->first_candidate)",
+  "winner": {
+    "name": "cpt_v4_final",
+    "path": "/root/autodl-tmp/cpt_v4_ultracode_out/pretrain_v3_cpt_v4_ultracode_1536.npz",
+    "sha256": "fc27bac7d7491cca5e2d6f276ca0e2f0c2e0f33203b1cf033a3347ef37afca8f",
+    "humaneval_pass1": 0.6037,
+    "mbpp_base_pass1": 0.6614,
+    "combined_pass1": 0.6325
+  },
+  "candidates": [
+    {
+      "name": "cpt_v4_final",
+      "path": "/root/autodl-tmp/cpt_v4_ultracode_out/pretrain_v3_cpt_v4_ultracode_1536.npz",
+      "sha256": "fc27bac7d7491cca5e2d6f276ca0e2f0c2e0f33203b1cf033a3347ef37afca8f",
+      "health": {
+        "tensors": 355,
+        "nan": 0,
+        "inf": 0,
+        "global_max_abs": 4.5624,
+        "steps": 244155
+      },
+      "valid": true,
+      "humaneval_passed": 99,
+      "humaneval_total": 164,
+      "humaneval_pass1": 0.6037,
+      "mbpp_base_passed": 250,
+      "mbpp_base_total": 378,
+      "mbpp_base_pass1": 0.6614,
+      "combined_pass1": 0.6325,
+      "timing_s": {
+        "load": 32.2,
+        "humaneval_gen": 53.6,
+        "humaneval_total": 72.4,
+        "mbpp_gen": 104.6,
+        "mbpp_total": 153.9,
+        "total": 258.8
+      }
+    },
+    {
+      "name": "cpt_v4_soup_w4",
+      "path": "/root/instinct-runtime/cpt_v4_ultracode_soup/instinct_v3_cpt_v4_ultracode_soup_w4.npz",
+      "sha256": "6973df23275c4533a657040d26e37393026bee368a03dd96454f0e9cc69a7626",
+      "health": {
+        "tensors": 355,
+        "nan": 0,
+        "inf": 0,
+        "global_max_abs": 4.562,
+        "steps": 244155
+      },
+      "valid": true,
+      "humaneval_passed": 96,
+      "humaneval_total": 164,
+      "humaneval_pass1": 0.5854,
+      "mbpp_base_passed": 247,
+      "mbpp_base_total": 378,
+      "mbpp_base_pass1": 0.6534,
+      "combined_pass1": 0.6194,
+      "timing_s": {
+        "load": 32.9,
+        "humaneval_gen": 53.9,
+        "humaneval_total": 82.0,
+        "mbpp_gen": 103.9,
+        "mbpp_total": 166.5,
+        "total": 281.9
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
-# Instinct V3 CPT v4 UltraCode Evaluation Report (2026-12-25)
+# Instinct V3 CPT v4 UltraCode Evaluation Report (2026-12-25 – 2026-12-26)
 
-Evaluation archive for `CPT v4 UltraCode Pruned Clean 4.0B` (initialized from `instinct_v3_cpt_v3_verified_3b_soup_w4.npz`, `244,155` total steps, `16K` context, `v2_mxfp8_16k` profile).
+Evaluation archive for `CPT v4 UltraCode Pruned Clean 4.0B` (initialized from `instinct_v3_cpt_v3_verified_3b_soup_w4.npz`, `244,155` total steps, `4,000,235,520` tokens, `16K` context, `v2_mxfp8_16k` profile).
 
 ## 1. Mid-Run Checkpoint: `step 125,418` (`51.4%`) — Code Selector
 
@@ -13,33 +13,49 @@ Source: [`eval_cpt_v4_ultracode_step125418_vs_v3_soup_w4.json`](eval_cpt_v4_ultr
 
 - **Winner SHA-256**: `9edc61c7ea17738f463c494bcbd529675489c968e5381ddcd0c456b98330f375`
 
-## 2. Mid-Run Checkpoint: `step 192,000` (`78.6%`) — Local 5-Dimension Suite
+## 2. Final Checkpoint (`step 244,155`) vs 4-Way Late-Decay Soup — Code Selector
 
-Source: [`v3_cpt_v4_ultracode_step192000_benchmark_summary.json`](v3_cpt_v4_ultracode_step192000_benchmark_summary.json) (`scripts/eval_base_suite.py`, RTX 5070 Ti, BF16, weights-only snapshot extracted from `/dev/shm` resume checkpoint without interrupting training; `.npz` SHA-256 `f20ae4307ec7e18900395fd92a2a6ebe7034cfe563400581bc7f4f021ca76576`).
+Source: [`v4_final_vs_soup_selector.json`](v4_final_vs_soup_selector.json) (`eval_cpt_selector.py`, RTX 5090, greedy `T=0`, `max_new_tokens=384`, `batch_size=32`, `workers=16`).
 
-- **Weight Health**: `354` tensors, `0` NaN/Inf, `global_max_abs = 4.5625` (`model.norm.weight`), `q_norm` RMS `[1.274, 1.536]`, `k_norm` RMS `[1.265, 1.529]`.
+- **4-Way Equal Soup Inputs** (`0.25` each, built on CPU via `average_cublas_checkpoints.py`):
+  - `p0850` (`step 207,522`, `3,400,040,448` tokens)
+  - `p0920` (`step 224,610`, `3,680,010,240` tokens)
+  - `p0960` (`step 234,378`, `3,840,049,152` tokens)
+  - `final` (`step 244,155`, `4,000,235,520` tokens)
 
-| Dimension / Benchmark | CPT v3 `155,640` | **CPT v4 UltraCode `192,000`** | Δ vs CPT v3 |
-|---|---:|---:|---:|
-| **Code — HumanEval Base** (`164`, T=0) | `50.00%` (`82/164`) | **`57.93%` (`95/164`)** | **`+7.93 pp`** |
-| **Code — MBPP Base** (`378`, T=0) | `64.55%` (`244/378`) | **`67.46%` (`255/378`)** | **`+2.91 pp`** |
-| **Code — MBPP+** (`378`, WASI) | `54.50%` (`206/378`) | **`55.82%` (`211/378`)** | **`+1.32 pp`** |
-| **Math — GSM8K 4-shot** (`300`, `answer_is`) | `45.00%` (`135/300`) | **`46.00%` (`138/300`)** (`95.0%` fmt) | **`+1.00 pp`** |
-| **Knowledge — MMLU 0-shot** (`14,042`) | `27.71%` (STEM `26.39%`) | **`26.95%`** (STEM **`26.83%`**) | `-0.76 pp` (STEM `+0.44 pp`) |
-| **Reasoning — ARC-Challenge** (`1,172`) | `30.89% / 33.36%` | `29.18% / 32.51%` (`acc / acc_norm`) | `-1.71 / -0.85 pp` |
-| **Reading — BoolQ val** (`3,270`) | `62.48% / 62.26%` | `57.40% / 62.26%` (`acc / acc_norm`) | `-5.08 / 0.00 pp` |
-| **LM — WikiText-2 PPL** (`2K / 4K / 8K / 16K`) | `11.05 / 11.49 / 10.87 / 10.69` | `14.94 / 15.64 / 14.80 / 14.75` (`BPB 1.0681` @2K) | `+3.89` @2K / `+4.05` @16K |
+| Candidate | Step | Weight Health | HumanEval (164) | MBPP Base (378) | Combined | Eval Time |
+|---|---:|---|---:|---:|---:|---:|
+| **`cpt_v4_final`** (**Winner**) | `244,155` | 355 tensors, 0 NaN/Inf, max\|w\| `4.5624` | **`60.37%` (`99/164`)** | **`66.14%` (`250/378`)** | **`63.25%`** | `258.8s` |
+| `cpt_v4_soup_w4` | `244,155` (4-way avg) | 355 tensors, 0 NaN/Inf, max\|w\| `4.5620` | `58.54%` (`96/164`) | `65.34%` (`247/378`) | `61.94%` | `281.9s` |
 
-## 3. Scheduled Milestone 5-Dimension Evaluations
+- **Selected CPT v5 Init (`cpt_v4_final`)**: `pretrain_v3_cpt_v4_ultracode_1536.npz`, SHA-256 `fc27bac7d7491cca5e2d6f276ca0e2f0c2e0f33203b1cf033a3347ef37afca8f` (`+1.83 pp` HumanEval, `+0.80 pp` MBPP, `+1.31 pp` Combined over 4-way soup; `+10.98 pp` HumanEval and `+6.15 pp` Combined over CPT v3 soup baseline).
+- **`cpt_v4_soup_w4` SHA-256**: `6973df23275c4533a657040d26e37393026bee368a03dd96454f0e9cc69a7626`
 
-Remote watcher (`/root/instinct-runtime/v4_milestone_eval_scheduler.py`, poll interval `300s`) pauses cleanly at each milestone, runs:
-- **Code**: `eval_cpt_selector.py` (HumanEval 164 + MBPP Base 378)
-- **5-Dimension Suite**: `scripts/eval_base_suite.py` (Weight health, GSM8K 300 4-shot, MMLU 0-shot 14,042, ARC-Challenge 1,172, BoolQ 3,270, WikiText-2 raw PPL 2K/4K/8K/16K)
+## 3. Local 5-Dimension Benchmark Trajectory (`step 192,000` & Final `step 244,155`)
 
-and resumes training cleanly afterwards.
+Sources:
+- `step 192,000` (`78.6%`): [`v3_cpt_v4_ultracode_step192000_benchmark_summary.json`](v3_cpt_v4_ultracode_step192000_benchmark_summary.json) (`.npz` SHA-256 `f20ae4307ec7e18900395fd92a2a6ebe7034cfe563400581bc7f4f021ca76576`)
+- **`final step 244,155` (`100%`)**: [`v3_cpt_v4_ultracode_final_step244155_benchmark_summary.json`](v3_cpt_v4_ultracode_final_step244155_benchmark_summary.json) (`.npz` SHA-256 `fc27bac7d7491cca5e2d6f276ca0e2f0c2e0f33203b1cf033a3347ef37afca8f`, `.pth` SHA-256 `388ac24cfe3d1a94bdd880a31810fc658d97e42785905b711dbf88e8da2f33df`)
 
-| Milestone | Target Step | Status |
-|---|---:|---|
-| `p0850` | `~207,532` | Pending |
-| `p0920` | `~224,623` | Pending |
-| `p0960` | `~234,389` | Pending |
+Hardware & precision: `scripts/eval_base_suite.py`, local `NVIDIA GeForce RTX 5070 Ti`, `torch.bfloat16`, `max_position_embeddings=16384`, `rope_theta=1000000.0`.
+
+- **Final Weight Health**: `354` PyTorch tensors, `0` NaN/Inf, `global_max_abs = 4.5625` (`model.norm.weight`), `q_norm` RMS `[1.274, 1.536]`, `k_norm` RMS `[1.265, 1.529]`, `1.93 GiB` VRAM weights.
+
+| Dimension / Benchmark | CPT v3 `155,640` | CPT v4 `192,000` | **CPT v4 Final `244,155`** | Δ Final vs CPT v3 |
+|---|---:|---:|---:|---:|
+| **Code — HumanEval Base** (`164`, T=0) | `50.00%` (`82/164`) | `57.93%` (`95/164`) | **`59.76%` (`98/164`)** *(5090 sel: `60.37%`)* | **`+9.76 pp`** |
+| **Code — MBPP Base** (`378`, T=0) | `64.55%` (`244/378`) | `67.46%` (`255/378`) | **`66.93%` (`253/378`)** | **`+2.38 pp`** |
+| **Code — MBPP+** (`378`, WASI) | `54.50%` (`206/378`) | `55.82%` (`211/378`) | `54.23%` (`205/378`) | `-0.27 pp` |
+| **Math — GSM8K 4-shot** (`300`, `answer_is`) | `45.00%` (`135/300`) | `46.00%` (`138/300`) | `44.67%` (`134/300`) (`94.3%` fmt) | `-0.33 pp` |
+| **Knowledge — MMLU 0-shot** (`14,042`) | `27.71%` (STEM `26.39%`) | `26.95%` (STEM `26.83%`) | **`27.35%`** (STEM **`27.31%`**) | `-0.36 pp` (STEM **`+0.92 pp`**) |
+| **Reasoning — ARC-Challenge** (`1,172`) | `30.89% / 33.36%` | `29.18% / 32.51%` | `29.01% / 32.94%` (`acc / acc_norm`) | `-1.88 / -0.42 pp` |
+| **Reading — BoolQ val** (`3,270`) | `62.48% / 62.26%` | `57.40% / 62.26%` | `57.13% / 62.20%` (`acc / acc_norm`) | `-5.35 / -0.06 pp` |
+| **LM — WikiText-2 PPL** (`2K / 4K / 8K / 16K`) | `11.05 / 11.49 / 10.87 / 10.69` | `14.94 / 15.64 / 14.80 / 14.75` | `15.04 / 15.74 / 14.90 / 14.86` (`BPB 1.0707` @2K) | `+3.99` @2K / `+4.17` @16K |
+
+**16K WikiText-2 Position Buckets (`cpt_v4_final`):** `0k–4k: 15.27` | `4k–8k: 14.24` | `8k–12k: 14.82` | `12k–16k: 15.14` (flat across 16K, confirming intact long-context RoPE tracking).
+
+## 4. Key Takeaways & Handoff to CPT v5
+
+- **Major Code Synthesis Gain:** Pure `UltraData-Code L3` CPT pushed 1B base HumanEval from `50.00%` (`82/164`) to **`59.76%` (`98/164`)** locally and **`60.37%` (`99/164`)** on the RTX 5090 selector (`+9.76` to `+10.98 pp`), while improving MMLU STEM (`+0.92 pp`) and MBPP Base (`+2.38 pp`).
+- **Expected Pure-Code English Drift:** Zero general English tokens during the 4.0B UltraCode phase shifted WikiText-2 perplexity from `11.05` → `15.04` (@2K) and BoolQ unnormalized accuracy from `62.48%` → `57.13%`, while leaving `BoolQ acc_norm` (`62.20%`) and `ARC-C acc_norm` (`32.94%`) nearly flat.
+- **CPT v5 Action:** Confirmed `cpt_v4_final` (`step 244,155`, `fc27bac7...`) as the winning initialization checkpoint for **CPT v5 (`pretrain_v3_cpt_v5_rebalance_clean`, 3.0B tokens, `60%` Code+CP [`55%` Py / `5%` C++], `20%` Math, `20%` General English, `20.33%` `4K–16K`)**, aimed at restoring general English comprehension and fluency while preserving the ~60% HumanEval code ceiling.
