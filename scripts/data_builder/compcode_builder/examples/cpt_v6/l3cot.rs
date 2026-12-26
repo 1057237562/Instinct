@@ -7,23 +7,23 @@
 use super::*;
 
 const SRC_V5_JSONL: &str = "dataset/v3_wsd_50b/cpt_v5/pretrain_v3_cpt_v5_rebalance_clean.jsonl";
-const OUT_DIR: &str = "dataset/v3_wsd_50b/cpt_v6_l3cot";
-const OUT_NAME: &str = "pretrain_v3_cpt_v6_l3cot_600m_clean";
-const SEED_L3COT: u64 = 20261230;
+const OUT_DIR: &str = "dataset/v3_wsd_50b/cpt_v6_l3cot_v2";
+const OUT_NAME: &str = "pretrain_v3_cpt_v6_l3cot_v2_500m_clean";
+const SEED_SELECT: u64 = 20261231;
+const SEED_GLOBAL_SHUF: u64 = 20261299;
 
 fn quota_spec(target: usize) -> Vec<(&'static str, usize)> {
-    let s = |m: usize| -> usize { (m as u128 * target as u128 / 600_000_000u128) as usize };
+    let s = |m: usize| -> usize { (m as u128 * target as u128 / 500_000_000u128) as usize };
     vec![
-        ("l3_py", s(300_000_000)),        // 50.0% uncompressed L3/py (Args/Returns CoT intact, 0% raise!)
-        ("cp_py", s(48_000_000)),         //  8.0% long algorithmic CP Python
-        ("l3_cpp", s(36_000_000)),        //  6.0% long L3 C++ (matches v4 lesson_cpp)
-        ("codeio", s(36_000_000)),        //  6.0% long execution-trace Python (Args intact)
-        ("ud_math_l3", s(54_000_000)),    //  9.0% UltraData-Math L3
-        ("finemath4", s(36_000_000)),     //  6.0% FineMath-4+
-        ("en_prose", s(45_000_000)),      //  7.5% 4K-16K long-context clean English
-        ("ufw_l3_ms", s(21_000_000)),     //  3.5% Ultra-FineWeb L3 multi_style
-        ("ufw_l3_qa", s(15_000_000)),     //  2.5% Ultra-FineWeb L3 QA
-        ("en_wiki_cosmo", s(9_000_000)),  //  1.5% Wikipedia + Cosmopedia
+        ("l3_py", s(350_000_000)),        // 70.0% uncompressed L3/py (Args/Returns CoT intact, 0% raise!)
+        ("cp_py", s(25_000_000)),         //  5.0% long algorithmic CP Python
+        ("l3_cpp", s(25_000_000)),        //  5.0% long L3 C++ (matches v4 lesson_cpp)
+        ("ud_math_l3", s(30_000_000)),    //  6.0% UltraData-Math L3
+        ("finemath4", s(20_000_000)),     //  4.0% FineMath-4+
+        ("en_prose", s(25_000_000)),      //  5.0% 4K-16K long-context clean English
+        ("ufw_l3_ms", s(12_500_000)),     //  2.5% Ultra-FineWeb L3 multi_style
+        ("ufw_l3_qa", s(7_500_000)),      //  1.5% Ultra-FineWeb L3 QA
+        ("en_wiki_cosmo", s(5_000_000)),  //  1.0% Wikipedia + Cosmopedia
     ]
 }
 
@@ -33,7 +33,8 @@ struct RowRef {
     len: usize,
     nt: usize,
     uid: u128,
-    shuf_k: u128,
+    sel_k: u128,
+    global_shuf_k: u128,
     is_long: bool,
 }
 
@@ -101,7 +102,6 @@ pub(crate) fn build(target: usize) -> Result<()> {
                     "l3_py"
                         | "cp_py"
                         | "l3_cpp"
-                        | "codeio"
                         | "ud_math_l3"
                         | "finemath4"
                         | "en_prose"
@@ -109,7 +109,7 @@ pub(crate) fn build(target: usize) -> Result<()> {
                         | "ufw_l3_qa"
                         | "en_wiki_cosmo"
                 ) {
-                    *drops.entry("excluded_lane_l2_py").or_insert(0) += 1;
+                    *drops.entry("excluded_lane").or_insert(0) += 1;
                     continue;
                 }
                 let Some(text) = v["text"].as_str() else { continue };
@@ -142,17 +142,22 @@ pub(crate) fn build(target: usize) -> Result<()> {
                     *drops.entry("token_len").or_insert(0) += 1;
                     continue;
                 }
-                let mut seed = [0u8; 24];
-                seed[..8].copy_from_slice(&SEED_L3COT.to_le_bytes());
-                seed[8..].copy_from_slice(&uid.to_le_bytes());
-                let shuf_k = hash(&hash(&seed).to_be_bytes());
+                let mut seed1 = [0u8; 24];
+                seed1[..8].copy_from_slice(&SEED_SELECT.to_le_bytes());
+                seed1[8..].copy_from_slice(&uid.to_le_bytes());
+                let sel_k = hash(&hash(&seed1).to_be_bytes());
+                let mut seed2 = [0u8; 24];
+                seed2[..8].copy_from_slice(&SEED_GLOBAL_SHUF.to_le_bytes());
+                seed2[8..].copy_from_slice(&uid.to_le_bytes());
+                let global_shuf_k = hash(&hash(&seed2).to_be_bytes());
                 kept.push(RowRef {
                     lane: lane.to_string(),
                     offset: row_off,
                     len: n,
                     nt,
                     uid,
-                    shuf_k,
+                    sel_k,
+                    global_shuf_k,
                     is_long: nt > 4096,
                 });
             }
@@ -198,9 +203,9 @@ pub(crate) fn build(target: usize) -> Result<()> {
     for (lane, quota) in spec {
         let mut items = by_lane.remove(lane).unwrap_or_default();
         if lane == "en_prose" {
-            items.par_sort_unstable_by(|a, b| b.is_long.cmp(&a.is_long).then(a.shuf_k.cmp(&b.shuf_k)));
+            items.par_sort_unstable_by(|a, b| b.is_long.cmp(&a.is_long).then(a.sel_k.cmp(&b.sel_k)));
         } else {
-            items.par_sort_unstable_by(|a, b| a.shuf_k.cmp(&b.shuf_k));
+            items.par_sort_unstable_by(|a, b| a.sel_k.cmp(&b.sel_k));
         }
         let mut used = 0usize;
         for it in items {
@@ -218,7 +223,7 @@ pub(crate) fn build(target: usize) -> Result<()> {
     // Exact token closure to target
     let mut cur_tok: usize = picked.iter().map(|x| x.nt).sum();
     if cur_tok < target {
-        leftover.par_sort_unstable_by(|a, b| a.shuf_k.cmp(&b.shuf_k));
+        leftover.par_sort_unstable_by(|a, b| a.sel_k.cmp(&b.sel_k));
         let mut rem = target - cur_tok;
         let mut unused = Vec::new();
         for it in leftover {
@@ -254,8 +259,59 @@ pub(crate) fn build(target: usize) -> Result<()> {
     }
     ensure!(cur_tok == target, "cur_tok={cur_tok} != target={target}");
 
-    // Global deterministic shuffle order
-    picked.par_sort_unstable_by(|a, b| a.shuf_k.cmp(&b.shuf_k));
+    // Global deterministic shuffle order using INDEPENDENT second-stage hash (never sel_k!)
+    picked.par_sort_unstable_by(|a, b| a.global_shuf_k.cmp(&b.global_shuf_k));
+
+    // Mandatory uniformity gate: verify every sequential slice matches global quotas within +-2.0 pp!
+    let n_slices = (target / 50_000_000).max(2);
+    let slice_tok = target / n_slices;
+    let mut slice_counts: Vec<BTreeMap<String, usize>> = vec![BTreeMap::new(); n_slices];
+    let mut slice_totals: Vec<usize> = vec![0; n_slices];
+    let mut acc_tok = 0usize;
+    for rr in &picked {
+        let si = (acc_tok / slice_tok).min(n_slices - 1);
+        *slice_counts[si].entry(rr.lane.clone()).or_insert(0) += rr.nt;
+        slice_totals[si] += rr.nt;
+        acc_tok += rr.nt;
+    }
+    let mut max_dev_pp = 0.0f64;
+    for si in 0..n_slices {
+        let st = slice_totals[si].max(1) as f64;
+        let l3 = *slice_counts[si].get("l3_py").unwrap_or(&0) as f64 / st * 100.0;
+        let code = (*slice_counts[si].get("l3_py").unwrap_or(&0)
+            + *slice_counts[si].get("cp_py").unwrap_or(&0)
+            + *slice_counts[si].get("l3_cpp").unwrap_or(&0)) as f64
+            / st
+            * 100.0;
+        let math = (*slice_counts[si].get("ud_math_l3").unwrap_or(&0)
+            + *slice_counts[si].get("finemath4").unwrap_or(&0)) as f64
+            / st
+            * 100.0;
+        let en = 100.0 - code - math;
+        eprintln!(
+            "  [uniformity slice {:2}/{n_slices}] l3_py={l3:5.2}%  code={code:5.2}%  math={math:5.2}%  en={en:5.2}%",
+            si + 1
+        );
+        for (lane, &used) in &lane_used {
+            let expected = used as f64 / target as f64 * 100.0;
+            let got = *slice_counts[si].get(lane).unwrap_or(&0) as f64 / st * 100.0;
+            let dev = (got - expected).abs();
+            if dev > max_dev_pp {
+                max_dev_pp = dev;
+            }
+            ensure!(
+                dev <= 2.0,
+                "UNIFORMITY GATE FAILED: slice {}/{} lane={} got {:.2}% vs expected {:.2}% (dev={:.2}pp > 2.0pp)",
+                si + 1,
+                n_slices,
+                lane,
+                got,
+                expected,
+                dev
+            );
+        }
+    }
+    eprintln!("[l3cot] UNIFORMITY GATE PASSED across {n_slices} slices (max_dev={max_dev_pp:.2}pp <= 2.0pp)!");
     eprintln!(
         "[l3cot] selected {} rows = {} exact tokens; reading, tokenizing & auditing in parallel...",
         picked.len(),
@@ -307,7 +363,7 @@ pub(crate) fn build(target: usize) -> Result<()> {
                 ensure!(ids[0] == 1 && *ids.last().unwrap() == 2);
                 ensure!(ids[1..ids.len() - 1].iter().all(|&x| (36..24576).contains(&x)));
 
-                v["stage"] = Value::String("cpt_v6_l3cot".into());
+                v["stage"] = Value::String("cpt_v6_l3cot_v2".into());
                 let mut out_line = serde_json::to_vec(&v)?;
                 out_line.push(b'\n');
                 let bin: Vec<u8> = ids.into_iter().flat_map(u16::to_le_bytes).collect();
@@ -375,6 +431,7 @@ pub(crate) fn build(target: usize) -> Result<()> {
         "avg_py_tok": py_tok as f64 / py_rows as f64,
         "py_args_cot_pct": 100.0 * py_args as f64 / py_rows as f64,
         "py_inline_comment_pct": 100.0 * py_hash as f64 / py_rows as f64,
+        "max_slice_dev_pp": max_dev_pp,
         "style_telemetry": style,
         "stats": stats,
         "drops": total_drops,
