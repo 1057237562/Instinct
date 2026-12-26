@@ -39,6 +39,7 @@ TOTAL_STEPS = 30517
 MILESTONE_PLAN = [
     ("m10", 3000, "resume", True),       #  9.8% (49M tok, ~23m): EARLY PILOT GATE (HE+MBPP+Args+WT2)
     ("m20", 6000, "resume", True),       # 19.7% (98M tok, ~45m): SECOND GATE (HE+MBPP+Args+WT2)
+    ("m30", 9000, "resume", True),       # 29.5% (147M tok, ~68m): 30-MIN CADENCE WATCHPOINT
     ("m39", 12000, "resume", False),     # 39.3% (197M tok, ~90m): FULL 5-DIM
     ("m59", 18000, "resume", True),      # 59.0% (295M tok, ~2.2h): FAST WATCHPOINT
     ("m79", 24000, "resume", False),     # 78.6% (393M tok, ~3.0h): FULL 5-DIM
@@ -254,7 +255,7 @@ def evaluate_gates(tag: str, m: dict) -> list[str]:
             flags.append(f"ABORT_MBPP: MBPP={m['mbpp_base']:.2f}% (< 66.8%)")
         if m["mbpp_args_pct"] < 80.0:
             flags.append(f"ABORT_COT: MBPP Args={m['mbpp_args_pct']:.1f}% (< 80%)")
-    elif tag in ("m39", "m59"):
+    elif tag in ("m30", "m39", "m59"):
         if m["humaneval"] < 57.5:
             flags.append(f"WARN_HE: HumanEval={m['humaneval']:.2f}% (< 57.5%)")
         if m["mbpp_base"] < 68.0:
@@ -388,7 +389,7 @@ def main() -> int:
                 selected = d
                 break
         if selected is None:
-            selected = (args.tag, resume_step, "resume", None, args.tag in ("m10", "m20", "m59"))
+            selected = (args.tag, resume_step, "resume", None, args.tag in ("m10", "m20", "m30", "m59"))
     elif due:
         selected = due[0]
     else:

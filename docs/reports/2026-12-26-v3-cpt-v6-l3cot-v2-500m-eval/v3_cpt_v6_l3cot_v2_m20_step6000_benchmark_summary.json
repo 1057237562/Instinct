@@ -1,0 +1,128 @@
+{
+  "benchmarks": {
+    "humaneval_base_greedy": {
+      "metrics": {
+        "pass@1": 0.5853658536585366
+      },
+      "num_tasks": 164,
+      "num_samples": 164,
+      "skipped_k": [
+        10,
+        100
+      ],
+      "problem_file": null,
+      "limit": 0,
+      "timeout": 3.0,
+      "elapsed_s": 44.8,
+      "output_jsonl": "D:\\AI\\Instinct\\eval\\cpt_v6_l3cot_v2_milestones\\v3_cpt_v6_l3cot_v2_m20_step6000_humaneval_base.jsonl",
+      "metrics_json": "D:\\AI\\Instinct\\eval\\cpt_v6_l3cot_v2_milestones\\v3_cpt_v6_l3cot_v2_m20_step6000_humaneval_base.jsonl_metrics.json"
+    },
+    "mbpp_plus_base_greedy": {
+      "n": 378,
+      "max_new_tokens": 384,
+      "few_shot": false,
+      "mbpp_base_pass1": 0.672,
+      "mbpp_base_passed": 254,
+      "mbpp_plus_pass1": 0.5582,
+      "mbpp_plus_passed": 211,
+      "diagnostics": {
+        "avg_doc_chars": 292.8,
+        "google_doc_rate": 0.9815,
+        "defensive_raise_rate": 0.082,
+        "sanitized_empty_count": 8,
+        "avg_code_lines": 15.4
+      },
+      "gen_elapsed_s": 72.3,
+      "grade_elapsed_s": 46.9
+    },
+    "wikitext2_raw_test": {
+      "ctx": 2048,
+      "stride": 1024,
+      "scored_tokens": 354127,
+      "avg_nll": 2.638,
+      "ppl": 13.985,
+      "bpb": 1.042,
+      "tokens": 354128,
+      "utf8_bytes": 1293436,
+      "bytes_per_token": 3.652,
+      "elapsed_s": 33.3
+    },
+    "wikitext2_long_ctx": {
+      "ctx_4096": {
+        "ctx": 4096,
+        "stride": 4096,
+        "scored_tokens": 354041,
+        "avg_nll": 2.6802,
+        "ppl": 14.588,
+        "bpb": 1.0587,
+        "elapsed_s": 13.9
+      },
+      "ctx_8192": {
+        "ctx": 8192,
+        "stride": 8192,
+        "scored_tokens": 354084,
+        "avg_nll": 2.6264,
+        "ppl": 13.823,
+        "bpb": 1.0374,
+        "elapsed_s": 18.5
+      },
+      "ctx_16384": {
+        "ctx": 16384,
+        "stride": 16384,
+        "scored_tokens": 354106,
+        "avg_nll": 2.62,
+        "ppl": 13.735,
+        "bpb": 1.0349,
+        "position_buckets": {
+          "0k-4k": {
+            "tokens": 90112,
+            "ppl": 14.158,
+            "avg_nll": 2.6503
+          },
+          "4k-8k": {
+            "tokens": 90112,
+            "ppl": 13.243,
+            "avg_nll": 2.5835
+          },
+          "8k-12k": {
+            "tokens": 87887,
+            "ppl": 13.716,
+            "avg_nll": 2.6186
+          },
+          "12k-16k": {
+            "tokens": 85995,
+            "ppl": 13.844,
+            "avg_nll": 2.6279
+          }
+        },
+        "elapsed_s": 26.9
+      }
+    }
+  },
+  "checkpoint_input": "D:\\AI\\Instinct\\out\\cpt_v6_l3cot_v2_milestones\\pretrain_v3_cpt_v6_l3cot_v2_m20_step6000_1536.npz",
+  "checkpoint_pth": "D:\\AI\\Instinct\\out\\cpt_v6_l3cot_v2_milestones\\pretrain_v3_cpt_v6_l3cot_v2_m20_step6000_1536.pth",
+  "checkpoint_pth_sha256": "c3fecc401b2491c0dcb300d5ea7d9d06b99ae3e5c4176fc3677369da1b80950d",
+  "config_path": "D:\\AI\\Instinct\\out\\cpt_v6_l3cot_v2_milestones\\pretrain_v3_cpt_v6_l3cot_v2_m20_step6000_1536.json",
+  "tokenizer": "D:\\AI\\Instinct\\model_v3",
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "precision": "torch.bfloat16",
+  "max_position_embeddings": 16384,
+  "rope_theta": 1000000.0,
+  "checkpoint_npz_sha256": "bb7d9948bd9ec0ff007270c9eeb19f931164959ee62446d47b34113438ad99cf",
+  "weight_health": {
+    "tensors": 354,
+    "nan": 0,
+    "inf": 0,
+    "global_max_abs": 4.5625,
+    "global_max_abs_tensor": "model.norm.weight",
+    "q_norm_rms_range": [
+      1.273,
+      1.536
+    ],
+    "k_norm_rms_range": [
+      1.265,
+      1.529
+    ],
+    "vram_weights_gib": 1.93
+  }
+}
