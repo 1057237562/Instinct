@@ -1,0 +1,34 @@
+# Instinct V3 CPT v5 Rebalance Validation Report (2026-12-26)
+
+Live milestone validation archive for **`CPT v5 Rebalance Clean 3.0B`** (initialized from `cpt_v4_final` `step 244,155`, `183,116` total steps, `16K` context, `60%` Code+CP [`55%` Py / `5%` C++], `20%` Math, `20%` General English, `0%` ZH, `20.33%` `4K–16K`).
+
+## 1. Validation Gates (vs `CPT v4 Final step 244,155`)
+
+- **English Fluency & Comprehension Recovery:** WikiText-2 PPL dropping cleanly from `15.04` (`@2K`) / `14.86` (`@16K`) back toward `<= 12.0` early and `<= 11.3` by `50%+`, alongside `BoolQ` (`57.13%` → `>= 60%`), `ARC-C`, and `MMLU` gains.
+- **Code Protection Guardrail:** HumanEval Base holding `>= 57.0%` early and `>= 59–61%` late; MBPP Base `>= 65.5%`; MBPP+ recovering above `55%` as defensive `raise ValueError` over-sharpening relaxes.
+- **Math Protection Guardrail:** GSM8K 4-shot holding `>= 44.0%` (targeting `46–49%`).
+
+## 2. 5-Dimension Milestone Trajectory (Local RTX 5070 Ti, BF16)
+
+| Checkpoint | Progress | HumanEval (164) | MBPP Base (378) | MBPP+ (378) | GSM8K (300) | MMLU (STEM) | ARC-C (acc/norm) | BoolQ (acc/norm) | WikiText-2 (2K / 16K) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| CPT v3 `155,640` | prior | 50.00% (`82/164`) | 64.55% (`244/378`) | 54.50% (`206/378`) | 45.00% (`135/300`) | 27.71% (`26.39%`) | 30.89% / 33.36% | 62.48% / 62.26% | 11.05 / 10.69 |
+| CPT v4 Final `244,155` (init) | 0.0% (init) | 59.76% (`98/164`) | 66.93% (`253/378`) | 54.23% (`205/378`) | 44.67% (`134/300`) | 27.35% (`27.31%`) | 29.01% / 32.94% | 57.13% / 62.20% | 15.04 / 14.86 |
+| **CPT v5 `m12` (`step 21,000`)** | 11.5% | **47.56%** (`78/164`) | **70.11%** (`265/378`) | **56.35%** (`213/378`) | **44.33%** (`133/300`) | 28.83% (`26.83%`) | 31.48% / 33.19% | 60.46% / 65.60% | **11.95 / 11.63** |
+| CPT v5 `m30` (`target >= 54,000`, resume) | ~29% | Pending | — | — | — | — | — | — | — |
+| CPT v5 `p0500` (`target >= 91,558`, native) | ~50% | Pending | — | — | — | — | — | — | — |
+| CPT v5 `m75` (`target >= 138,000`, resume) | ~75% | Pending | — | — | — | — | — | — | — |
+| CPT v5 `p0850` (`target >= 155,649`, native) | ~85% | Pending | — | — | — | — | — | — | — |
+| CPT v5 `p0920` (`target >= 168,467`, native) | ~92% | Pending | — | — | — | — | — | — | — |
+| CPT v5 `p0960` (`target >= 175,791`, native) | ~96% | Pending | — | — | — | — | — | — | — |
+| CPT v5 `final` (`target >= 183,116`, final) | ~100% | Pending | — | — | — | — | — | — | — |
+
+## 3. Milestone Execution Schedule & Artifacts
+
+- **Zero-downtime milestones (`m15`, `m30`, `m75`)**: Extracted on AutoDL CPU directly from the latest atomic `/dev/shm` resume checkpoint (`save_interval=3000`, zero GPU interruption), evaluated locally on RTX 5070 Ti (`scripts/eval_base_suite.py`).
+- **Native snapshots (`p0500`, `p0850`, `p0920`, `p0960`, `final`)**: Saved natively by `train_cublas.py` (`--milestone_fracs 0.50,0.85,0.92,0.96`), evaluated remotely by `v5_milestone_eval_scheduler.py` and mirrored into this local 5-dimension report.
+
+### Archived Milestone Details
+
+- **`m12` (`step 21,000`, `2026-12-26 12:08:12`):** [`v3_cpt_v5_rebalance_m12_step21000_benchmark_summary.json`](v3_cpt_v5_rebalance_m12_step21000_benchmark_summary.json) | `.npz` SHA-256 `8ee148e1c150675d...` | Gates: WARN_CODE_HE: HumanEval=47.56% (< 56.5% guardrail)
+
