@@ -15,6 +15,7 @@ Live milestone validation archive for **`CPT v5 Rebalance Clean 3.0B`** (initial
 | CPT v3 `155,640` | prior | 50.00% (`82/164`) | 64.55% (`244/378`) | 54.50% (`206/378`) | 45.00% (`135/300`) | 27.71% (`26.39%`) | 30.89% / 33.36% | 62.48% / 62.26% | 11.05 / 10.69 |
 | CPT v4 Final `244,155` (init) | 0.0% (init) | 59.76% (`98/164`) | 66.93% (`253/378`) | 54.23% (`205/378`) | 44.67% (`134/300`) | 27.35% (`27.31%`) | 29.01% / 32.94% | 57.13% / 62.20% | 15.04 / 14.86 |
 | **CPT v5 `m12` (`step 21,000`)** | 11.5% | **47.56%** (`78/164`) | **70.11%** (`265/378`) | **56.35%** (`213/378`) | **44.33%** (`133/300`) | 28.83% (`26.83%`) | 31.48% / 33.19% | 60.46% / 65.60% | **11.95 / 11.63** |
+| **CPT v5 `m20` (`step 36,000`)** | 19.7% | **45.73%** (`75/164`) | **65.87%** (`249/378`) | **53.97%** (`204/378`) | **42.33%** (`127/300`) | 28.62% (`26.86%`) | 31.31% / 33.62% | 58.35% / 64.53% | **11.65 / 11.34** |
 | CPT v5 `m30` (`target >= 54,000`, resume) | ~29% | Pending | — | — | — | — | — | — | — |
 | CPT v5 `p0500` (`target >= 91,558`, native) | ~50% | Pending | — | — | — | — | — | — | — |
 | CPT v5 `m75` (`target >= 138,000`, resume) | ~75% | Pending | — | — | — | — | — | — | — |
@@ -31,4 +32,5 @@ Live milestone validation archive for **`CPT v5 Rebalance Clean 3.0B`** (initial
 ### Archived Milestone Details
 
 - **`m12` (`step 21,000`, `2026-12-26 12:08:12`):** [`v3_cpt_v5_rebalance_m12_step21000_benchmark_summary.json`](v3_cpt_v5_rebalance_m12_step21000_benchmark_summary.json) | `.npz` SHA-256 `8ee148e1c150675d...` | Gates: WARN_CODE_HE: HumanEval=47.56% (< 56.5% guardrail)
+- **`m20` (`step 36,000`, `2026-12-26 14:06:15`):** [`v3_cpt_v5_rebalance_m20_step36000_benchmark_summary.json`](v3_cpt_v5_rebalance_m20_step36000_benchmark_summary.json) | `.npz` SHA-256 `c6a91effe73d84e4...` | Gates: WARN_CODE_HE: HumanEval=45.73% (< 56.5% guardrail); WARN_MATH_GSM8K: GSM8K=42.33% (< 43.0% guardrail)
 
