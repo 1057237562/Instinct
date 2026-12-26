@@ -724,6 +724,8 @@ mod denoise;
 mod select;
 #[path = "cpt_v6/assemble.rs"]
 mod assemble;
+#[path = "cpt_v6/l3cot.rs"]
+mod l3cot;
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
@@ -764,6 +766,14 @@ fn main() -> Result<()> {
         "audit" => {
             let stage = args.get(2).map(|s| s.as_str()).unwrap_or("v6");
             assemble::audit(stage)
+        }
+        "l3cot" => {
+            let target: usize = args
+                .get(2)
+                .map(|s| s.parse())
+                .transpose()?
+                .unwrap_or(600_000_000);
+            l3cot::build(target)
         }
         other => anyhow::bail!("Unknown subcommand: {other}"),
     }

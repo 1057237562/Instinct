@@ -37,12 +37,17 @@ TOTAL_STEPS = 91558
 
 # (tag, min_step, kind, fast_pilot_only)
 MILESTONE_PLAN = [
-    ("p06k", 6000, "resume", True),       # ~6.6% (98M tok, ~47m): FAST PILOT GATE (HE+MBPP+WT2, ~4m!)
+    ("p03k", 3000, "resume", True),       # ~3.3% (49M tok, ~23m): ULTRA-EARLY SANITY GATE (HE+MBPP+WT2)
+    ("p06k", 6000, "resume", True),       # ~6.6% (98M tok, ~47m): FAST PILOT GATE (HE+MBPP+WT2)
     ("p12k", 12000, "resume", False),     # ~13.1% (197M tok, ~94m): FULL 5-DIM SECOND PILOT GATE
-    ("m33", 30000, "resume", False),      # ~32.8% (492M tok)
-    ("m60", 54000, "resume", False),      # ~59.0% (885M tok)
-    ("final", 91558, "final", False),     # 100% (1.50B tok)
-    ("soup_w4", 91558, "soup", False),    # 100% 4-way late-decay soup (p0850+p0920+p0960+final)
+    ("m20", 18000, "resume", True),       # ~19.7% (295M tok): FAST CODE+WT2 WATCHPOINT
+    ("m33", 30000, "resume", False),      # ~32.8% (492M tok): FULL 5-DIM
+    ("m46", 42000, "resume", True),       # ~45.9% (688M tok): FAST CODE+WT2 WATCHPOINT
+    ("m60", 54000, "resume", False),      # ~59.0% (885M tok): FULL 5-DIM
+    ("m75", 69000, "resume", True),       # ~75.4% (1.13B tok): FAST CODE+WT2 WATCHPOINT
+    ("m88", 81000, "resume", True),       # ~88.5% (1.33B tok): FAST CODE+WT2 WATCHPOINT
+    ("final", 91558, "final", False),     # 100% (1.50B tok): FULL 5-DIM
+    ("soup_w4", 91558, "soup", False),    # 100% 4-way late-decay soup: FULL 5-DIM
 ]
 
 BASELINE_V4 = {
@@ -245,7 +250,14 @@ def extract_metrics(summary: dict) -> dict:
 
 def evaluate_gates(tag: str, m: dict) -> list[str]:
     flags = []
-    if tag == "p06k":
+    if tag == "p03k":
+        if m["humaneval"] < 57.0:
+            flags.append(f"ABORT_PILOT_HE: HumanEval={m['humaneval']:.2f}% (< 57.0%)")
+        if m["mbpp_base"] < 66.0:
+            flags.append(f"ABORT_PILOT_MBPP: MBPP={m['mbpp_base']:.2f}% (< 66.0%)")
+        if m["wt2_2k"] > 14.8:
+            flags.append(f"WARN_PILOT_WT2: WT2@2K={m['wt2_2k']:.2f} (> 14.8)")
+    elif tag == "p06k":
         if m["humaneval"] < 56.5:
             flags.append(f"ABORT_PILOT_HE: HumanEval={m['humaneval']:.2f}% (< 56.5%)")
         if m["mbpp_base"] < 66.5:
