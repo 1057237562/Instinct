@@ -34,3 +34,12 @@ Live milestone validation archive for **`CPT v5 Rebalance Clean 3.0B`** (initial
 - **`m12` (`step 21,000`, `2026-12-26 12:08:12`):** [`v3_cpt_v5_rebalance_m12_step21000_benchmark_summary.json`](v3_cpt_v5_rebalance_m12_step21000_benchmark_summary.json) | `.npz` SHA-256 `8ee148e1c150675d...` | Gates: WARN_CODE_HE: HumanEval=47.56% (< 56.5% guardrail)
 - **`m20` (`step 36,000`, `2026-12-26 14:06:15`):** [`v3_cpt_v5_rebalance_m20_step36000_benchmark_summary.json`](v3_cpt_v5_rebalance_m20_step36000_benchmark_summary.json) | `.npz` SHA-256 `c6a91effe73d84e4...` | Gates: WARN_CODE_HE: HumanEval=45.73% (< 56.5% guardrail); WARN_MATH_GSM8K: GSM8K=42.33% (< 43.0% guardrail)
 
+## 4. Mode-Connectivity Check: `50/50 soup(v4_final, m12)`
+
+Source: [`v3_soup_v4final_v5m12_w50_50_benchmark_summary.json`](v3_soup_v4final_v5m12_w50_50_benchmark_summary.json) (`0.50 * v4_final + 0.50 * v5_m12`, RTX 5070 Ti, BF16).
+
+| Checkpoint | HumanEval (164) | MBPP Base (378) | MBPP+ (378) | GSM8K (300) | MMLU (STEM) | ARC-C (acc/norm) | BoolQ (acc/norm) | WikiText-2 (2K / 16K) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| CPT v4 Final (`244k`) | `59.76%` (`98`) | `66.93%` (`253`) | `54.23%` (`205`) | `44.67%` (`134`) | `27.35%` (`27.31%`) | `29.01% / 32.94%` | `57.13% / 62.20%` | `15.04 / 14.86` |
+| CPT v5 `m12` (`21k`) | `47.56%` (`78`) | `70.11%` (`265`) | `56.35%` (`213`) | `44.33%` (`133`) | `28.83%` (`26.83%`) | `31.48% / 33.19%` | `60.46% / 65.60%` | `11.95 / 11.63` |
+| **`50/50 soup(v4_final, m12)`** | **`53.66%` (`88`)** | **`68.52%` (`259`)** | **`56.35%` (`213`)** | **`46.33%` (`139`)** | **`28.09%` (`26.99%`)** | **`29.95% / 33.87%`** | **`61.28% / 62.72%`** | **`12.68 / 12.41`** |
