@@ -1,0 +1,67 @@
+{
+  "checkpoint": "out/opd_v1_stage4b/instinctv3_opd_v1_stage4b_step00100.pth",
+  "seed": 42,
+  "device": "cpu",
+  "dtype": "float32",
+  "tokens_per_layer": 64,
+  "synthetic_loss": "mean(output * randn_like(output))",
+  "down_update": "SGD 0.01",
+  "results": [
+    {
+      "layer": 8,
+      "max_init_error": 0.0,
+      "initial_router_grad": 0.0,
+      "nonzero_down_grads": 8,
+      "router_grad_after_one_synthetic_update": 5.357005193218356e-06
+    },
+    {
+      "layer": 11,
+      "max_init_error": 0.0,
+      "initial_router_grad": 0.0,
+      "nonzero_down_grads": 8,
+      "router_grad_after_one_synthetic_update": 5.78938625039882e-06
+    },
+    {
+      "layer": 14,
+      "max_init_error": 0.0,
+      "initial_router_grad": 0.0,
+      "nonzero_down_grads": 8,
+      "router_grad_after_one_synthetic_update": 5.732707450079033e-06
+    },
+    {
+      "layer": 17,
+      "max_init_error": 0.0,
+      "initial_router_grad": 0.0,
+      "nonzero_down_grads": 8,
+      "router_grad_after_one_synthetic_update": 6.574733561137691e-06
+    },
+    {
+      "layer": 20,
+      "max_init_error": 0.0,
+      "initial_router_grad": 0.0,
+      "nonzero_down_grads": 8,
+      "router_grad_after_one_synthetic_update": 7.171753168222494e-06
+    },
+    {
+      "layer": 23,
+      "max_init_error": 0.0,
+      "initial_router_grad": 0.0,
+      "nonzero_down_grads": 8,
+      "router_grad_after_one_synthetic_update": 6.631848464166978e-06
+    },
+    {
+      "layer": 26,
+      "max_init_error": 0.0,
+      "initial_router_grad": 0.0,
+      "nonzero_down_grads": 8,
+      "router_grad_after_one_synthetic_update": 8.757340765441768e-06
+    },
+    {
+      "layer": 29,
+      "max_init_error": 0.0,
+      "initial_router_grad": 0.0,
+      "nonzero_down_grads": 8,
+      "router_grad_after_one_synthetic_update": 7.83225095801754e-06
+    }
+  ]
+}

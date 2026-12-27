@@ -198,6 +198,15 @@ def install_fused_decode_projections(model) -> tuple[int, int]:
     weights into the same GPU addresses without invalidating captured CUDA graphs.
     """
     qkv_count = gate_up_count = 0
+    # Routed MoE experts using grouped-MM stacks never read _fused_gate_up_w;
+    # skipping them avoids duplicating all routed gate/up weights in VRAM while
+    # keeping shared_expert fused.
+    skip_routed_ff_ids = set()
+    for module in model.modules():
+        if (type(module).__name__ == 'MOEFeedForward'
+                and getattr(module, '_inference_backend', None) in ('native', 'triton')):
+            for expert in module.experts:
+                skip_routed_ff_ids.add(id(expert))
     for module in model.modules():
         tname = type(module).__name__
         if tname == 'Attention' and type(module).__module__.startswith('model.model_instinct'):
@@ -205,21 +214,22 @@ def install_fused_decode_projections(model) -> tuple[int, int]:
             if (type(q) is nn.Linear and type(k) is nn.Linear and type(v) is nn.Linear
                     and q.bias is None and k.bias is None and v.bias is None
                     and q.weight.dtype == k.weight.dtype == v.weight.dtype):
-                with torch.no_grad():
+                with torch.inference_mode(False), torch.no_grad():
                     module._fused_qkv_w = torch.cat(
-                        (q.weight.data, k.weight.data, v.weight.data), dim=0
-                    ).contiguous()
+                        (q.weight.detach(), k.weight.detach(), v.weight.detach()), dim=0
+                    ).contiguous().clone()
                     module._fused_qkv_splits = (q.weight.shape[0], k.weight.shape[0], v.weight.shape[0])
                 qkv_count += 1
-        elif tname == 'FeedForward' and type(module).__module__.startswith('model.model_instinct'):
+        elif (tname == 'FeedForward' and type(module).__module__.startswith('model.model_instinct')
+              and id(module) not in skip_routed_ff_ids):
             g, u = module.gate_proj, module.up_proj
             if (type(g) is nn.Linear and type(u) is nn.Linear
                     and g.bias is None and u.bias is None
                     and g.weight.dtype == u.weight.dtype):
-                with torch.no_grad():
+                with torch.inference_mode(False), torch.no_grad():
                     module._fused_gate_up_w = torch.cat(
-                        (g.weight.data, u.weight.data), dim=0
-                    ).contiguous()
+                        (g.weight.detach(), u.weight.detach()), dim=0
+                    ).contiguous().clone()
                     module._fused_gate_up_split = g.weight.shape[0]
                 gate_up_count += 1
     compute_dtype = _trunk_compute_dtype(model)
@@ -228,16 +238,16 @@ def install_fused_decode_projections(model) -> tuple[int, int]:
     embed = getattr(trunk, 'embed_tokens', None)
     lm_head = getattr(model, 'lm_head', None)
     if compute_dtype in (torch.bfloat16, torch.float16):
-        with torch.no_grad():
+        with torch.inference_mode(False), torch.no_grad():
             if isinstance(embed, nn.Embedding) and embed.weight.dtype != compute_dtype:
-                trunk._fused_embed_w = embed.weight.data.to(compute_dtype).contiguous()
+                trunk._fused_embed_w = embed.weight.detach().to(compute_dtype).contiguous().clone()
             if isinstance(lm_head, nn.Linear) and lm_head.bias is None and lm_head.weight.dtype != compute_dtype:
                 if (isinstance(embed, nn.Embedding)
                         and getattr(trunk, '_fused_embed_w', None) is not None
                         and lm_head.weight.data_ptr() == embed.weight.data_ptr()):
                     model._fused_lm_head_w = trunk._fused_embed_w
                 else:
-                    model._fused_lm_head_w = lm_head.weight.data.to(compute_dtype).contiguous()
+                    model._fused_lm_head_w = lm_head.weight.detach().to(compute_dtype).contiguous().clone()
     return qkv_count, gate_up_count
 
 
@@ -272,6 +282,9 @@ def refresh_fused_decode_projections(model) -> None:
         w_lm = getattr(model, '_fused_lm_head_w', None)
         if w_lm is not None and w_lm is not w_emb and getattr(model, 'lm_head', None) is not None:
             w_lm.copy_(model.lm_head.weight.data)
+        stack_modules = getattr(model, '_inference_stack_modules', None)
+        if stack_modules:
+            refresh_inference_stacks(stack_modules, in_place=True, force_refresh=True)
 
 
 def release_unfused_eval_projections(model) -> int:
@@ -302,6 +315,40 @@ def release_unfused_eval_projections(model) -> int:
                             torch.empty(0, dtype=proj.weight.dtype, device=proj.weight.device),
                             requires_grad=False,
                         )
+            if (type(module).__name__ == 'MOEFeedForward'
+                    and getattr(module, '_inference_backend', None) in ('native', 'triton')
+                    and getattr(module, '_inference_stacked', None) is not None
+                    and all(
+                        t.is_cuda and t.dtype == torch.bfloat16 and t.grad_fn is None and not t.requires_grad
+                        for t in module._inference_stacked
+                    )):
+                first_exp = module.experts[0] if len(module.experts) else None
+                can_grouped = (
+                    first_exp is not None
+                    and first_exp.gate_proj.in_features % 16 == 0
+                    and first_exp.gate_proj.out_features % 16 == 0
+                    and torch.cuda.is_available()
+                    and torch.cuda.get_device_capability(module._inference_stacked[0].device)[0] >= 8
+                )
+                if can_grouped:
+                    for expert in module.experts:
+                        for proj in (expert.gate_proj, expert.up_proj, expert.down_proj):
+                            if proj.weight.numel() > 0:
+                                freed += proj.weight.numel() * proj.weight.element_size()
+                                proj.weight.data.untyped_storage().resize_(0)
+                                proj.weight = nn.Parameter(
+                                    torch.empty(0, dtype=proj.weight.dtype, device=proj.weight.device),
+                                    requires_grad=False,
+                                )
+                    # Freeze cached stacks so InstinctForCausalLM.forward skips re-stacking empty weights.
+                    module.experts._inference_stack_cache = None
+        if getattr(model, '_inference_stack_modules', None):
+            # Keep only layers whose unfused expert weights were NOT released.
+            remaining = [
+                m for m in model._inference_stack_modules
+                if getattr(m.experts, '_inference_stack_cache', None) is not None
+            ]
+            model._inference_stack_modules = remaining or None
     if freed:
         model._unfused_eval_released = True
         if torch.cuda.is_available():

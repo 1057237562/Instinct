@@ -1,0 +1,136 @@
+{
+  "humaneval": {
+    "n": 164,
+    "target": 112,
+    "union": 116,
+    "missed_by_all": 48,
+    "m10_vs": {
+      "v4": {
+        "passed": 98,
+        "m10_only": 9,
+        "other_only": 5,
+        "both": 93
+      },
+      "v5_m12": {
+        "passed": 78,
+        "m10_only": 32,
+        "other_only": 8,
+        "both": 70
+      },
+      "m10": {
+        "passed": 102,
+        "m10_only": 0,
+        "other_only": 0,
+        "both": 102
+      },
+      "m20": {
+        "passed": 96,
+        "m10_only": 10,
+        "other_only": 4,
+        "both": 92
+      },
+      "m30": {
+        "passed": 97,
+        "m10_only": 10,
+        "other_only": 5,
+        "both": 92
+      },
+      "m39": {
+        "passed": 97,
+        "m10_only": 12,
+        "other_only": 7,
+        "both": 90
+      }
+    }
+  },
+  "mbpp": {
+    "n": 378,
+    "target": 333,
+    "union": 294,
+    "missed_by_all": 84,
+    "m10_vs": {
+      "v4": {
+        "passed": 253,
+        "m10_only": 9,
+        "other_only": 6,
+        "both": 247
+      },
+      "v5_m12": {
+        "passed": 265,
+        "m10_only": 22,
+        "other_only": 31,
+        "both": 234
+      },
+      "m10": {
+        "passed": 256,
+        "m10_only": 0,
+        "other_only": 0,
+        "both": 256
+      },
+      "m20": {
+        "passed": 254,
+        "m10_only": 7,
+        "other_only": 5,
+        "both": 249
+      },
+      "m30": {
+        "passed": 255,
+        "m10_only": 9,
+        "other_only": 8,
+        "both": 247
+      },
+      "m39": {
+        "passed": 251,
+        "m10_only": 13,
+        "other_only": 8,
+        "both": 243
+      }
+    }
+  },
+  "plus_passes": {
+    "v4": 205,
+    "v5_m12": 213,
+    "m10": 209,
+    "m20": 211,
+    "m30": 214,
+    "m39": 209
+  },
+  "m10_errors": {
+    "humaneval": {
+      "AssertionError": 50,
+      "NameError": 7,
+      "RecursionError": 1,
+      "TypeError": 1,
+      "IndexError": 1,
+      "ValueError": 1,
+      "SyntaxError": 1
+    },
+    "mbpp": {
+      "ZeroDivisionError": 1,
+      "AssertionError": 94,
+      "RecursionError": 1,
+      "TypeError": 10,
+      "ValueError": 3,
+      "WASI trap": 1,
+      "NameError": 5,
+      "KeyError": 6,
+      "IndexError": 1
+    }
+  },
+  "literal_example": {
+    "base_failed": {
+      "ZeroDivisionError": 1,
+      "AssertionError": 79,
+      "passed": 17,
+      "RecursionError": 1,
+      "TypeError": 9,
+      "trap": 1,
+      "ValueError": 2,
+      "NameError": 11,
+      "IndexError": 1
+    },
+    "base_passed": {
+      "passed": 256
+    }
+  }
+}

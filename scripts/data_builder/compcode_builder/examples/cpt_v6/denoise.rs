@@ -18,7 +18,7 @@ struct CandEntry {
     use_code_dedup: bool,
 }
 
-fn load_sft_rlvr_history() -> Result<(HashSet<u64>, HashSet<u128>)> {
+pub(super) fn load_sft_rlvr_history() -> Result<(HashSet<u64>, HashSet<u128>)> {
     let b = fs::read(prior::history_path())?;
     ensure!(b.len() % 24 == 0);
     let mut prompts = HashSet::with_capacity(b.len() / 24);

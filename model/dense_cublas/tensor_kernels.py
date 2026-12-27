@@ -319,6 +319,18 @@ def scaled_copy(X, Y, scale, N: tl.constexpr, ADD: tl.constexpr = False, BLOCK: 
 
 
 @triton.jit
+def dot_norm_partials(G, M, OUT_DOT, OUT_G2, OUT_M2, scale, N: tl.constexpr, BLOCK: tl.constexpr = 1024):
+    block = tl.program_id(0)
+    i = block * BLOCK + tl.arange(0, BLOCK)
+    valid = i < N
+    g = tl.load(G + i, valid, 0).to(tl.float32) * scale
+    m = tl.load(M + i, valid, 0).to(tl.float32)
+    tl.store(OUT_DOT + block, tl.sum(g * m, 0))
+    tl.store(OUT_G2 + block, tl.sum(g * g, 0))
+    tl.store(OUT_M2 + block, tl.sum(m * m, 0))
+
+
+@triton.jit
 def topk_mask(X, MASK, WIDTH: tl.constexpr, TOPK: tl.constexpr, BLOCK: tl.constexpr):
     row = tl.program_id(0)
     c = tl.arange(0, BLOCK)

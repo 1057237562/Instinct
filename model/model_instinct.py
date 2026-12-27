@@ -108,6 +108,33 @@ class InstinctConfig(PretrainedConfig):
         self.num_experts = kwargs.get("num_experts", 4)
         self.num_experts_per_tok = kwargs.get("num_experts_per_tok", 1)
         self.moe_intermediate_size = kwargs.get("moe_intermediate_size", self.intermediate_size)
+        self.shared_intermediate_size = int(kwargs.get("shared_intermediate_size", 0) or 0)
+        if self.shared_intermediate_size < 0:
+            raise ValueError("shared_intermediate_size must be >= 0")
+        raw_moe_layers = kwargs.get("moe_layer_indices", None)
+        if raw_moe_layers is not None:
+            moe_layers = [int(i) for i in raw_moe_layers]
+            if len(moe_layers) != len(set(moe_layers)) or any(i < 0 or i >= self.num_hidden_layers for i in moe_layers):
+                raise ValueError(f"moe_layer_indices must contain unique ints in [0, {self.num_hidden_layers})")
+            self.moe_layer_indices = sorted(moe_layers)
+        else:
+            self.moe_layer_indices = None
+        self.residual_ffn_intermediate_size = int(kwargs.get("residual_ffn_intermediate_size", 0) or 0)
+        if self.residual_ffn_intermediate_size < 0:
+            raise ValueError("residual_ffn_intermediate_size must be >= 0")
+        raw_res_layers = kwargs.get("residual_ffn_layer_indices", None)
+        if raw_res_layers is not None:
+            res_layers = [int(i) for i in raw_res_layers]
+            if len(res_layers) != len(set(res_layers)) or any(i < 0 or i >= self.num_hidden_layers for i in res_layers):
+                raise ValueError(f"residual_ffn_layer_indices must contain unique ints in [0, {self.num_hidden_layers})")
+            self.residual_ffn_layer_indices = sorted(res_layers)
+        else:
+            self.residual_ffn_layer_indices = None
+        if self.use_moe and self.residual_ffn_intermediate_size > 0:
+            moe_set = set(range(self.num_hidden_layers)) if self.moe_layer_indices is None else set(self.moe_layer_indices)
+            res_set = set(range(self.num_hidden_layers)) if self.residual_ffn_layer_indices is None else set(self.residual_ffn_layer_indices)
+            if moe_set & res_set:
+                raise ValueError("moe_layer_indices and residual_ffn_layer_indices must be disjoint")
         self.norm_topk_prob = kwargs.get("norm_topk_prob", True)
         self.router_aux_loss_coef = kwargs.get("router_aux_loss_coef", 5e-4)
         # Residual topology. ``standard`` keeps old configs/checkpoints exact.
@@ -410,23 +437,44 @@ class FeedForward(nn.Module):
             return self.down_proj(self._inference_gate(gate, up))
         return self.down_proj(self.act_fn(gate) * up)
 
+class ResidualFeedForward(nn.Module):
+    """Frozen-base dense FFN + zero-initialized always-on dense residual adapter control."""
+
+    def __init__(self, config: InstinctConfig):
+        super().__init__()
+        self.config = config
+        shared_dim = int(getattr(config, "shared_intermediate_size", 0) or config.intermediate_size)
+        self.shared_expert = FeedForward(config, intermediate_size=shared_dim)
+        self.residual_expert = FeedForward(config, intermediate_size=config.residual_ffn_intermediate_size)
+
+    def forward(self, x, token_mask=None):
+        return self.shared_expert(x) + self.residual_expert(x)
+
+
 class MOEFeedForward(nn.Module):
     def __init__(self, config: InstinctConfig):
         super().__init__()
         self.config = config
         self.gate = nn.Linear(config.hidden_size, config.num_experts, bias=False)
         self.experts = nn.ModuleList([FeedForward(config, intermediate_size=config.moe_intermediate_size) for _ in range(config.num_experts)])
+        shared_dim = int(getattr(config, "shared_intermediate_size", 0) or 0)
+        self.shared_expert = (
+            FeedForward(config, intermediate_size=shared_dim) if shared_dim > 0 else None
+        )
         self.act_fn = ACT2FN[config.hidden_act]
         # Detached, tiny [num_experts] snapshot consumed only at log intervals.
         # It is deliberately not a buffer, so checkpoints remain unchanged.
         self.router_load = None
+        self.router_load_counts = None
+        self.router_valid_tokens = 0
+        self.disable_aux_loss = False
         # Grouped-GEMM backend and prebuilt weight stacks for the traceable
         # inference dispatch, installed by optimize_inference. None keeps the
         # training/autograd forward.
         self._inference_backend = None
         self._inference_stacked = None
 
-    def forward(self, x):
+    def forward(self, x, token_mask=None):
         y, scores, topk_idx = routed_moe_forward(
             x, self.gate, self.experts,
             num_experts_per_tok=self.config.num_experts_per_tok,
@@ -438,12 +486,33 @@ class MOEFeedForward(nn.Module):
             # experiment flags are present in the environment.
             checkpoint_mode=0,
         )
+        if self.shared_expert is not None:
+            y = y + self.shared_expert(x)
         if self.training:
-            load = F.one_hot(topk_idx, self.config.num_experts).float().mean(0)
-            self.router_load = load.mean(dim=0).detach()
-            if self.config.router_aux_loss_coef > 0:
-                self.aux_loss = (load * scores.mean(0)).sum() * self.config.num_experts * self.config.router_aux_loss_coef
+            if token_mask is not None:
+                valid = token_mask.reshape(-1).to(device=scores.device, dtype=torch.bool)
+                n_valid = int(valid.sum().item())
             else:
+                valid = None
+                n_valid = int(scores.shape[0])
+            if n_valid > 0:
+                valid_topk = topk_idx[valid] if valid is not None else topk_idx
+                valid_scores = scores[valid] if valid is not None else scores
+                one_hot = F.one_hot(valid_topk, self.config.num_experts).float()  # [N_valid, topk, E]
+                # Fraction of routed slots assigned to each expert (sums to 1.0 across experts).
+                slot_counts = one_hot.sum(dim=(0, 1)).detach()
+                self.router_load_counts = slot_counts
+                self.router_valid_tokens = n_valid
+                self.router_load = (slot_counts / max(float(n_valid * self.config.num_experts_per_tok), 1.0)).detach()
+                load = one_hot.mean(0)  # [topk, E]
+                if self.config.router_aux_loss_coef > 0 and not self.disable_aux_loss:
+                    self.aux_loss = (load * valid_scores.mean(0)).sum() * self.config.num_experts * self.config.router_aux_loss_coef
+                else:
+                    self.aux_loss = scores.new_zeros(1).squeeze()
+            else:
+                self.router_load_counts = None
+                self.router_valid_tokens = 0
+                self.router_load = None
                 self.aux_loss = scores.new_zeros(1).squeeze()
         else:
             self.aux_loss = scores.new_zeros(1).squeeze()
@@ -455,7 +524,21 @@ class InstinctBlock(nn.Module):
         self.self_attn = Attention(config)
         self.input_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
         self.post_attention_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
-        self.mlp = FeedForward(config) if not config.use_moe else MOEFeedForward(config)
+        use_moe_here = bool(
+            config.use_moe
+            and (config.moe_layer_indices is None or layer_id in config.moe_layer_indices)
+        )
+        use_res_here = bool(
+            not use_moe_here
+            and getattr(config, "residual_ffn_intermediate_size", 0) > 0
+            and (config.residual_ffn_layer_indices is None or layer_id in config.residual_ffn_layer_indices)
+        )
+        if use_moe_here:
+            self.mlp = MOEFeedForward(config)
+        elif use_res_here:
+            self.mlp = ResidualFeedForward(config)
+        else:
+            self.mlp = FeedForward(config)
         self.use_grad_checkpoint = getattr(config, "use_grad_checkpoint", 0)
         self.layer_id = layer_id
         self.residual_type = config.residual_type
@@ -472,7 +555,7 @@ class InstinctBlock(nn.Module):
             self.attnres_partial_count = (2 * layer_id) % self.attnres_block_size
 
     def forward(self, hidden_states, position_embeddings, past_key_value=None, use_cache=False,
-                attention_mask=None, cache_positions=None):
+                attention_mask=None, cache_positions=None, token_mask=None):
         if self.residual_type == "mhc":
             return self._forward_mhc(
                 hidden_states, position_embeddings, past_key_value, use_cache, attention_mask,
@@ -485,7 +568,10 @@ class InstinctBlock(nn.Module):
         )
         hidden_states = hidden_states + residual
         normed = self.post_attention_layernorm(hidden_states)
-        hidden_states = hidden_states + self.mlp(normed)
+        if isinstance(self.mlp, MOEFeedForward):
+            hidden_states = hidden_states + self.mlp(normed, token_mask=token_mask)
+        else:
+            hidden_states = hidden_states + self.mlp(normed)
         return hidden_states, present_key_value
 
     def _run_mlp(self, hidden_states):
@@ -590,6 +676,7 @@ class InstinctModel(nn.Module):
 
     def forward(self, input_ids, attention_mask=None, past_key_values=None, use_cache=False,
                 sequence_ids=None, position_ids=None, **kwargs):
+        raw_attention_mask = attention_mask
         batch_size, seq_length = input_ids.shape
         if isinstance(past_key_values, StaticKVCache):
             # Preallocated buffer: the slots to write are the logical positions,
@@ -668,6 +755,13 @@ class InstinctModel(nn.Module):
         )
         presents, intermediates = [], []
         aux_loss = hidden_states.new_zeros(1).squeeze()
+        # Derive non-padding token mask so MoE router load & aux_loss exclude pads.
+        router_token_mask = kwargs.pop("token_mask", None)
+        if router_token_mask is None and self.training and self.config.use_moe:
+            if sequence_ids is not None:
+                router_token_mask = sequence_ids >= 0
+            elif isinstance(raw_attention_mask, torch.Tensor) and raw_attention_mask.ndim == 2:
+                router_token_mask = raw_attention_mask.to(dtype=torch.bool)
         return_intermediate = kwargs.pop("return_intermediate", False)
         exit_check_fn = kwargs.pop("exit_check_fn", None)
         layer_callback = kwargs.pop("layer_callback", None)
@@ -721,19 +815,36 @@ class InstinctModel(nn.Module):
                 # checkpoint mis-differentiates parameterized closures composed over 2+
                 # layers (wrong grads in the first block). The MoE aux_loss attribute
                 # stays graph-connected (grad-enabled forward) and is recompute-regenerated.
-                hidden_states, present = torch.utils.checkpoint.checkpoint(
-                    layer_forward, hidden_states, position_embeddings, past_key_value,
-                    use_cache, attention_mask,
-                    use_reentrant=False, preserve_rng_state=True, **checkpoint_options)
+                if router_token_mask is not None and self.residual_type == "standard":
+                    hidden_states, present = torch.utils.checkpoint.checkpoint(
+                        layer_forward, hidden_states, position_embeddings, past_key_value,
+                        use_cache, attention_mask, position_ids, router_token_mask,
+                        use_reentrant=False, preserve_rng_state=True, **checkpoint_options)
+                else:
+                    hidden_states, present = torch.utils.checkpoint.checkpoint(
+                        layer_forward, hidden_states, position_embeddings, past_key_value,
+                        use_cache, attention_mask,
+                        use_reentrant=False, preserve_rng_state=True, **checkpoint_options)
             else:
-                hidden_states, present = layer_forward(
-                    hidden_states,
-                    position_embeddings,
-                    past_key_value=past_key_value,
-                    use_cache=use_cache,
-                    attention_mask=attention_mask,
-                    cache_positions=position_ids
-                )
+                if router_token_mask is not None and self.residual_type == "standard":
+                    hidden_states, present = layer_forward(
+                        hidden_states,
+                        position_embeddings,
+                        past_key_value=past_key_value,
+                        use_cache=use_cache,
+                        attention_mask=attention_mask,
+                        cache_positions=position_ids,
+                        token_mask=router_token_mask,
+                    )
+                else:
+                    hidden_states, present = layer_forward(
+                        hidden_states,
+                        position_embeddings,
+                        past_key_value=past_key_value,
+                        use_cache=use_cache,
+                        attention_mask=attention_mask,
+                        cache_positions=position_ids
+                    )
             presents.append(present)
             if isinstance(layer.mlp, MOEFeedForward):
                 aux_loss = aux_loss + layer.mlp.aux_loss

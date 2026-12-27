@@ -63,6 +63,10 @@ def parser():
     p.add_argument('--adam_beta2',type=float,default=.95,action=_TrackExplicitFloat)
     p.add_argument('--adam_embed_lr_scale',type=float,default=1.,action=_TrackExplicitFloat,
                    help='LR multiplier for AdamW embed_tokens/lm_head parameters (default: 1.0; e.g. 0.25 damps embedding drift during CPT)')
+    p.add_argument('--moe_routed_lr_scale',type=float,default=1.,action=_TrackExplicitFloat,
+                   help='Optional LR multiplier for MoE routed experts and router gates (default: 1.0)')
+    p.add_argument('--freeze_non_routed',action='store_true',
+                   help='Freeze all parameters except MoE routed experts (mlp.experts.*) and router gates (mlp.gate.*) for zero-drift upcycling warmup')
     p.add_argument('--lr_schedule',choices=['cosine','constant','linear','sqrt','reciprocal'],default='cosine')
     p.add_argument('--lr_min_ratio',type=float,default=.1)
     p.add_argument('--lr_decay_k',type=float,default=.4)
@@ -96,6 +100,9 @@ def parser():
     p.add_argument('--xz_prefetch_shards','--prefetch-shards',dest='xz_prefetch_shards',type=int,default=2,help='Upcoming .bin.xz shards to prefetch (ring holds 1 + N)')
     p.add_argument('--delete_consumed_xz_shards','--delete-consumed-xz-shards',dest='delete_consumed_xz_shards',action='store_true',
                    help='Delete local source .bin.xz shards strictly below the latest persisted resume checkpoint cursor (single-epoch, single-GPU only; preserves manifest.json)')
+    p.add_argument('--data_mix_config',default=None,help='Optional JSON multi-pool mix config for ECHS live hot-swap training')
+    p.add_argument('--hotswap',type=int,choices=[0,1],default=1,help='Enable ECHS .hotswap_request.json boundary polling on streaming .bin.xz runs (default: 1)')
+    p.add_argument('--hotswap_max_shm_shards',type=int,default=0,help='Optional global prefetch shard cap across concurrent ECHS pools (0 = use --xz_prefetch_shards)')
     p.add_argument('--from_weight',default='auto');p.add_argument('--from_student_weight',default=None);p.add_argument('--from_teacher_weight',default=None)
     p.add_argument('--from_resume',type=int,default=0);p.add_argument('--resume_path')
     p.add_argument('--legacy_batch_size',type=int);p.add_argument('--legacy_accumulation_steps',type=int)
@@ -196,6 +203,8 @@ def read_config(args):
         raise ValueError('lr_init_ratio must be finite and in [0, 1]')
     if getattr(args,'milestone_every_steps',0)<0:
         raise ValueError('milestone_every_steps must be nonnegative')
+    if getattr(args,'hotswap_max_shm_shards',0)<0:
+        raise ValueError('hotswap_max_shm_shards must be nonnegative')
     for frac_s in (getattr(args,'milestone_fracs','') or '').split(','):
         if frac_s.strip():
             fv=float(frac_s.strip())
@@ -348,28 +357,52 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
     if any(x<2 or x>args.max_seq_len for x in buckets):raise ValueError('sequence_buckets must be between 2 and max_seq_len')
     from trainer.sharded_xz_reader import is_sharded_xz_source
     relay_base_url=getattr(args,'relay_base_url',None)
-    xz_source=relay_base_url is not None or (args.data_path is not None and is_sharded_xz_source(args.data_path))
-    path=args.data_path or (relay_base_url if xz_source else './dataset/'+default_data[args.train_type]+'.jsonl')
+    data_mix_config=getattr(args,'data_mix_config',None)
+    xz_source=bool(data_mix_config) or relay_base_url is not None or (args.data_path is not None and is_sharded_xz_source(args.data_path))
+    path=args.data_path or (data_mix_config if data_mix_config else (relay_base_url if xz_source else './dataset/'+default_data[args.train_type]+'.jsonl'))
     manifest=Path(path)/'manifest.json' if (not xz_source and Path(path).is_dir()) else Path(path)
     packed_sft=not xz_source and args.train_type=='full_sft' and args.packing and manifest.name=='manifest.json'
     streaming=xz_source or (not packed_sft and (Path(path).is_dir() or Path(path).suffix.lower() in ('.parquet','.pq')))
+    prefetch_budget=int(getattr(args,'hotswap_max_shm_shards',0) or 0) or int(getattr(args,'xz_prefetch_shards',2))
+    hotswap_enabled=bool(xz_source and int(getattr(args,'hotswap',1)) and not merge_packed_pairs)
     if xz_source:
         if args.train_type!='pretrain':
             raise ValueError('sharded .bin.xz format is currently supported for pretrain only')
         if getattr(args,'delete_consumed_xz_shards',False) and args.epochs>1:
             raise ValueError('--delete_consumed_xz_shards requires --epochs 1')
-        from model.dense_cublas.xz_data import ShardedXZPretrain
-        data=ShardedXZPretrain(
-            None if relay_base_url is not None else args.data_path,
-            relay_base_url=relay_base_url,
-            bearer_token=getattr(args,'relay_bearer_token',None),
-            seq_len=args.max_seq_len,
-            batch_size=args.batch_size,
-            cache_dir=getattr(args,'xz_cache_dir',None),
-            prefetch_shards=int(getattr(args,'xz_prefetch_shards',2)),
-            packed_attention=bool(args.packed_attention),
-            expected_vocab_size=config['vocab_size'],
-        )
+        from model.dense_cublas.hotswap import ElasticMixStream,load_mix_config
+        if data_mix_config:
+            data=load_mix_config(
+                data_mix_config,
+                seq_len=args.max_seq_len,
+                batch_size=args.batch_size,
+                packed_attention=bool(args.packed_attention),
+                cache_dir=getattr(args,'xz_cache_dir',None),
+                prefetch_budget=prefetch_budget,
+                rank=0,
+                world_size=1,
+                expected_vocab_size=config['vocab_size'],
+                bearer_token=getattr(args,'relay_bearer_token',None),
+            )
+        else:
+            from model.dense_cublas.xz_data import ShardedXZPretrain
+            xz_loader=ShardedXZPretrain(
+                None if relay_base_url is not None else args.data_path,
+                relay_base_url=relay_base_url,
+                bearer_token=getattr(args,'relay_bearer_token',None),
+                seq_len=args.max_seq_len,
+                batch_size=args.batch_size,
+                cache_dir=getattr(args,'xz_cache_dir',None),
+                prefetch_shards=int(getattr(args,'xz_prefetch_shards',2)),
+                packed_attention=bool(args.packed_attention),
+                expected_vocab_size=config['vocab_size'],
+            )
+            data=ElasticMixStream.from_single(
+                xz_loader,
+                prefetch_budget=prefetch_budget,
+                cache_dir=getattr(args,'xz_cache_dir',None),
+                expected_vocab_size=config['vocab_size'],
+            )
         loader_context=data
     elif packed_sft:
         tok_vocab=tokenizer.raw.get_vocab_size() if hasattr(tokenizer,'raw') and hasattr(tokenizer.raw,'get_vocab_size') else None
@@ -399,7 +432,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         loader_context=BatchLoader(data,args.num_workers,args.prefetch_factor,args.seed)
     with backend_context as backend, ProcessGroup(backend,args.distributed_backend) as group, loader_context as loader, checkpoint.AsyncCheckpointer(args.async_checkpoint) as saver:
         if xz_source:
-            data.rank,data.world_size=group.rank,group.world
+            data.sync_rank(group.rank,group.world)
             if getattr(args,'delete_consumed_xz_shards',False) and group.world>1:
                 raise ValueError('--delete_consumed_xz_shards currently requires world_size == 1')
         if merge_packed_pairs and (not streaming or args.compute_profile!='v2_mxfp8'
@@ -441,6 +474,16 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         model.teacher_cal_margin=float(getattr(args,'teacher_cal_margin',0.25))
         if args.loss_chunk_size<0:raise ValueError('loss_chunk_size must be nonnegative')
         if args.train_type=='lora':model.add_lora(args.lora_rank)
+        if getattr(args,'freeze_non_routed',False):
+            if not config.get('use_moe'):
+                raise ValueError('--freeze_non_routed requires a use_moe=True model')
+            routed_n=frozen_n=0
+            for pname,pparam in model.params.items():
+                is_routed=('.mlp.experts.' in pname or '.mlp.gate.' in pname or pname.endswith('mlp.gate.weight'))
+                pparam.requires_grad=bool(is_routed)
+                if is_routed:routed_n+=1
+                else:frozen_n+=1
+            print(f'[MoE Freeze] Training routed+gate params only ({routed_n} trainable, {frozen_n} frozen)',flush=True)
         name=args.lora_name or args.save_weight or args.train_type
         stem=f"{name}_{config['hidden_size']}{'_moe' if config.get('use_moe') else ''}"
         weights=Path(args.save_dir)/(stem+'.npz')
@@ -470,7 +513,8 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                             muon_mantissa=args.muon_mantissa,muon_momentum_dtype=args.muon_momentum_dtype,
                             muon_batch_size=args.muon_batch_size,muon_workspace_mb=args.muon_workspace_mb,
                             embed_cpu_offload=args.embed_cpu_offload,
-                            adam_embed_lr_scale=float(getattr(args,'adam_embed_lr_scale',1.)))
+                            adam_embed_lr_scale=float(getattr(args,'adam_embed_lr_scale',1.)),
+                            moe_routed_lr_scale=float(getattr(args,'moe_routed_lr_scale',1.)))
         if critic:critic_optimizer=Optimizer(e,critic.parameters(),args.optimizer,args.critic_learning_rate,args.weight_decay,args.grad_clip,betas=betas,loss_scaling=dtype=='fp16')
         optimizer.distributed=group
         if critic_optimizer:critic_optimizer.distributed=group
@@ -488,10 +532,12 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
             progress.update(data_options=data_options,processed_tokens=0,supervised_tokens=0)
         if xz_source:
             data_options['xz_fingerprint']=data.fingerprint
-            progress.update(data_options=data_options,xz_cursor=[0,0],processed_tokens=0)
+            progress.update(data_options=data_options,xz_cursor=[0,0],processed_tokens=0,lr_total_tokens=int(data.plan['tokens'])*int(args.epochs))
+            if data.has_hotswapped:
+                progress.update(data.to_ledger())
         elif streaming:
             data_options['parquet_fingerprint']=data.fingerprint
-            progress.update(data_options=data_options,parquet_cursor=dict(group=0,batch=0),processed_tokens=0)
+            progress.update(data_options=data_options,parquet_cursor=dict(group=0,batch=0),processed_tokens=0,lr_total_tokens=int(data.plan['tokens'])*int(args.epochs))
         if args.from_resume:
             if resume_source.suffix=='.pth':
                 from model.dense_cublas.legacy_checkpoint import import_resume
@@ -526,8 +572,34 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                         opt.adam_embed_lr_scale=float(args.adam_embed_lr_scale)
             imported=checkpoint.metadata(resume).get('legacy_import')
             if imported:progress['legacy_import']=imported
+            hotswap_resume=bool(xz_source and progress.get('hotswap_version')==1)
+            if hotswap_resume:
+                from model.dense_cublas.hotswap import ElasticMixStream
+                data.__exit__(None,None,None)
+                data=ElasticMixStream.from_ledger(
+                    progress,
+                    seq_len=args.max_seq_len,
+                    batch_size=args.batch_size,
+                    packed_attention=bool(args.packed_attention),
+                    cache_dir=getattr(args,'xz_cache_dir',None),
+                    prefetch_budget=prefetch_budget,
+                    rank=group.rank,
+                    world_size=group.world,
+                    expected_vocab_size=config['vocab_size'],
+                    bearer_token=getattr(args,'relay_bearer_token',None),
+                )
+                data.configure_accumulation(args.accumulation_steps,updates=optimizer.updates,accumulated=optimizer.accumulated)
+                loader=data
+                logical_path=data.logical_path
+                data_options['xz_fingerprint']=data.fingerprint
+                print(f'[HotSwap Resume] restored {len(data.pools)} pool(s) from checkpoint ledger: {sorted(data.pools.keys())} (segment={data.active_segment_id})',flush=True)
             progress.get('data_options',{}).setdefault('packed_attention',False)
-            if progress.get('data_options',dict(packing=False,length_bucket=0,sequence_buckets=[],packed_attention=False))!=data_options:raise ValueError('data packing/buckets changed since resume')
+            saved_data_opts=dict(progress.get('data_options',dict(packing=False,length_bucket=0,sequence_buckets=[],packed_attention=False)))
+            cmp_data_opts=dict(data_options)
+            if hotswap_resume:
+                saved_data_opts.pop('xz_fingerprint',None)
+                cmp_data_opts.pop('xz_fingerprint',None)
+            if saved_data_opts!=cmp_data_opts:raise ValueError('data packing/buckets changed since resume')
             compute_options=dict(fuse_projections=args.fuse_projections,loss_chunk_size=args.loss_chunk_size,
                 fused_ops=args.fused_ops,muon_gemm_backend=args.muon_gemm_backend,
                 attention_backend=args.attention_backend,attention_cudnn_min_seq=args.attention_cudnn_min_seq,
@@ -561,9 +633,17 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
             if progress['loader_version']==0:
                 loader.serial_rng=True
                 print('Older native checkpoint: preserving serial augmentation RNG; CPU prefetch is disabled for this run.',flush=True)
-            expected={'dataset_size':len(data),'dataset_path':logical_path,'batch_size':args.batch_size,'accumulation_steps':args.accumulation_steps,'train_type':args.train_type,'data_seed':args.seed}
+            expected={'batch_size':args.batch_size,'accumulation_steps':args.accumulation_steps,'train_type':args.train_type,'data_seed':args.seed}
+            if not hotswap_resume:
+                expected.update({'dataset_size':len(data),'dataset_path':logical_path})
             for key,value in expected.items():
                 if progress.get(key)!=value:raise ValueError(key+' changed since native resume checkpoint')
+            if streaming:
+                progress.setdefault('lr_total_tokens',int(data.plan['tokens'])*int(args.epochs))
+        if xz_source and data.accumulation_steps is None:
+            data.configure_accumulation(args.accumulation_steps,updates=optimizer.updates,accumulated=optimizer.accumulated)
+        if xz_source and optimizer.accumulated==0 and data.consume_deferred_auto_damp(optimizer.updates+1):
+            optimizer.arm_alignment_damp()
         if group.world>1:
             steps=group.sum(np.eye(group.world,dtype=np.float32)[group.rank]*progress['steps'])
             if not np.all(steps==steps[0]):raise ValueError('rank checkpoints are from different steps; restore a complete checkpoint set')
@@ -623,15 +703,15 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                 print('Pause requested; finishing the accumulated optimizer update before saving native resume state.',flush=True)
             signal.signal(signal.SIGINT,request_stop)
         def save_all(include_weights=True, *, epoch_completed=False):
+            if xz_source and data.has_hotswapped:
+                progress.update(data.to_ledger())
             rank_weights = weights if (include_weights and group.rank == 0) else None
             adapter = weights.with_name(weights.stem+'_adapter.npz') if rank_weights and args.train_type == 'lora' else None
             on_complete = None
             if (xz_source and getattr(args, 'delete_consumed_xz_shards', False)
-                    and group.world == 1 and args.epochs == 1 and data.source is not None):
+                    and group.world == 1 and args.epochs == 1):
                 saved_step = int(progress['steps'])
-                cutoff = len(data.manifest.shards) if epoch_completed else int(progress['xz_cursor'][0])
-                if cutoff > 0:
-                    on_complete = lambda c=cutoff, s=saved_step: data.prune_consumed_shards(c, step=s)
+                on_complete = data.make_prune_callback(step=saved_step, epoch_completed=epoch_completed)
             saver.save_training(resume, model, optimizer, progress, rng, extra_models,
                                 extra_optimizers, weights=rank_weights, adapter=adapter,
                                 on_complete=on_complete)
@@ -648,7 +728,10 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
         def maybe_save_milestones():
             nonlocal next_milestone_step
             if milestone_dir is None or group.rank!=0 or optimizer.accumulated!=0:return
-            frac=(progress.get('processed_tokens',0)/max(data.plan['tokens']*args.epochs,1)) if streaming else (progress['steps']/max(total_steps,1))
+            if xz_source and data.has_hotswapped:
+                progress.update(data.to_ledger())
+            lr_horizon=int(progress.get('lr_total_tokens') or (data.plan['tokens']*args.epochs)) if streaming else 1
+            frac=(progress.get('processed_tokens',0)/max(lr_horizon,1)) if streaming else (progress['steps']/max(total_steps,1))
             to_tag=[]
             for mf in milestone_fracs:
                 tag=f'p{int(round(mf*1000)):04d}'
@@ -665,6 +748,78 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                 fired_milestones.add(tag)
                 progress['milestones_saved']=sorted(fired_milestones)
                 print(f'[Native Milestone] queued weights-only snapshot -> {out_path}',flush=True)
+        def maybe_handle_hotswap():
+            if not hotswap_enabled or optimizer.accumulated!=0:return
+            from model.dense_cublas.hotswap import ack_file,atomic_write_json,clear_request_file,read_request_bytes
+            raw_bytes=read_request_bytes(args.checkpoint_dir) if group.rank==0 else None
+            if not group.any(raw_bytes is not None):return
+            payload_bytes=group.broadcast(raw_bytes)
+            tx=None;err_msg=None;req_id=None
+            try:
+                raw=json.loads(payload_bytes.decode('utf-8'))
+                if isinstance(raw,dict):req_id=raw.get('request_id')
+                tx=data.validate_request(raw)
+                req_id=tx.request_id
+            except Exception as exc:
+                err_msg=str(exc)
+            if group.any(err_msg is not None):
+                if tx is not None:tx.abort()
+                if group.rank==0:
+                    clear_request_file(args.checkpoint_dir)
+                    atomic_write_json(ack_file(args.checkpoint_dir),{
+                        'status':'rejected','request_id':req_id,'step':int(progress['steps']),
+                        'update':int(optimizer.updates),'reason':err_msg or 'peer rank rejected',
+                        'ts':time.strftime('%Y-%m-%d %H:%M:%S'),
+                    })
+                    print(f'[HotSwap] REJECTED request_id={req_id!r} at step={progress["steps"]}: {err_msg}; training continues untouched.',flush=True)
+                return
+            # Phase 2: Atomic Commit (LR schedule stays strictly pinned to progress['lr_total_tokens'])
+            saver.flush()
+            discarded=prefetch.drop_following()
+            data.push_back(discarded)
+            preswap_str=None
+            if tx.snapshot_before_swap and group.rank==0:
+                if data.has_hotswapped:progress.update(data.to_ledger())
+                snap_root=milestone_dir or (Path(args.checkpoint_dir)/'hotswap_snapshots')
+                snap_path=snap_root/f'{stem}_preswap_{tx.request_id}_step{progress["steps"]}.npz'
+                saver.save(snap_path,model,progress=progress)
+                preswap_str=str(snap_path)
+            record=data.commit_transaction(
+                tx,
+                update_idx=optimizer.updates,
+                step=progress['steps'],
+                processed_tokens=progress['processed_tokens'],
+                preswap_snapshot=preswap_str,
+            )
+            data.set_update_index(optimizer.updates+1)
+            optimizer.last_hotswap_alignment=None
+            optimizer._pending_alignment_damp=None
+            if tx.momentum_damp=='auto':
+                if tx.fade_updates<=0 or data.consume_deferred_auto_damp(optimizer.updates+1):
+                    optimizer.arm_alignment_damp()
+            elif isinstance(tx.momentum_damp,dict):
+                optimizer.damp_momentum(tx.momentum_damp['muon'],tx.momentum_damp['adam'])
+            elif float(tx.momentum_damp)<1.:
+                optimizer.damp_momentum(float(tx.momentum_damp))
+            if tx.adam_embed_lr_scale is not None:
+                optimizer.adam_embed_lr_scale=tx.adam_embed_lr_scale
+            if tx.weight_decay is not None:
+                optimizer.weight_decay=tx.weight_decay
+            if tx.grad_clip is not None:
+                optimizer.grad_clip=tx.grad_clip
+            progress.update(data.to_ledger())
+            if group.rank==0:
+                clear_request_file(args.checkpoint_dir)
+                atomic_write_json(ack_file(args.checkpoint_dir),{
+                    'status':'applied','request_id':tx.request_id,'record':record,
+                    'active_mix':progress['active_mix'],'lr_total_tokens':progress.get('lr_total_tokens'),
+                })
+                print(
+                    f"[HotSwap] APPLIED op={tx.op} id={tx.request_id} step={progress['steps']} "
+                    f"update={optimizer.updates} fade={tx.fade_updates} damp={tx.momentum_damp} "
+                    f"pools={record['target_weights']} (LR unchanged)",
+                    flush=True,
+                )
         step_graph=None
         try:
             for epoch in range(progress['epoch'],args.epochs):
@@ -700,7 +855,9 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                     warmup_r=float(getattr(args,'lr_warmup_ratio',0.))
                     init_r=float(getattr(args,'lr_init_ratio',.1))
                     current_lr=cosine_lr(progress['steps']+1,schedule['total'],schedule['maximum']) if schedule else scheduled_lr(progress['steps'],total_steps,lr,args.lr_schedule,args.lr_min_ratio,args.lr_decay_k,warmup_ratio=warmup_r,init_ratio=init_r)
-                    if streaming:current_lr=scheduled_lr(progress['processed_tokens']+valid_tokens,data.plan['tokens']*args.epochs,lr,args.lr_schedule,args.lr_min_ratio,args.lr_decay_k,warmup_ratio=warmup_r,init_ratio=init_r)
+                    if streaming:
+                        lr_horizon=int(progress.get('lr_total_tokens') or (data.plan['tokens']*args.epochs))
+                        current_lr=scheduled_lr(progress['processed_tokens']+valid_tokens,lr_horizon,lr,args.lr_schedule,args.lr_min_ratio,args.lr_decay_k,warmup_ratio=warmup_r,init_ratio=init_r)
                     if optimizer.scheduler:current_lr=optimizer.scheduler['_last_lr'][0]
                     if learning_rate_schedule is not None:
                         current_lr=learning_rate_schedule(progress['steps'])
@@ -719,6 +876,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                             if streaming:
                                 if xz_source:
                                     progress['xz_cursor']=[int(begin['shard_idx']),int(begin['token_offset'])]
+                                    data.record_consumed(begin)
                                 else:
                                     progress['parquet_cursor']=dict(begin)
                                 progress['processed_tokens']+=valid_tokens
@@ -745,7 +903,12 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                         # Release checkpoint activations before allocating NS
                         # workspaces; only the scalar loss is still consumed.
                         backend.release_since(mark,keep=(loss.data,))
-                    if not graph_used and (optimizer.accumulated>=args.accumulation_steps or last_batch):optimizer.step(current_lr)
+                    if not graph_used and (optimizer.accumulated>=args.accumulation_steps or last_batch):
+                        optimizer.step(current_lr)
+                        if xz_source:
+                            if optimizer.last_hotswap_alignment is not None and data.history and 'alignment' not in data.history[-1]:
+                                data.history[-1]['alignment']=dict(optimizer.last_hotswap_alignment)
+                            data.set_update_index(optimizer.updates+1)
                     previous_steps=progress['steps']
                     progress['steps']+=logical_steps;progress['cursor']=next_cursor
                     if packed_sft:
@@ -757,6 +920,7 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                     if streaming:
                         if xz_source:
                             progress['xz_cursor']=[int(begin['shard_idx']),int(begin['token_offset'])]
+                            data.record_consumed(begin)
                         else:
                             progress['parquet_cursor']=dict(begin)
                         progress['processed_tokens']+=valid_tokens
@@ -798,6 +962,10 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                             metrics['estimated_mfu']=6*sum(p.size for p in model.parameters(False))*rate/(args.peak_tflops*1e12)
                         if logger:logger.log(metrics)
                     maybe_save_milestones()
+                    if not stopping:
+                        maybe_handle_hotswap()
+                        if xz_source and optimizer.accumulated==0 and data.consume_deferred_auto_damp(optimizer.updates+1):
+                            optimizer.arm_alignment_damp()
                     due=(progress['steps']>=next_save and optimizer.accumulated==0)
                     if due and not stopping:
                         save_all(include_weights=False)
@@ -817,12 +985,20 @@ def train(args,backend=None,tokenizer=None,reward_model=None,observer=None,*,mer
                             result.update(shard_completed=data.shards.selected,
                                 next_data_path=str(data.shards.directory/shards[index+1]['file']))
                         return result
+                if optimizer.accumulated>0:
+                    optimizer.step(current_lr)
+                    if xz_source:
+                        if optimizer.last_hotswap_alignment is not None and data.history and 'alignment' not in data.history[-1]:
+                            data.history[-1]['alignment']=dict(optimizer.last_hotswap_alignment)
+                        data.set_update_index(optimizer.updates+1)
                 progress.update(epoch=epoch+1,cursor=0,order=None)
                 if xz_source:progress['xz_cursor']=[0,0]
                 elif streaming:progress['parquet_cursor']=dict(group=0,batch=0)
                 save_all(epoch_completed=(epoch+1>=args.epochs))
         finally:
             prefetch.close()
+            if xz_source and data is not loader_context:
+                data.__exit__(None,None,None)
             saver.flush()
             if previous_sigint is not None:signal.signal(signal.SIGINT,previous_sigint)
             if logger:logger.finish()

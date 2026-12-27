@@ -1,0 +1,46 @@
+{
+  "lcb_prompts_count": 1055,
+  "lcb_prompts_sha256": "00818d48b131213ef5df697efa8e38afcdd9da6710a6a5243f8299700e6ccea8",
+  "files": {
+    "code_train.jsonl": {
+      "rows": 25321,
+      "sha256": "463c6f8c24f91c3ffae5d71d0a97ecf1fb0b705311fcd85eb8627e540f9de0ab",
+      "qid_hits": 0,
+      "body_hits": 0,
+      "ngram13_ge3_hits": 0,
+      "sample_hits": []
+    },
+    "code_train_opd_medhard_v3.jsonl": {
+      "rows": 14567,
+      "sha256": "bc683846d747a0647693aa0c38364241e08cb06368a1141f25d66d2b74034b5d",
+      "qid_hits": 0,
+      "body_hits": 0,
+      "ngram13_ge3_hits": 0,
+      "sample_hits": []
+    },
+    "code_train_phase2_unseen_medhard.jsonl": {
+      "rows": 15117,
+      "sha256": "827d3afedf047839a0a3a213fd5f8a53fc9ee0892966776146150af420f8f9a0",
+      "qid_hits": 0,
+      "body_hits": 0,
+      "ngram13_ge3_hits": 0,
+      "sample_hits": []
+    },
+    "code_train_phase2_unseen_noneasy.jsonl": {
+      "rows": 16820,
+      "sha256": "ae9e2ebf9b9796fcd5070369aaa7e469c0ea2c77f13bbd765da348e0d133f3cf",
+      "qid_hits": 0,
+      "body_hits": 0,
+      "ngram13_ge3_hits": 0,
+      "sample_hits": []
+    },
+    "code_val_verified.jsonl": {
+      "rows": 103,
+      "sha256": "c9806f5820f03bbe4b2f84537bf8cdb652b0afac609d00e0a947d80b12b1808a",
+      "qid_hits": 0,
+      "body_hits": 0,
+      "ngram13_ge3_hits": 0,
+      "sample_hits": []
+    }
+  }
+}

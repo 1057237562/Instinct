@@ -388,3 +388,55 @@ def test_fp32_master_weight_optimizer_no_truncation_bias_and_lossless_resume():
     opt2.load_state_dict(sd)
     assert torch.equal(opt2._pairs[0][2], master_before)
     assert torch.equal(model2[0].weight, model[0].weight)
+
+
+def test_seg_whiten_cancels_muse_prose_and_length_offsets():
+    """seg_whiten must cancel per-trajectory and thought-vs-answer mean offsets to exact 0
+    while preserving within-segment token contrast and opd_clamp_failed_pos."""
+    from trainer.opd_utils import combine_and_normalize_advantages
+
+    # Traj 0 (short passing): thought avg=-0.90 (Muse prose penalty), answer avg=-0.10, EOS=0.0
+    a0 = torch.tensor([-1.2, -0.6, -0.9, 0.0, -0.2, 0.0, 0.0], dtype=torch.float32)
+    m0 = torch.tensor([1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0], dtype=torch.float32)
+    # Traj 1 (long failing): thought avg=-0.40 (less negative!), answer avg=-0.10, EOS=0.0
+    a1 = torch.tensor([-0.6, -0.2, -0.5, -0.3, -0.4, 0.0, -0.2, 0.0, 0.0], dtype=torch.float32)
+    m1 = torch.tensor([1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0], dtype=torch.float32)
+
+    advs, masks, _ = combine_and_normalize_advantages(
+        [a0, a1],
+        [m0, m1],
+        [0, 0],
+        opd_weight=1.0,
+        opd_segment_slices=[[(0, 3), (4, 6)], [(0, 5), (6, 8)]],
+        rlvr_passed=[True, False],
+        opd_clamp_failed_pos=True,
+        rlvr_weight=0.0,
+        adv_norm="seg_whiten",
+        num_generations=2,
+    )
+    # Passing traj: thought segment mean == 0 AND answer segment mean == 0 (no length or prose bias!)
+    assert float(advs[0][0:3].mean().item()) == pytest.approx(0.0, abs=1e-5)
+    assert float(advs[0][4:6].mean().item()) == pytest.approx(0.0, abs=1e-5)
+    # Within-segment contrast preserved: token 1 (-0.6) > token 0 (-1.2)
+    assert float(advs[0][1].item()) > 0.0 and float(advs[0][0].item()) < 0.0
+    # Failed traj: all positive whitened tokens clamped to <= 0
+    assert float(advs[1].max().item()) <= 1e-6
+    assert float(advs[1][0].item()) < 0.0  # corrective negative token preserved
+
+
+def test_train_opd_and_rlvr_new_mismatch_and_fp32_flags():
+    from trainer.train_opd import build_arg_parser
+
+    opd_args = build_arg_parser().parse_args([
+        "--init_weights", "a.pth",
+        "--config_path", "c.json",
+        "--train_data", "d.jsonl",
+        "--adv_norm", "seg_whiten",
+        "--opd_think_only", "1",
+    ])
+    assert opd_args.adv_norm == "seg_whiten"
+    assert opd_args.opd_think_only == 1
+    rlvr_src = Path(__file__).resolve().parents[1].joinpath("trainer/train_code_rlvr.py").read_text(encoding="utf-8")
+    assert '"--fp32_master_weights"' in rlvr_src
+    assert "FP32MasterWeightOptimizer" in rlvr_src
+

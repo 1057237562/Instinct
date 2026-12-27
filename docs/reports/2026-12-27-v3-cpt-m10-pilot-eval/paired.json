@@ -1,0 +1,2475 @@
+{
+  "m10": {
+    "he": {
+      "passes": 102,
+      "gained": [],
+      "lost": [],
+      "paired_p": 1,
+      "body": {
+        "all": {
+          "n": 163,
+          "mean_statements": [
+            6.93,
+            6.93
+          ],
+          "shorter": 0,
+          "longer": 0
+        },
+        "lost": {},
+        "gained": {}
+      }
+    },
+    "base": {
+      "passes": 256,
+      "gained": [],
+      "lost": [],
+      "paired_p": 1,
+      "body": {
+        "all": {
+          "n": 370,
+          "mean_statements": [
+            5.89,
+            5.89
+          ],
+          "shorter": 0,
+          "longer": 0
+        },
+        "lost": {},
+        "gained": {}
+      }
+    },
+    "plus": {
+      "passes": 209,
+      "gained": [],
+      "lost": [],
+      "paired_p": 1
+    },
+    "shown": {
+      "passes": 273,
+      "gained": [],
+      "lost": [],
+      "paired_p": 1
+    },
+    "general": {
+      "wt2_2048": 14.22,
+      "wt2_4096": 14.844,
+      "wt2_8192": 14.064,
+      "wt2_16384": 13.982,
+      "gsm8k_4shot_300": {
+        "n": 300,
+        "acc": 0.4467,
+        "correct": 134,
+        "format_rate": 0.96
+      },
+      "arc_challenge_test": {
+        "n": 1172,
+        "acc": 0.2961,
+        "acc_norm": 0.3336
+      },
+      "boolq_val": {
+        "n": 3270,
+        "acc": 0.6263,
+        "acc_norm": 0.6217
+      },
+      "mmlu_0shot_all": {
+        "n": 14042,
+        "acc": 0.2699,
+        "by_category": {
+          "Humanities": 0.2693,
+          "Other": 0.2951,
+          "STEM": 0.2677,
+          "Social_Sciences": 0.2476
+        }
+      }
+    },
+    "plus_outcomes_among_common_base": [
+      {
+        "passed": 209,
+        "ValueError": 8,
+        "AssertionError": 31,
+        "IndexError": 4,
+        "TypeError": 3,
+        "TimeoutError": 1
+      },
+      {
+        "passed": 209,
+        "ValueError": 8,
+        "AssertionError": 31,
+        "IndexError": 4,
+        "TypeError": 3,
+        "TimeoutError": 1
+      }
+    ],
+    "shown_among_base_failures": 17,
+    "failed_shown_among_base_passes": [],
+    "failed_shown_among_base_losses": 0,
+    "plus_among_common_base": [
+      209,
+      209
+    ],
+    "common_base": 256,
+    "mbpp_errors": {
+      "AssertionError": 94,
+      "TypeError": 10,
+      "IndexError": 1,
+      "NameError": 5,
+      "KeyError": 6,
+      "RecursionError": 1,
+      "ValueError": 3,
+      "WASI trap": 1,
+      "ZeroDivisionError": 1
+    },
+    "he_errors": {
+      "AssertionError": 50,
+      "NameError": 7,
+      "RecursionError": 1,
+      "TypeError": 1,
+      "IndexError": 1,
+      "ValueError": 1,
+      "SyntaxError": 1
+    },
+    "mbpp_style": {
+      "avg_doc_chars": 293.9,
+      "google_doc_rate": 0.9841,
+      "defensive_raise_rate": 0.0899,
+      "sanitized_empty_count": 7,
+      "avg_code_lines": 15.3
+    },
+    "capped_mbpp": 254,
+    "capped_he": 30,
+    "checkpoint_pth_sha256": "7107fc9e43ba5c5d201cc4592c71964e3d193c25faefc21ac6808933cb0804fc"
+  },
+  "m20": {
+    "he": {
+      "passes": 96,
+      "gained": [
+        "HumanEval/117",
+        "HumanEval/142",
+        "HumanEval/146",
+        "HumanEval/21"
+      ],
+      "lost": [
+        "HumanEval/123",
+        "HumanEval/124",
+        "HumanEval/128",
+        "HumanEval/134",
+        "HumanEval/135",
+        "HumanEval/147",
+        "HumanEval/17",
+        "HumanEval/37",
+        "HumanEval/39",
+        "HumanEval/97"
+      ],
+      "paired_p": 0.1796,
+      "body": {
+        "all": {
+          "n": 163,
+          "mean_statements": [
+            6.93,
+            6.76
+          ],
+          "shorter": 15,
+          "longer": 8
+        },
+        "lost": {
+          "n": 10,
+          "mean_statements": [
+            11,
+            9.8
+          ],
+          "shorter": 5,
+          "longer": 2
+        },
+        "gained": {
+          "n": 4,
+          "mean_statements": [
+            10.5,
+            11
+          ],
+          "shorter": 2,
+          "longer": 2
+        }
+      }
+    },
+    "base": {
+      "passes": 254,
+      "gained": [
+        "Mbpp/14",
+        "Mbpp/255",
+        "Mbpp/563",
+        "Mbpp/612",
+        "Mbpp/71"
+      ],
+      "lost": [
+        "Mbpp/141",
+        "Mbpp/245",
+        "Mbpp/301",
+        "Mbpp/564",
+        "Mbpp/725",
+        "Mbpp/805",
+        "Mbpp/9"
+      ],
+      "paired_p": 0.7744,
+      "body": {
+        "all": {
+          "n": 369,
+          "mean_statements": [
+            5.89,
+            5.99
+          ],
+          "shorter": 27,
+          "longer": 32
+        },
+        "lost": {
+          "n": 7,
+          "mean_statements": [
+            13.29,
+            11.86
+          ],
+          "shorter": 5,
+          "longer": 1
+        },
+        "gained": {
+          "n": 5,
+          "mean_statements": [
+            7,
+            8.8
+          ],
+          "shorter": 0,
+          "longer": 3
+        }
+      }
+    },
+    "plus": {
+      "passes": 211,
+      "gained": [
+        "Mbpp/126",
+        "Mbpp/14",
+        "Mbpp/142",
+        "Mbpp/161",
+        "Mbpp/479",
+        "Mbpp/583",
+        "Mbpp/612",
+        "Mbpp/71",
+        "Mbpp/724"
+      ],
+      "lost": [
+        "Mbpp/141",
+        "Mbpp/245",
+        "Mbpp/301",
+        "Mbpp/458",
+        "Mbpp/470",
+        "Mbpp/805",
+        "Mbpp/9"
+      ],
+      "paired_p": 0.8036
+    },
+    "shown": {
+      "passes": 272,
+      "gained": [
+        "Mbpp/109",
+        "Mbpp/14",
+        "Mbpp/563",
+        "Mbpp/612",
+        "Mbpp/71",
+        "Mbpp/72"
+      ],
+      "lost": [
+        "Mbpp/141",
+        "Mbpp/245",
+        "Mbpp/301",
+        "Mbpp/564",
+        "Mbpp/67",
+        "Mbpp/725",
+        "Mbpp/805"
+      ],
+      "paired_p": 1
+    },
+    "general": {
+      "wt2_2048": 13.985,
+      "wt2_4096": 14.588,
+      "wt2_8192": 13.823,
+      "wt2_16384": 13.735
+    },
+    "plus_outcomes_among_common_base": [
+      {
+        "passed": 204,
+        "AssertionError": 29,
+        "ValueError": 8,
+        "TimeoutError": 1,
+        "IndexError": 4,
+        "TypeError": 3
+      },
+      {
+        "passed": 208,
+        "AssertionError": 29,
+        "ValueError": 7,
+        "IndexError": 2,
+        "TypeError": 3
+      }
+    ],
+    "shown_among_base_failures": 18,
+    "failed_shown_among_base_passes": [],
+    "failed_shown_among_base_losses": 6,
+    "plus_among_common_base": [
+      204,
+      208
+    ],
+    "common_base": 249,
+    "mbpp_errors": {
+      "AssertionError": 97,
+      "TypeError": 9,
+      "IndexError": 1,
+      "NameError": 4,
+      "KeyError": 7,
+      "ValueError": 3,
+      "RecursionError": 1,
+      "WASI trap": 1,
+      "ZeroDivisionError": 1
+    },
+    "he_errors": {
+      "AssertionError": 53,
+      "NameError": 8,
+      "IndexError": 3,
+      "RecursionError": 1,
+      "TypeError": 1,
+      "SyntaxError": 1,
+      "ValueError": 1
+    },
+    "mbpp_style": {
+      "avg_doc_chars": 292.8,
+      "google_doc_rate": 0.9815,
+      "defensive_raise_rate": 0.082,
+      "sanitized_empty_count": 8,
+      "avg_code_lines": 15.4
+    },
+    "capped_mbpp": 250,
+    "capped_he": 36,
+    "checkpoint_pth_sha256": "c3fecc401b2491c0dcb300d5ea7d9d06b99ae3e5c4176fc3677369da1b80950d"
+  },
+  "1002": {
+    "he": {
+      "passes": 93,
+      "gained": [
+        "HumanEval/117",
+        "HumanEval/142",
+        "HumanEval/144",
+        "HumanEval/20",
+        "HumanEval/21",
+        "HumanEval/5",
+        "HumanEval/51",
+        "HumanEval/57",
+        "HumanEval/68"
+      ],
+      "lost": [
+        "HumanEval/1",
+        "HumanEval/10",
+        "HumanEval/106",
+        "HumanEval/118",
+        "HumanEval/123",
+        "HumanEval/124",
+        "HumanEval/134",
+        "HumanEval/135",
+        "HumanEval/147",
+        "HumanEval/149",
+        "HumanEval/18",
+        "HumanEval/26",
+        "HumanEval/37",
+        "HumanEval/38",
+        "HumanEval/39",
+        "HumanEval/40",
+        "HumanEval/47",
+        "HumanEval/99"
+      ],
+      "paired_p": 0.1221,
+      "body": {
+        "all": {
+          "n": 162,
+          "mean_statements": [
+            6.88,
+            5.78
+          ],
+          "shorter": 59,
+          "longer": 19
+        },
+        "lost": {
+          "n": 17,
+          "mean_statements": [
+            9.53,
+            6.82
+          ],
+          "shorter": 11,
+          "longer": 4
+        },
+        "gained": {
+          "n": 9,
+          "mean_statements": [
+            8.56,
+            6.11
+          ],
+          "shorter": 5,
+          "longer": 1
+        }
+      }
+    },
+    "base": {
+      "passes": 249,
+      "gained": [
+        "Mbpp/100",
+        "Mbpp/102",
+        "Mbpp/109",
+        "Mbpp/12",
+        "Mbpp/131",
+        "Mbpp/137",
+        "Mbpp/14",
+        "Mbpp/274",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/409",
+        "Mbpp/420",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/455",
+        "Mbpp/477",
+        "Mbpp/586",
+        "Mbpp/612",
+        "Mbpp/64",
+        "Mbpp/71",
+        "Mbpp/722",
+        "Mbpp/744",
+        "Mbpp/777",
+        "Mbpp/787",
+        "Mbpp/89"
+      ],
+      "lost": [
+        "Mbpp/111",
+        "Mbpp/119",
+        "Mbpp/126",
+        "Mbpp/128",
+        "Mbpp/141",
+        "Mbpp/145",
+        "Mbpp/226",
+        "Mbpp/233",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/272",
+        "Mbpp/276",
+        "Mbpp/285",
+        "Mbpp/296",
+        "Mbpp/301",
+        "Mbpp/424",
+        "Mbpp/475",
+        "Mbpp/558",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/6",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/633",
+        "Mbpp/643",
+        "Mbpp/725",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/758",
+        "Mbpp/771"
+      ],
+      "paired_p": 0.4426,
+      "body": {
+        "all": {
+          "n": 368,
+          "mean_statements": [
+            5.87,
+            4.36
+          ],
+          "shorter": 160,
+          "longer": 39
+        },
+        "lost": {
+          "n": 34,
+          "mean_statements": [
+            6.79,
+            5.38
+          ],
+          "shorter": 16,
+          "longer": 3
+        },
+        "gained": {
+          "n": 27,
+          "mean_statements": [
+            5.52,
+            4.74
+          ],
+          "shorter": 13,
+          "longer": 9
+        }
+      }
+    },
+    "plus": {
+      "passes": 215,
+      "gained": [
+        "Mbpp/100",
+        "Mbpp/116",
+        "Mbpp/12",
+        "Mbpp/131",
+        "Mbpp/135",
+        "Mbpp/161",
+        "Mbpp/171",
+        "Mbpp/227",
+        "Mbpp/274",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/409",
+        "Mbpp/420",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/477",
+        "Mbpp/479",
+        "Mbpp/564",
+        "Mbpp/583",
+        "Mbpp/586",
+        "Mbpp/607",
+        "Mbpp/611",
+        "Mbpp/612",
+        "Mbpp/64",
+        "Mbpp/68",
+        "Mbpp/71",
+        "Mbpp/722",
+        "Mbpp/724",
+        "Mbpp/744",
+        "Mbpp/753",
+        "Mbpp/757",
+        "Mbpp/777",
+        "Mbpp/787",
+        "Mbpp/89",
+        "Mbpp/93"
+      ],
+      "lost": [
+        "Mbpp/111",
+        "Mbpp/128",
+        "Mbpp/141",
+        "Mbpp/145",
+        "Mbpp/226",
+        "Mbpp/233",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/272",
+        "Mbpp/276",
+        "Mbpp/285",
+        "Mbpp/292",
+        "Mbpp/296",
+        "Mbpp/301",
+        "Mbpp/424",
+        "Mbpp/475",
+        "Mbpp/558",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/6",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/754",
+        "Mbpp/758",
+        "Mbpp/762"
+      ],
+      "paired_p": 0.5446
+    },
+    "shown": {
+      "passes": 267,
+      "gained": [
+        "Mbpp/102",
+        "Mbpp/109",
+        "Mbpp/12",
+        "Mbpp/137",
+        "Mbpp/138",
+        "Mbpp/14",
+        "Mbpp/16",
+        "Mbpp/274",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/409",
+        "Mbpp/430",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/586",
+        "Mbpp/608",
+        "Mbpp/612",
+        "Mbpp/64",
+        "Mbpp/71",
+        "Mbpp/722",
+        "Mbpp/737",
+        "Mbpp/74",
+        "Mbpp/744",
+        "Mbpp/777",
+        "Mbpp/89"
+      ],
+      "lost": [
+        "Mbpp/111",
+        "Mbpp/119",
+        "Mbpp/126",
+        "Mbpp/128",
+        "Mbpp/141",
+        "Mbpp/145",
+        "Mbpp/226",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/272",
+        "Mbpp/276",
+        "Mbpp/296",
+        "Mbpp/301",
+        "Mbpp/424",
+        "Mbpp/432",
+        "Mbpp/475",
+        "Mbpp/558",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/631",
+        "Mbpp/633",
+        "Mbpp/643",
+        "Mbpp/725",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/758",
+        "Mbpp/771"
+      ],
+      "paired_p": 0.519
+    },
+    "general": {
+      "wt2_2048": 14.063,
+      "wt2_4096": 14.671,
+      "wt2_8192": 13.904,
+      "wt2_16384": 13.817
+    },
+    "plus_outcomes_among_common_base": [
+      {
+        "passed": 181,
+        "AssertionError": 27,
+        "ValueError": 7,
+        "IndexError": 4,
+        "TypeError": 3
+      },
+      {
+        "passed": 193,
+        "AssertionError": 22,
+        "TypeError": 3,
+        "IndexError": 3,
+        "ValueError": 1
+      }
+    ],
+    "shown_among_base_failures": 18,
+    "failed_shown_among_base_passes": [],
+    "failed_shown_among_base_losses": 31,
+    "plus_among_common_base": [
+      181,
+      193
+    ],
+    "common_base": 222,
+    "mbpp_errors": {
+      "AssertionError": 100,
+      "TypeError": 10,
+      "UnboundLocalError": 1,
+      "KeyError": 7,
+      "NameError": 6,
+      "ValueError": 3,
+      "IndexError": 1,
+      "ZeroDivisionError": 1
+    },
+    "he_errors": {
+      "AssertionError": 58,
+      "NameError": 8,
+      "ValueError": 2,
+      "RecursionError": 1,
+      "SyntaxError": 1,
+      "IndexError": 1
+    },
+    "mbpp_style": {
+      "avg_doc_chars": 168.6,
+      "google_doc_rate": 0.4286,
+      "defensive_raise_rate": 0.0159,
+      "sanitized_empty_count": 7,
+      "avg_code_lines": 11.1
+    },
+    "capped_mbpp": 18,
+    "capped_he": 27,
+    "checkpoint_pth_sha256": "7b030c4b41782d2d0e157238a8043a87980cb966c7ad9b978df8762fa1a5aa4b"
+  },
+  "2004": {
+    "he": {
+      "passes": 97,
+      "gained": [
+        "HumanEval/117",
+        "HumanEval/142",
+        "HumanEval/144",
+        "HumanEval/20",
+        "HumanEval/21",
+        "HumanEval/5",
+        "HumanEval/51",
+        "HumanEval/57",
+        "HumanEval/68"
+      ],
+      "lost": [
+        "HumanEval/1",
+        "HumanEval/10",
+        "HumanEval/106",
+        "HumanEval/118",
+        "HumanEval/134",
+        "HumanEval/135",
+        "HumanEval/18",
+        "HumanEval/26",
+        "HumanEval/37",
+        "HumanEval/39",
+        "HumanEval/40",
+        "HumanEval/46",
+        "HumanEval/47",
+        "HumanEval/69"
+      ],
+      "paired_p": 0.4049,
+      "body": {
+        "all": {
+          "n": 162,
+          "mean_statements": [
+            6.94,
+            5.86
+          ],
+          "shorter": 57,
+          "longer": 21
+        },
+        "lost": {
+          "n": 14,
+          "mean_statements": [
+            10.5,
+            5.79
+          ],
+          "shorter": 13,
+          "longer": 1
+        },
+        "gained": {
+          "n": 9,
+          "mean_statements": [
+            8.56,
+            6
+          ],
+          "shorter": 6,
+          "longer": 1
+        }
+      }
+    },
+    "base": {
+      "passes": 251,
+      "gained": [
+        "Mbpp/100",
+        "Mbpp/102",
+        "Mbpp/109",
+        "Mbpp/12",
+        "Mbpp/131",
+        "Mbpp/137",
+        "Mbpp/14",
+        "Mbpp/162",
+        "Mbpp/255",
+        "Mbpp/274",
+        "Mbpp/290",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/420",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/455",
+        "Mbpp/477",
+        "Mbpp/586",
+        "Mbpp/64",
+        "Mbpp/71",
+        "Mbpp/744",
+        "Mbpp/777",
+        "Mbpp/787",
+        "Mbpp/92"
+      ],
+      "lost": [
+        "Mbpp/119",
+        "Mbpp/123",
+        "Mbpp/126",
+        "Mbpp/128",
+        "Mbpp/226",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/247",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/262",
+        "Mbpp/272",
+        "Mbpp/285",
+        "Mbpp/296",
+        "Mbpp/389",
+        "Mbpp/413",
+        "Mbpp/424",
+        "Mbpp/475",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/6",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/725",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/771",
+        "Mbpp/785",
+        "Mbpp/791",
+        "Mbpp/91"
+      ],
+      "paired_p": 0.6029,
+      "body": {
+        "all": {
+          "n": 369,
+          "mean_statements": [
+            5.86,
+            4.3
+          ],
+          "shorter": 172,
+          "longer": 38
+        },
+        "lost": {
+          "n": 32,
+          "mean_statements": [
+            6.91,
+            5.88
+          ],
+          "shorter": 17,
+          "longer": 4
+        },
+        "gained": {
+          "n": 27,
+          "mean_statements": [
+            6.33,
+            5.3
+          ],
+          "shorter": 15,
+          "longer": 8
+        }
+      }
+    },
+    "plus": {
+      "passes": 214,
+      "gained": [
+        "Mbpp/100",
+        "Mbpp/116",
+        "Mbpp/12",
+        "Mbpp/131",
+        "Mbpp/135",
+        "Mbpp/161",
+        "Mbpp/162",
+        "Mbpp/171",
+        "Mbpp/223",
+        "Mbpp/227",
+        "Mbpp/274",
+        "Mbpp/283",
+        "Mbpp/290",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/420",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/477",
+        "Mbpp/479",
+        "Mbpp/583",
+        "Mbpp/586",
+        "Mbpp/607",
+        "Mbpp/611",
+        "Mbpp/633",
+        "Mbpp/64",
+        "Mbpp/68",
+        "Mbpp/71",
+        "Mbpp/724",
+        "Mbpp/744",
+        "Mbpp/753",
+        "Mbpp/757",
+        "Mbpp/777",
+        "Mbpp/787",
+        "Mbpp/93"
+      ],
+      "lost": [
+        "Mbpp/123",
+        "Mbpp/128",
+        "Mbpp/145",
+        "Mbpp/226",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/247",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/262",
+        "Mbpp/272",
+        "Mbpp/285",
+        "Mbpp/292",
+        "Mbpp/296",
+        "Mbpp/389",
+        "Mbpp/413",
+        "Mbpp/418",
+        "Mbpp/424",
+        "Mbpp/475",
+        "Mbpp/558",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/6",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/762",
+        "Mbpp/791",
+        "Mbpp/91"
+      ],
+      "paired_p": 0.6305
+    },
+    "shown": {
+      "passes": 265,
+      "gained": [
+        "Mbpp/102",
+        "Mbpp/109",
+        "Mbpp/12",
+        "Mbpp/137",
+        "Mbpp/138",
+        "Mbpp/14",
+        "Mbpp/16",
+        "Mbpp/162",
+        "Mbpp/274",
+        "Mbpp/290",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/586",
+        "Mbpp/608",
+        "Mbpp/64",
+        "Mbpp/71",
+        "Mbpp/737",
+        "Mbpp/74",
+        "Mbpp/744",
+        "Mbpp/777",
+        "Mbpp/89",
+        "Mbpp/92"
+      ],
+      "lost": [
+        "Mbpp/119",
+        "Mbpp/123",
+        "Mbpp/126",
+        "Mbpp/128",
+        "Mbpp/226",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/247",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/262",
+        "Mbpp/272",
+        "Mbpp/296",
+        "Mbpp/389",
+        "Mbpp/398",
+        "Mbpp/413",
+        "Mbpp/424",
+        "Mbpp/432",
+        "Mbpp/475",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/631",
+        "Mbpp/725",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/759",
+        "Mbpp/771",
+        "Mbpp/785",
+        "Mbpp/791",
+        "Mbpp/91"
+      ],
+      "paired_p": 0.3663
+    },
+    "general": {
+      "wt2_2048": 14.006,
+      "wt2_4096": 14.607,
+      "wt2_8192": 13.842,
+      "wt2_16384": 13.752
+    },
+    "plus_outcomes_among_common_base": [
+      {
+        "passed": 182,
+        "AssertionError": 29,
+        "ValueError": 6,
+        "IndexError": 4,
+        "TypeError": 3
+      },
+      {
+        "passed": 194,
+        "AssertionError": 24,
+        "TypeError": 3,
+        "IndexError": 2,
+        "ValueError": 1
+      }
+    ],
+    "shown_among_base_failures": 14,
+    "failed_shown_among_base_passes": [],
+    "failed_shown_among_base_losses": 30,
+    "plus_among_common_base": [
+      182,
+      194
+    ],
+    "common_base": 224,
+    "mbpp_errors": {
+      "AssertionError": 98,
+      "KeyError": 7,
+      "TypeError": 13,
+      "NameError": 4,
+      "IndexError": 1,
+      "ValueError": 3,
+      "ZeroDivisionError": 1
+    },
+    "he_errors": {
+      "AssertionError": 53,
+      "NameError": 8,
+      "ValueError": 3,
+      "RecursionError": 1,
+      "SyntaxError": 1,
+      "IndexError": 1
+    },
+    "mbpp_style": {
+      "avg_doc_chars": 146.8,
+      "google_doc_rate": 0.3069,
+      "defensive_raise_rate": 0.0,
+      "sanitized_empty_count": 6,
+      "avg_code_lines": 10.3
+    },
+    "capped_mbpp": 9,
+    "capped_he": 21,
+    "checkpoint_pth_sha256": "07ca4cafc3c870d5a15319b0672855491bf1bad570da9f4629864c5a0f69b352"
+  },
+  "3000": {
+    "he": {
+      "passes": 95,
+      "gained": [
+        "HumanEval/117",
+        "HumanEval/142",
+        "HumanEval/144",
+        "HumanEval/20",
+        "HumanEval/21",
+        "HumanEval/5",
+        "HumanEval/51",
+        "HumanEval/57",
+        "HumanEval/68"
+      ],
+      "lost": [
+        "HumanEval/1",
+        "HumanEval/10",
+        "HumanEval/106",
+        "HumanEval/118",
+        "HumanEval/134",
+        "HumanEval/135",
+        "HumanEval/149",
+        "HumanEval/18",
+        "HumanEval/26",
+        "HumanEval/37",
+        "HumanEval/38",
+        "HumanEval/39",
+        "HumanEval/46",
+        "HumanEval/47",
+        "HumanEval/69",
+        "HumanEval/99"
+      ],
+      "paired_p": 0.2295,
+      "body": {
+        "all": {
+          "n": 163,
+          "mean_statements": [
+            6.93,
+            6.06
+          ],
+          "shorter": 59,
+          "longer": 22
+        },
+        "lost": {
+          "n": 16,
+          "mean_statements": [
+            8.88,
+            5.88
+          ],
+          "shorter": 12,
+          "longer": 2
+        },
+        "gained": {
+          "n": 9,
+          "mean_statements": [
+            8.56,
+            5.78
+          ],
+          "shorter": 6,
+          "longer": 1
+        }
+      }
+    },
+    "base": {
+      "passes": 251,
+      "gained": [
+        "Mbpp/100",
+        "Mbpp/102",
+        "Mbpp/109",
+        "Mbpp/12",
+        "Mbpp/137",
+        "Mbpp/14",
+        "Mbpp/162",
+        "Mbpp/255",
+        "Mbpp/274",
+        "Mbpp/290",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/420",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/455",
+        "Mbpp/477",
+        "Mbpp/586",
+        "Mbpp/64",
+        "Mbpp/71",
+        "Mbpp/744",
+        "Mbpp/777",
+        "Mbpp/787",
+        "Mbpp/92"
+      ],
+      "lost": [
+        "Mbpp/119",
+        "Mbpp/123",
+        "Mbpp/126",
+        "Mbpp/128",
+        "Mbpp/226",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/247",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/262",
+        "Mbpp/272",
+        "Mbpp/285",
+        "Mbpp/296",
+        "Mbpp/389",
+        "Mbpp/413",
+        "Mbpp/424",
+        "Mbpp/475",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/6",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/725",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/785",
+        "Mbpp/791",
+        "Mbpp/91"
+      ],
+      "paired_p": 0.5966,
+      "body": {
+        "all": {
+          "n": 369,
+          "mean_statements": [
+            5.86,
+            4.3
+          ],
+          "shorter": 174,
+          "longer": 42
+        },
+        "lost": {
+          "n": 31,
+          "mean_statements": [
+            6.81,
+            5.74
+          ],
+          "shorter": 17,
+          "longer": 4
+        },
+        "gained": {
+          "n": 26,
+          "mean_statements": [
+            6.12,
+            5.15
+          ],
+          "shorter": 14,
+          "longer": 9
+        }
+      }
+    },
+    "plus": {
+      "passes": 213,
+      "gained": [
+        "Mbpp/100",
+        "Mbpp/116",
+        "Mbpp/12",
+        "Mbpp/135",
+        "Mbpp/161",
+        "Mbpp/162",
+        "Mbpp/171",
+        "Mbpp/223",
+        "Mbpp/227",
+        "Mbpp/274",
+        "Mbpp/283",
+        "Mbpp/290",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/420",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/477",
+        "Mbpp/479",
+        "Mbpp/583",
+        "Mbpp/586",
+        "Mbpp/607",
+        "Mbpp/611",
+        "Mbpp/633",
+        "Mbpp/64",
+        "Mbpp/68",
+        "Mbpp/71",
+        "Mbpp/724",
+        "Mbpp/744",
+        "Mbpp/753",
+        "Mbpp/757",
+        "Mbpp/777",
+        "Mbpp/787",
+        "Mbpp/93"
+      ],
+      "lost": [
+        "Mbpp/123",
+        "Mbpp/128",
+        "Mbpp/145",
+        "Mbpp/226",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/247",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/262",
+        "Mbpp/272",
+        "Mbpp/285",
+        "Mbpp/292",
+        "Mbpp/296",
+        "Mbpp/389",
+        "Mbpp/413",
+        "Mbpp/418",
+        "Mbpp/424",
+        "Mbpp/475",
+        "Mbpp/558",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/6",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/762",
+        "Mbpp/791",
+        "Mbpp/91"
+      ],
+      "paired_p": 0.7163
+    },
+    "shown": {
+      "passes": 267,
+      "gained": [
+        "Mbpp/102",
+        "Mbpp/109",
+        "Mbpp/12",
+        "Mbpp/137",
+        "Mbpp/138",
+        "Mbpp/14",
+        "Mbpp/16",
+        "Mbpp/162",
+        "Mbpp/274",
+        "Mbpp/290",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/586",
+        "Mbpp/608",
+        "Mbpp/64",
+        "Mbpp/71",
+        "Mbpp/737",
+        "Mbpp/74",
+        "Mbpp/744",
+        "Mbpp/777",
+        "Mbpp/89",
+        "Mbpp/92"
+      ],
+      "lost": [
+        "Mbpp/119",
+        "Mbpp/123",
+        "Mbpp/126",
+        "Mbpp/128",
+        "Mbpp/226",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/247",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/262",
+        "Mbpp/272",
+        "Mbpp/296",
+        "Mbpp/389",
+        "Mbpp/413",
+        "Mbpp/424",
+        "Mbpp/432",
+        "Mbpp/475",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/631",
+        "Mbpp/725",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/759",
+        "Mbpp/785",
+        "Mbpp/791",
+        "Mbpp/91"
+      ],
+      "paired_p": 0.5118
+    },
+    "vs_m20": {
+      "he": {
+        "passes": 95,
+        "gained": [
+          "HumanEval/123",
+          "HumanEval/124",
+          "HumanEval/128",
+          "HumanEval/144",
+          "HumanEval/147",
+          "HumanEval/17",
+          "HumanEval/20",
+          "HumanEval/5",
+          "HumanEval/51",
+          "HumanEval/57",
+          "HumanEval/68",
+          "HumanEval/97"
+        ],
+        "lost": [
+          "HumanEval/1",
+          "HumanEval/10",
+          "HumanEval/106",
+          "HumanEval/118",
+          "HumanEval/146",
+          "HumanEval/149",
+          "HumanEval/18",
+          "HumanEval/26",
+          "HumanEval/38",
+          "HumanEval/46",
+          "HumanEval/47",
+          "HumanEval/69",
+          "HumanEval/99"
+        ],
+        "paired_p": 1
+      },
+      "base": {
+        "passes": 251,
+        "gained": [
+          "Mbpp/100",
+          "Mbpp/102",
+          "Mbpp/109",
+          "Mbpp/12",
+          "Mbpp/137",
+          "Mbpp/141",
+          "Mbpp/162",
+          "Mbpp/274",
+          "Mbpp/290",
+          "Mbpp/301",
+          "Mbpp/390",
+          "Mbpp/392",
+          "Mbpp/397",
+          "Mbpp/420",
+          "Mbpp/439",
+          "Mbpp/446",
+          "Mbpp/453",
+          "Mbpp/455",
+          "Mbpp/477",
+          "Mbpp/564",
+          "Mbpp/586",
+          "Mbpp/64",
+          "Mbpp/744",
+          "Mbpp/777",
+          "Mbpp/787",
+          "Mbpp/805",
+          "Mbpp/9",
+          "Mbpp/92"
+        ],
+        "lost": [
+          "Mbpp/119",
+          "Mbpp/123",
+          "Mbpp/126",
+          "Mbpp/128",
+          "Mbpp/226",
+          "Mbpp/239",
+          "Mbpp/240",
+          "Mbpp/247",
+          "Mbpp/251",
+          "Mbpp/252",
+          "Mbpp/262",
+          "Mbpp/272",
+          "Mbpp/285",
+          "Mbpp/296",
+          "Mbpp/389",
+          "Mbpp/413",
+          "Mbpp/424",
+          "Mbpp/475",
+          "Mbpp/560",
+          "Mbpp/563",
+          "Mbpp/572",
+          "Mbpp/6",
+          "Mbpp/604",
+          "Mbpp/612",
+          "Mbpp/619",
+          "Mbpp/731",
+          "Mbpp/740",
+          "Mbpp/752",
+          "Mbpp/785",
+          "Mbpp/791",
+          "Mbpp/91"
+        ],
+        "paired_p": 0.7948
+      },
+      "plus": {
+        "passes": 213,
+        "gained": [
+          "Mbpp/100",
+          "Mbpp/116",
+          "Mbpp/12",
+          "Mbpp/135",
+          "Mbpp/141",
+          "Mbpp/162",
+          "Mbpp/171",
+          "Mbpp/223",
+          "Mbpp/227",
+          "Mbpp/274",
+          "Mbpp/283",
+          "Mbpp/290",
+          "Mbpp/301",
+          "Mbpp/390",
+          "Mbpp/392",
+          "Mbpp/397",
+          "Mbpp/420",
+          "Mbpp/439",
+          "Mbpp/446",
+          "Mbpp/453",
+          "Mbpp/458",
+          "Mbpp/470",
+          "Mbpp/477",
+          "Mbpp/586",
+          "Mbpp/607",
+          "Mbpp/611",
+          "Mbpp/633",
+          "Mbpp/64",
+          "Mbpp/68",
+          "Mbpp/744",
+          "Mbpp/753",
+          "Mbpp/757",
+          "Mbpp/777",
+          "Mbpp/787",
+          "Mbpp/805",
+          "Mbpp/9",
+          "Mbpp/93"
+        ],
+        "lost": [
+          "Mbpp/123",
+          "Mbpp/126",
+          "Mbpp/128",
+          "Mbpp/14",
+          "Mbpp/142",
+          "Mbpp/145",
+          "Mbpp/226",
+          "Mbpp/239",
+          "Mbpp/240",
+          "Mbpp/247",
+          "Mbpp/251",
+          "Mbpp/252",
+          "Mbpp/262",
+          "Mbpp/272",
+          "Mbpp/285",
+          "Mbpp/292",
+          "Mbpp/296",
+          "Mbpp/389",
+          "Mbpp/413",
+          "Mbpp/418",
+          "Mbpp/424",
+          "Mbpp/475",
+          "Mbpp/558",
+          "Mbpp/560",
+          "Mbpp/572",
+          "Mbpp/6",
+          "Mbpp/604",
+          "Mbpp/612",
+          "Mbpp/619",
+          "Mbpp/731",
+          "Mbpp/740",
+          "Mbpp/752",
+          "Mbpp/762",
+          "Mbpp/791",
+          "Mbpp/91"
+        ],
+        "paired_p": 0.9063
+      },
+      "shown": {
+        "passes": 267,
+        "gained": [
+          "Mbpp/102",
+          "Mbpp/12",
+          "Mbpp/137",
+          "Mbpp/138",
+          "Mbpp/141",
+          "Mbpp/16",
+          "Mbpp/162",
+          "Mbpp/274",
+          "Mbpp/290",
+          "Mbpp/301",
+          "Mbpp/390",
+          "Mbpp/392",
+          "Mbpp/397",
+          "Mbpp/439",
+          "Mbpp/446",
+          "Mbpp/453",
+          "Mbpp/564",
+          "Mbpp/586",
+          "Mbpp/608",
+          "Mbpp/64",
+          "Mbpp/67",
+          "Mbpp/737",
+          "Mbpp/74",
+          "Mbpp/744",
+          "Mbpp/777",
+          "Mbpp/805",
+          "Mbpp/89",
+          "Mbpp/92"
+        ],
+        "lost": [
+          "Mbpp/119",
+          "Mbpp/123",
+          "Mbpp/126",
+          "Mbpp/128",
+          "Mbpp/226",
+          "Mbpp/239",
+          "Mbpp/240",
+          "Mbpp/247",
+          "Mbpp/251",
+          "Mbpp/252",
+          "Mbpp/262",
+          "Mbpp/272",
+          "Mbpp/296",
+          "Mbpp/389",
+          "Mbpp/413",
+          "Mbpp/424",
+          "Mbpp/432",
+          "Mbpp/475",
+          "Mbpp/560",
+          "Mbpp/563",
+          "Mbpp/572",
+          "Mbpp/604",
+          "Mbpp/612",
+          "Mbpp/619",
+          "Mbpp/631",
+          "Mbpp/72",
+          "Mbpp/731",
+          "Mbpp/740",
+          "Mbpp/752",
+          "Mbpp/759",
+          "Mbpp/785",
+          "Mbpp/791",
+          "Mbpp/91"
+        ],
+        "paired_p": 0.6089
+      }
+    },
+    "vs_2004": {
+      "he": {
+        "passes": 95,
+        "gained": [
+          "HumanEval/40"
+        ],
+        "lost": [
+          "HumanEval/149",
+          "HumanEval/38",
+          "HumanEval/99"
+        ],
+        "paired_p": 0.625
+      },
+      "base": {
+        "passes": 251,
+        "gained": [
+          "Mbpp/771"
+        ],
+        "lost": [
+          "Mbpp/131"
+        ],
+        "paired_p": 1
+      },
+      "plus": {
+        "passes": 213,
+        "gained": [],
+        "lost": [
+          "Mbpp/131"
+        ],
+        "paired_p": 1
+      },
+      "shown": {
+        "passes": 267,
+        "gained": [
+          "Mbpp/398",
+          "Mbpp/771"
+        ],
+        "lost": [],
+        "paired_p": 0.5
+      }
+    },
+    "general": {
+      "wt2_2048": 13.984,
+      "wt2_4096": 14.584,
+      "wt2_8192": 13.82,
+      "wt2_16384": 13.73,
+      "gsm8k_4shot_300": {
+        "n": 300,
+        "acc": 0.4333,
+        "correct": 130,
+        "format_rate": 0.97
+      },
+      "arc_challenge_test": {
+        "n": 1172,
+        "acc": 0.2969,
+        "acc_norm": 0.3345
+      },
+      "boolq_val": {
+        "n": 3270,
+        "acc": 0.6343,
+        "acc_norm": 0.6223
+      },
+      "mmlu_0shot_all": {
+        "n": 14042,
+        "acc": 0.2699,
+        "by_category": {
+          "Humanities": 0.271,
+          "Other": 0.2971,
+          "STEM": 0.2648,
+          "Social_Sciences": 0.246
+        }
+      }
+    },
+    "plus_outcomes_among_common_base": [
+      {
+        "passed": 182,
+        "AssertionError": 30,
+        "ValueError": 6,
+        "IndexError": 4,
+        "TypeError": 3
+      },
+      {
+        "passed": 194,
+        "AssertionError": 25,
+        "TypeError": 3,
+        "IndexError": 2,
+        "ValueError": 1
+      }
+    ],
+    "shown_among_base_failures": 16,
+    "failed_shown_among_base_passes": [],
+    "failed_shown_among_base_losses": 29,
+    "plus_among_common_base": [
+      182,
+      194
+    ],
+    "common_base": 225,
+    "mbpp_errors": {
+      "AssertionError": 100,
+      "KeyError": 6,
+      "TypeError": 11,
+      "NameError": 4,
+      "IndexError": 1,
+      "ValueError": 4,
+      "ZeroDivisionError": 1
+    },
+    "he_errors": {
+      "AssertionError": 55,
+      "NameError": 9,
+      "ValueError": 3,
+      "RecursionError": 1,
+      "IndexError": 1
+    },
+    "mbpp_style": {
+      "avg_doc_chars": 146.6,
+      "google_doc_rate": 0.3042,
+      "defensive_raise_rate": 0.0,
+      "sanitized_empty_count": 6,
+      "avg_code_lines": 10.3
+    },
+    "capped_mbpp": 9,
+    "capped_he": 19,
+    "checkpoint_pth_sha256": "2bd64881b58345e01e7b57e3310e0741ea6df887ddc63692b6ba69741cfb7056"
+  },
+  "3000_standard": {
+    "he": {
+      "passes": 95,
+      "gained": [
+        "HumanEval/117",
+        "HumanEval/142",
+        "HumanEval/144",
+        "HumanEval/20",
+        "HumanEval/21",
+        "HumanEval/5",
+        "HumanEval/51",
+        "HumanEval/57",
+        "HumanEval/68"
+      ],
+      "lost": [
+        "HumanEval/1",
+        "HumanEval/10",
+        "HumanEval/106",
+        "HumanEval/118",
+        "HumanEval/134",
+        "HumanEval/135",
+        "HumanEval/149",
+        "HumanEval/18",
+        "HumanEval/26",
+        "HumanEval/37",
+        "HumanEval/38",
+        "HumanEval/39",
+        "HumanEval/46",
+        "HumanEval/47",
+        "HumanEval/69",
+        "HumanEval/99"
+      ],
+      "paired_p": 0.2295,
+      "body": {
+        "all": {
+          "n": 163,
+          "mean_statements": [
+            6.93,
+            6.06
+          ],
+          "shorter": 59,
+          "longer": 22
+        },
+        "lost": {
+          "n": 16,
+          "mean_statements": [
+            8.88,
+            5.88
+          ],
+          "shorter": 12,
+          "longer": 2
+        },
+        "gained": {
+          "n": 9,
+          "mean_statements": [
+            8.56,
+            5.78
+          ],
+          "shorter": 6,
+          "longer": 1
+        }
+      }
+    },
+    "base": {
+      "passes": 253,
+      "gained": [
+        "Mbpp/100",
+        "Mbpp/102",
+        "Mbpp/109",
+        "Mbpp/12",
+        "Mbpp/131",
+        "Mbpp/137",
+        "Mbpp/14",
+        "Mbpp/162",
+        "Mbpp/255",
+        "Mbpp/274",
+        "Mbpp/290",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/409",
+        "Mbpp/420",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/455",
+        "Mbpp/477",
+        "Mbpp/586",
+        "Mbpp/64",
+        "Mbpp/71",
+        "Mbpp/744",
+        "Mbpp/777",
+        "Mbpp/787",
+        "Mbpp/92"
+      ],
+      "lost": [
+        "Mbpp/119",
+        "Mbpp/123",
+        "Mbpp/126",
+        "Mbpp/128",
+        "Mbpp/226",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/247",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/262",
+        "Mbpp/272",
+        "Mbpp/285",
+        "Mbpp/296",
+        "Mbpp/389",
+        "Mbpp/413",
+        "Mbpp/424",
+        "Mbpp/475",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/6",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/725",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/785",
+        "Mbpp/791",
+        "Mbpp/91"
+      ],
+      "paired_p": 0.7948,
+      "body": {
+        "all": {
+          "n": 369,
+          "mean_statements": [
+            5.86,
+            4.29
+          ],
+          "shorter": 175,
+          "longer": 41
+        },
+        "lost": {
+          "n": 31,
+          "mean_statements": [
+            6.81,
+            5.74
+          ],
+          "shorter": 17,
+          "longer": 4
+        },
+        "gained": {
+          "n": 28,
+          "mean_statements": [
+            6.43,
+            5.46
+          ],
+          "shorter": 16,
+          "longer": 9
+        }
+      }
+    },
+    "plus": {
+      "passes": 215,
+      "gained": [
+        "Mbpp/100",
+        "Mbpp/116",
+        "Mbpp/12",
+        "Mbpp/131",
+        "Mbpp/135",
+        "Mbpp/161",
+        "Mbpp/162",
+        "Mbpp/171",
+        "Mbpp/223",
+        "Mbpp/227",
+        "Mbpp/274",
+        "Mbpp/283",
+        "Mbpp/290",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/409",
+        "Mbpp/420",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/477",
+        "Mbpp/479",
+        "Mbpp/583",
+        "Mbpp/586",
+        "Mbpp/607",
+        "Mbpp/611",
+        "Mbpp/633",
+        "Mbpp/64",
+        "Mbpp/68",
+        "Mbpp/71",
+        "Mbpp/724",
+        "Mbpp/744",
+        "Mbpp/753",
+        "Mbpp/757",
+        "Mbpp/777",
+        "Mbpp/787",
+        "Mbpp/93"
+      ],
+      "lost": [
+        "Mbpp/123",
+        "Mbpp/128",
+        "Mbpp/145",
+        "Mbpp/226",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/247",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/262",
+        "Mbpp/272",
+        "Mbpp/285",
+        "Mbpp/292",
+        "Mbpp/296",
+        "Mbpp/389",
+        "Mbpp/413",
+        "Mbpp/418",
+        "Mbpp/424",
+        "Mbpp/475",
+        "Mbpp/558",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/6",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/762",
+        "Mbpp/791",
+        "Mbpp/91"
+      ],
+      "paired_p": 0.5504
+    },
+    "shown": {
+      "passes": 267,
+      "gained": [
+        "Mbpp/102",
+        "Mbpp/109",
+        "Mbpp/12",
+        "Mbpp/137",
+        "Mbpp/138",
+        "Mbpp/14",
+        "Mbpp/16",
+        "Mbpp/162",
+        "Mbpp/274",
+        "Mbpp/290",
+        "Mbpp/390",
+        "Mbpp/392",
+        "Mbpp/397",
+        "Mbpp/409",
+        "Mbpp/439",
+        "Mbpp/446",
+        "Mbpp/453",
+        "Mbpp/586",
+        "Mbpp/608",
+        "Mbpp/64",
+        "Mbpp/71",
+        "Mbpp/737",
+        "Mbpp/74",
+        "Mbpp/744",
+        "Mbpp/777",
+        "Mbpp/89",
+        "Mbpp/92"
+      ],
+      "lost": [
+        "Mbpp/119",
+        "Mbpp/123",
+        "Mbpp/126",
+        "Mbpp/128",
+        "Mbpp/226",
+        "Mbpp/239",
+        "Mbpp/240",
+        "Mbpp/245",
+        "Mbpp/247",
+        "Mbpp/251",
+        "Mbpp/252",
+        "Mbpp/262",
+        "Mbpp/272",
+        "Mbpp/296",
+        "Mbpp/389",
+        "Mbpp/398",
+        "Mbpp/413",
+        "Mbpp/424",
+        "Mbpp/432",
+        "Mbpp/475",
+        "Mbpp/560",
+        "Mbpp/572",
+        "Mbpp/604",
+        "Mbpp/619",
+        "Mbpp/631",
+        "Mbpp/725",
+        "Mbpp/731",
+        "Mbpp/740",
+        "Mbpp/752",
+        "Mbpp/759",
+        "Mbpp/785",
+        "Mbpp/791",
+        "Mbpp/91"
+      ],
+      "paired_p": 0.519
+    },
+    "identical_raw_to_scheduled": {
+      "he": 164,
+      "mbpp": 334
+    },
+    "vs_m20": {
+      "he": {
+        "passes": 95,
+        "gained": [
+          "HumanEval/123",
+          "HumanEval/124",
+          "HumanEval/128",
+          "HumanEval/144",
+          "HumanEval/147",
+          "HumanEval/17",
+          "HumanEval/20",
+          "HumanEval/5",
+          "HumanEval/51",
+          "HumanEval/57",
+          "HumanEval/68",
+          "HumanEval/97"
+        ],
+        "lost": [
+          "HumanEval/1",
+          "HumanEval/10",
+          "HumanEval/106",
+          "HumanEval/118",
+          "HumanEval/146",
+          "HumanEval/149",
+          "HumanEval/18",
+          "HumanEval/26",
+          "HumanEval/38",
+          "HumanEval/46",
+          "HumanEval/47",
+          "HumanEval/69",
+          "HumanEval/99"
+        ],
+        "paired_p": 1
+      },
+      "base": {
+        "passes": 253,
+        "gained": [
+          "Mbpp/100",
+          "Mbpp/102",
+          "Mbpp/109",
+          "Mbpp/12",
+          "Mbpp/131",
+          "Mbpp/137",
+          "Mbpp/141",
+          "Mbpp/162",
+          "Mbpp/274",
+          "Mbpp/290",
+          "Mbpp/301",
+          "Mbpp/390",
+          "Mbpp/392",
+          "Mbpp/397",
+          "Mbpp/409",
+          "Mbpp/420",
+          "Mbpp/439",
+          "Mbpp/446",
+          "Mbpp/453",
+          "Mbpp/455",
+          "Mbpp/477",
+          "Mbpp/564",
+          "Mbpp/586",
+          "Mbpp/64",
+          "Mbpp/744",
+          "Mbpp/777",
+          "Mbpp/787",
+          "Mbpp/805",
+          "Mbpp/9",
+          "Mbpp/92"
+        ],
+        "lost": [
+          "Mbpp/119",
+          "Mbpp/123",
+          "Mbpp/126",
+          "Mbpp/128",
+          "Mbpp/226",
+          "Mbpp/239",
+          "Mbpp/240",
+          "Mbpp/247",
+          "Mbpp/251",
+          "Mbpp/252",
+          "Mbpp/262",
+          "Mbpp/272",
+          "Mbpp/285",
+          "Mbpp/296",
+          "Mbpp/389",
+          "Mbpp/413",
+          "Mbpp/424",
+          "Mbpp/475",
+          "Mbpp/560",
+          "Mbpp/563",
+          "Mbpp/572",
+          "Mbpp/6",
+          "Mbpp/604",
+          "Mbpp/612",
+          "Mbpp/619",
+          "Mbpp/731",
+          "Mbpp/740",
+          "Mbpp/752",
+          "Mbpp/785",
+          "Mbpp/791",
+          "Mbpp/91"
+        ],
+        "paired_p": 1
+      },
+      "plus": {
+        "passes": 215,
+        "gained": [
+          "Mbpp/100",
+          "Mbpp/116",
+          "Mbpp/12",
+          "Mbpp/131",
+          "Mbpp/135",
+          "Mbpp/141",
+          "Mbpp/162",
+          "Mbpp/171",
+          "Mbpp/223",
+          "Mbpp/227",
+          "Mbpp/274",
+          "Mbpp/283",
+          "Mbpp/290",
+          "Mbpp/301",
+          "Mbpp/390",
+          "Mbpp/392",
+          "Mbpp/397",
+          "Mbpp/409",
+          "Mbpp/420",
+          "Mbpp/439",
+          "Mbpp/446",
+          "Mbpp/453",
+          "Mbpp/458",
+          "Mbpp/470",
+          "Mbpp/477",
+          "Mbpp/586",
+          "Mbpp/607",
+          "Mbpp/611",
+          "Mbpp/633",
+          "Mbpp/64",
+          "Mbpp/68",
+          "Mbpp/744",
+          "Mbpp/753",
+          "Mbpp/757",
+          "Mbpp/777",
+          "Mbpp/787",
+          "Mbpp/805",
+          "Mbpp/9",
+          "Mbpp/93"
+        ],
+        "lost": [
+          "Mbpp/123",
+          "Mbpp/126",
+          "Mbpp/128",
+          "Mbpp/14",
+          "Mbpp/142",
+          "Mbpp/145",
+          "Mbpp/226",
+          "Mbpp/239",
+          "Mbpp/240",
+          "Mbpp/247",
+          "Mbpp/251",
+          "Mbpp/252",
+          "Mbpp/262",
+          "Mbpp/272",
+          "Mbpp/285",
+          "Mbpp/292",
+          "Mbpp/296",
+          "Mbpp/389",
+          "Mbpp/413",
+          "Mbpp/418",
+          "Mbpp/424",
+          "Mbpp/475",
+          "Mbpp/558",
+          "Mbpp/560",
+          "Mbpp/572",
+          "Mbpp/6",
+          "Mbpp/604",
+          "Mbpp/612",
+          "Mbpp/619",
+          "Mbpp/731",
+          "Mbpp/740",
+          "Mbpp/752",
+          "Mbpp/762",
+          "Mbpp/791",
+          "Mbpp/91"
+        ],
+        "paired_p": 0.7275
+      },
+      "shown": {
+        "passes": 267,
+        "gained": [
+          "Mbpp/102",
+          "Mbpp/12",
+          "Mbpp/137",
+          "Mbpp/138",
+          "Mbpp/141",
+          "Mbpp/16",
+          "Mbpp/162",
+          "Mbpp/274",
+          "Mbpp/290",
+          "Mbpp/301",
+          "Mbpp/390",
+          "Mbpp/392",
+          "Mbpp/397",
+          "Mbpp/409",
+          "Mbpp/439",
+          "Mbpp/446",
+          "Mbpp/453",
+          "Mbpp/564",
+          "Mbpp/586",
+          "Mbpp/608",
+          "Mbpp/64",
+          "Mbpp/67",
+          "Mbpp/737",
+          "Mbpp/74",
+          "Mbpp/744",
+          "Mbpp/777",
+          "Mbpp/805",
+          "Mbpp/89",
+          "Mbpp/92"
+        ],
+        "lost": [
+          "Mbpp/119",
+          "Mbpp/123",
+          "Mbpp/126",
+          "Mbpp/128",
+          "Mbpp/226",
+          "Mbpp/239",
+          "Mbpp/240",
+          "Mbpp/247",
+          "Mbpp/251",
+          "Mbpp/252",
+          "Mbpp/262",
+          "Mbpp/272",
+          "Mbpp/296",
+          "Mbpp/389",
+          "Mbpp/398",
+          "Mbpp/413",
+          "Mbpp/424",
+          "Mbpp/432",
+          "Mbpp/475",
+          "Mbpp/560",
+          "Mbpp/563",
+          "Mbpp/572",
+          "Mbpp/604",
+          "Mbpp/612",
+          "Mbpp/619",
+          "Mbpp/631",
+          "Mbpp/72",
+          "Mbpp/731",
+          "Mbpp/740",
+          "Mbpp/752",
+          "Mbpp/759",
+          "Mbpp/785",
+          "Mbpp/791",
+          "Mbpp/91"
+        ],
+        "paired_p": 0.6147
+      }
+    },
+    "vs_2004": {
+      "he": {
+        "passes": 95,
+        "gained": [
+          "HumanEval/40"
+        ],
+        "lost": [
+          "HumanEval/149",
+          "HumanEval/38",
+          "HumanEval/99"
+        ],
+        "paired_p": 0.625
+      },
+      "base": {
+        "passes": 253,
+        "gained": [
+          "Mbpp/409",
+          "Mbpp/771"
+        ],
+        "lost": [],
+        "paired_p": 0.5
+      },
+      "plus": {
+        "passes": 215,
+        "gained": [
+          "Mbpp/409"
+        ],
+        "lost": [],
+        "paired_p": 1
+      },
+      "shown": {
+        "passes": 267,
+        "gained": [
+          "Mbpp/409",
+          "Mbpp/771"
+        ],
+        "lost": [],
+        "paired_p": 0.5
+      }
+    },
+    "vs_3000": {
+      "he": {
+        "passes": 95,
+        "gained": [],
+        "lost": [],
+        "paired_p": 1
+      },
+      "base": {
+        "passes": 253,
+        "gained": [
+          "Mbpp/131",
+          "Mbpp/409"
+        ],
+        "lost": [],
+        "paired_p": 0.5
+      },
+      "plus": {
+        "passes": 215,
+        "gained": [
+          "Mbpp/131",
+          "Mbpp/409"
+        ],
+        "lost": [],
+        "paired_p": 0.5
+      },
+      "shown": {
+        "passes": 267,
+        "gained": [
+          "Mbpp/409"
+        ],
+        "lost": [
+          "Mbpp/398"
+        ],
+        "paired_p": 1
+      }
+    },
+    "general": {
+      "wt2_2048": 13.983,
+      "wt2_4096": 14.584,
+      "wt2_8192": 13.819,
+      "wt2_16384": 13.729,
+      "gsm8k_4shot_300": {
+        "n": 300,
+        "acc": 0.4333,
+        "correct": 130,
+        "format_rate": 0.9633
+      },
+      "arc_challenge_test": {
+        "n": 1172,
+        "acc": 0.2986,
+        "acc_norm": 0.3345
+      },
+      "boolq_val": {
+        "n": 3270,
+        "acc": 0.6352,
+        "acc_norm": 0.622
+      },
+      "mmlu_0shot_all": {
+        "n": 14042,
+        "acc": 0.2707,
+        "by_category": {
+          "Humanities": 0.2718,
+          "Other": 0.2977,
+          "STEM": 0.2664,
+          "Social_Sciences": 0.246
+        }
+      }
+    },
+    "plus_outcomes_among_common_base": [
+      {
+        "passed": 182,
+        "AssertionError": 30,
+        "ValueError": 6,
+        "IndexError": 4,
+        "TypeError": 3
+      },
+      {
+        "passed": 194,
+        "AssertionError": 25,
+        "TypeError": 3,
+        "IndexError": 2,
+        "ValueError": 1
+      }
+    ],
+    "shown_among_base_failures": 14,
+    "failed_shown_among_base_passes": [],
+    "failed_shown_among_base_losses": 29,
+    "plus_among_common_base": [
+      182,
+      194
+    ],
+    "common_base": 225,
+    "mbpp_errors": {
+      "AssertionError": 99,
+      "KeyError": 6,
+      "TypeError": 11,
+      "NameError": 4,
+      "IndexError": 1,
+      "ValueError": 3,
+      "ZeroDivisionError": 1
+    },
+    "he_errors": {
+      "AssertionError": 55,
+      "NameError": 9,
+      "ValueError": 3,
+      "RecursionError": 1,
+      "IndexError": 1
+    },
+    "mbpp_style": {
+      "avg_doc_chars": 145.9,
+      "google_doc_rate": 0.3042,
+      "defensive_raise_rate": 0.0,
+      "sanitized_empty_count": 6,
+      "avg_code_lines": 10.3
+    },
+    "capped_mbpp": 8,
+    "capped_he": 19,
+    "checkpoint_pth_sha256": "2bd64881b58345e01e7b57e3310e0741ea6df887ddc63692b6ba69741cfb7056"
+  }
+}

@@ -8,7 +8,9 @@ from .multi_tensor import parameter_pointer
 
 
 def hidden_matrix(name, shape):
-    return len(shape) == 2 and 'embed_tokens' not in (name or '') and 'lm_head' not in (name or '')
+    n = name or ''
+    return (len(shape) == 2 and 'embed_tokens' not in n and 'lm_head' not in n
+            and '.mlp.gate.' not in n and not n.endswith('mlp.gate.weight'))
 
 
 @triton.jit
@@ -124,9 +126,16 @@ class MuonPlan:
 
     def step(self, parameters, lr, scale):
         opt=self.opt;e=opt.e;b=e.backend
+        routed_scale=float(getattr(opt,'moe_routed_lr_scale',1.))
         buckets={}
-        for p in parameters:buckets.setdefault(p.shape,[]).append(p)
-        for shape,params in buckets.items():
+        for p in parameters:
+            is_routed=routed_scale!=1. and '.mlp.experts.' in (p.name or '')
+            buckets.setdefault((p.shape,is_routed),[]).append(p)
+        for (shape,is_routed),params in buckets.items():
+            eff_lr=lr*routed_scale if is_routed else lr
+            if eff_lr==0.:
+                for p in params:opt.state[p]['step']+=1
+                continue
             size=self.chunk_size(params[0])
             for begin in range(0,len(params),size):
                 chunk=params[begin:begin+size]
@@ -162,8 +171,8 @@ class MuonPlan:
                     next_x=self.gemm(polynomial,x,x,m,k,m,(m*m,m,1),(m*k,k,1),beta=3.4445)
                     x=next_x
                     b.release_since(mark,keep=(x,))
-                alpha=-lr*.2*math.sqrt(max(shape))
-                b.launch(apply_tiled if tiled else apply,grid,(table,x,Scalar(1.-lr*opt.weight_decay),Scalar(alpha)),ROWS=r,COLS=c)
+                alpha=-eff_lr*.2*math.sqrt(max(shape))
+                b.launch(apply_tiled if tiled else apply,grid,(table,x,Scalar(1.-eff_lr*opt.weight_decay),Scalar(alpha)),ROWS=r,COLS=c)
                 b.release_since(mark)
                 for p in chunk:opt.state[p]['step']+=1
 

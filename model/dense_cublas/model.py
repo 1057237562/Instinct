@@ -15,6 +15,7 @@ def configuration(values):
         rms_norm_eps=1e-6, rope_theta=1e6, max_position_embeddings=32768,
         tie_word_embeddings=True, freeze_embeddings=False, model_architecture='standard', use_moe=False,
         num_experts=4, num_experts_per_tok=1, norm_topk_prob=True, router_aux_loss_coef=5e-4,
+        shared_intermediate_size=0,
         flash_attn=True, use_grad_checkpoint=0, early_exit_layers=[], early_exit_loss_weight=.3,
         full_attention_interval=4, linear_conv_kernel_dim=4, linear_key_head_dim=128,
         linear_value_head_dim=128, linear_num_key_heads=4, linear_num_value_heads=8,
@@ -139,6 +140,8 @@ class Model:
             if c['use_moe']:
                 self._parameter(p + 'mlp.gate.weight', (c['num_experts'], h))
                 for j in range(c['num_experts']): self._ffn_parameters(p + f'mlp.experts.{j}.', c['moe_intermediate_size'])
+                if int(c.get('shared_intermediate_size', 0) or 0) > 0:
+                    self._ffn_parameters(p + 'mlp.shared_expert.', int(c['shared_intermediate_size']))
             else: self._ffn_parameters(p + 'mlp.', c['intermediate_size'])
         self._parameter('model.norm.weight', (h,), ones=True)
         if c['tie_word_embeddings']: self.params['lm_head.weight'] = self.params['model.embed_tokens.weight']
@@ -358,9 +361,11 @@ class Model:
         weights = scores * selected
         if c['norm_topk_prob']: weights = weights / (weights.sum(-1,True)+1.e-20)
         from .grouped import feed_forward
-        out = feed_forward(self,flat,weights,selected,p)
+        out = feed_forward(self,flat,weights,selected,p).reshape(*x.shape).cast(x.dtype)
+        if int(c.get('shared_intermediate_size', 0) or 0) > 0:
+            out = out + self.ffn(x, p + 'shared_expert.')
         aux = (selected.mean(0)*scores.mean(0)).sum()*c['num_experts']*c['router_aux_loss_coef'] if self.training else e.full((1,),0.)
-        return out.reshape(*x.shape).cast(x.dtype),aux
+        return out,aux
 
     def ckpt5_hybrid_count(self):
         n = self.config['num_hidden_layers']

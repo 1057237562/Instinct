@@ -185,14 +185,17 @@ def chunked_token_logps(
     else:
         feed_ids = input_ids
     use_cuda_amp = input_ids.device.type == "cuda"
+    valid_mask = torch.arange(padded_len, device=input_ids.device).unsqueeze(0) < orig_len
     with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=use_cuda_amp):
-        hidden, _, _ = model.model(input_ids=feed_ids, use_cache=False)
+        hidden, _, moe_aux = model.model(input_ids=feed_ids, use_cache=False, token_mask=valid_mask)
     comp_hidden = hidden[:, prompt_len - 1 : orig_len - 1, :]  # [B, comp_len, H]
     comp_targets = input_ids[:, prompt_len:orig_len]           # [B, comp_len]
     assert comp_hidden.shape[1] == comp_len
-    return _chunked_lm_head_logps_and_ent(
+    lp, ent = _chunked_lm_head_logps_and_ent(
         comp_hidden, comp_targets, model.lm_head.weight, chunk_size=chunk_size, need_ent_grad=need_ent_grad
     )
+    model._last_chunked_moe_aux = moe_aux
+    return lp, ent
 
 
 def pack_trajectories(
@@ -347,7 +350,7 @@ def packed_dapo_block_backward(
     use_cuda_amp = torch.device(device).type == "cuda"
     active_trunk = model.model if trunk is None else trunk
     with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=use_cuda_amp):
-        hidden, _, _ = active_trunk(input_ids=feed_ids, sequence_ids=seq_ids, use_cache=False)
+        hidden, _, moe_aux = active_trunk(input_ids=feed_ids, sequence_ids=seq_ids, use_cache=False)
 
     pos_indices: list[int] = []
     tgt_indices: list[int] = []
@@ -389,6 +392,10 @@ def packed_dapo_block_backward(
     if need_ent_grad:
         tok_loss = tok_loss - float(entropy_coef) * ent
     block_loss = tok_loss.sum() / denom
+    if (getattr(model.config, "use_moe", False) and moe_aux is not None
+            and float(getattr(model.config, "router_aux_loss_coef", 0.0) or 0.0) > 0.0):
+        block_comp_tokens = sum(c_len for _, _, c_len, _, _ in spans)
+        block_loss = block_loss + moe_aux.float() * (float(block_comp_tokens) / float(denom))
     block_loss.backward()
 
     # Single GPU->CPU sync per block instead of 2x per trajectory
@@ -1005,6 +1012,10 @@ def _run_policy_update(
                     if need_ent_grad:
                         tok_loss = tok_loss - float(entropy_coef) * ent
                     scaled_loss = tok_loss.sum() / max(mb_comp_tokens, 1)
+                    moe_aux = getattr(model, "_last_chunked_moe_aux", None)
+                    if (getattr(model.config, "use_moe", False) and moe_aux is not None
+                            and float(getattr(model.config, "router_aux_loss_coef", 0.0) or 0.0) > 0.0):
+                        scaled_loss = scaled_loss + moe_aux.float() * (float(len(c_ids)) / float(max(mb_comp_tokens, 1)))
                     scaled_loss.backward()
                     mb_loss += float(scaled_loss.detach().item())
                     mb_ent += float(ent.detach().sum().item()) / max(mb_comp_tokens, 1)
@@ -1087,6 +1098,12 @@ def main():
     ap.add_argument("--length_norm_neg", type=int, default=0, help="Normalize per-trajectory negative advantage by completion length so long failed attempts do not receive disproportionate length-compressing negative mass")
     ap.add_argument("--pass_len_bonus", type=float, default=0.0, help="Correctness-first within-group length bonus amplitude among >=2 clean passing rollouts of the same problem (0 disables; never penalizes lone Hard passes)")
     ap.add_argument("--length_norm_pos", type=int, default=0, help="Mild sqrt length balance across positive passing trajectories of the same problem so rambling passes do not drown out concise passes")
+    ap.add_argument("--optimizer", choices=["muon", "adamw"], default="muon", help="Optimizer: muon (default BatchedMuon) or adamw")
+    ap.add_argument("--weight_decay", type=float, default=0.0, help="Optimizer weight decay (default 0.0)")
+    ap.add_argument("--fp32_master_weights", type=int, default=0, help="Keep lossless CPU FP32 master weights & optimizer states while running live CUDA model in BF16 IEEE RTN (eliminates BatchedMuon BF16 truncation-toward-zero shock)")
+    ap.add_argument("--train_policy", default="full", help="Named trainability policy from trainer.moe_trainability (e.g. full, moe_pilot_down_only, moe_pilot_down_and_router, dense_control_down_only, routed_all)")
+    ap.add_argument("--router_lr", type=float, default=None, help="Independent LR for mlp.gate.weight")
+    ap.add_argument("--routed_lr_scale", type=float, default=1.0, help="Optional LR scale for routed MoE params")
     args = ap.parse_args()
 
     random.seed(args.seed)
@@ -1115,14 +1132,26 @@ def main():
     _load_state_dict_checked(model, sd, source=str(args.init_weights))
     print(f"[RLVR Init] Loaded {args.init_weights} (strict parity verified)", flush=True)
     model = model.to(device="cuda")
-    os.environ.setdefault("INSTINCT_MUON_BACKEND", "batched")
-    os.environ.setdefault("INSTINCT_MUON_MANTISSA", "1")
-    os.environ.setdefault("INSTINCT_MUON_MOMENTUM_DTYPE", "bf16")
-    os.environ.setdefault("INSTINCT_MUON_FUSED_UPDATES", "auto")
-    os.environ.setdefault("INSTINCT_MUON_NS_BACKEND", "auto")
+    use_fp32_master = bool(args.fp32_master_weights)
+    if args.optimizer == "muon" and not use_fp32_master:
+        os.environ.setdefault("INSTINCT_MUON_BACKEND", "batched")
+        os.environ.setdefault("INSTINCT_MUON_MANTISSA", "1")
+        os.environ.setdefault("INSTINCT_MUON_MOMENTUM_DTYPE", "bf16")
+        os.environ.setdefault("INSTINCT_MUON_FUSED_UPDATES", "auto")
+        os.environ.setdefault("INSTINCT_MUON_NS_BACKEND", "auto")
+    else:
+        os.environ["INSTINCT_MUON_MANTISSA"] = "0"
     os.environ.setdefault("INSTINCT_FLEX_AUTOTUNE", "0")
-    # Cast hidden 2D matrices to BF16 while keeping embeddings/norms FP32 for BatchedMuon mantissa
+    # Cast hidden 2D matrices to BF16 while keeping embeddings/norms FP32
     cast_training_parameters(model, "bf16")
+    if getattr(args, "train_policy", "full") != "full":
+        from trainer.moe_trainability import apply_train_policy
+        pinfo = apply_train_policy(model, args.train_policy, router_active=True)
+        print(
+            f"[RLVR Policy] policy={args.train_policy} trainable={pinfo['trainable_params']:,} "
+            f"({pinfo['trainable_tensors']} tensors, frozen={pinfo['frozen_tensors']})",
+            flush=True,
+        )
 
     # Enable fused inference RMSNorm/SwiGLU/QKNormRoPE+AddNorm kernels + fused QKV/GateUp/Embed decode buffers
     optimize_inference(model, "auto")
@@ -1131,14 +1160,38 @@ def main():
     if not args.continuous_rollouts:
         install_mxfp8_cache(model, args.max_total_len, args.max_total_len, free_ratio=0.92)
 
-    optimizer = build_optimizer(
-        model.named_parameters(),
-        lr=args.lr,
-        optimizer="muon",
-        use_mantissa=True,
-        momentum_dtype="bf16",
-        weight_decay=0.0,
-    )
+    if use_fp32_master:
+        from trainer.train_opd import FP32MasterWeightOptimizer
+        optimizer = FP32MasterWeightOptimizer(
+            model,
+            lr=args.lr,
+            optimizer=args.optimizer,
+            weight_decay=args.weight_decay,
+            router_lr=getattr(args, "router_lr", None),
+            routed_lr_scale=float(getattr(args, "routed_lr_scale", 1.0)),
+        )
+        master_gb = sum(mp.numel() * 4 for _, _, mp in optimizer._pairs) / (1024 ** 3)
+        print(
+            f"[RLVR Opt] FP32 CPU master weights active ({len(optimizer._pairs)} params, "
+            f"{master_gb:.2f} GiB host RAM; live CUDA weights in bf16 IEEE RTN, opt={args.optimizer})",
+            flush=True,
+        )
+    elif args.optimizer == "muon":
+        optimizer = build_optimizer(
+            model.named_parameters(),
+            lr=args.lr,
+            optimizer="muon",
+            use_mantissa=True,
+            momentum_dtype="bf16",
+            weight_decay=args.weight_decay,
+        )
+    else:
+        optimizer = build_optimizer(
+            model.named_parameters(),
+            lr=args.lr,
+            optimizer=args.optimizer,
+            weight_decay=args.weight_decay,
+        )
 
     diffs = {d.strip().lower() for d in args.difficulties.split(",") if d.strip()}
     if "all" in diffs or "*" in diffs:
@@ -1170,8 +1223,8 @@ def main():
     if args.from_resume and resume_path.exists():
         ck = torch.load(resume_path, map_location="cpu", weights_only=False)
         _load_state_dict_checked(model, ck["model"], source=str(resume_path))
-        refresh_fused_decode_projections(model)
         optimizer.load_state_dict(ck["optimizer"])
+        refresh_fused_decode_projections(model)
         start_step = int(ck["step"]) + 1
         total_verified_saved = int(ck.get("total_verified_saved", 0))
         if ck.get("rng_state") is not None:

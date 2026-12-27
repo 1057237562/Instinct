@@ -16,6 +16,17 @@ EXCLUDED = frozenset(('use_compile', 'compile_mode'))
 HF_METADATA_FIELDS = frozenset((
     'architectures', 'bos_token_id', 'eos_token_id', 'initializer_range',
     'model_type', 'pad_token_id', 'param_dtype', 'kv_cache_dtype',
+    'transformers_version', 'output_hidden_states', 'return_dict', 'dtype',
+    'chunk_size_feed_forward', 'is_encoder_decoder', 'id2label', 'label2id',
+    'problem_type', '_name_or_path', 'rope_parameters', 'output_attentions',
+    'use_qk_norm', 'hc_mult', 'hc_sinkhorn_iters', 'hc_eps', 'mhc_init_std',
+    'attnres_variant', 'attnres_block_size',
+))
+OPTIONAL_MODEL_FIELDS = frozenset((
+    'shared_intermediate_size',
+    'moe_layer_indices',
+    'residual_ffn_intermediate_size',
+    'residual_ffn_layer_indices',
 ))
 
 # Every exported model field must have an owner. Tests check this against the
@@ -152,7 +163,7 @@ class WebUIRequest:
         if not isinstance(model, dict) or (training is not None and not isinstance(training, dict)):
             raise ValueError('model and training must be JSON objects')
         model, training = deepcopy(model), deepcopy(training or {})
-        unknown = (set(model) - _keys(MODEL_FIELDS) - HF_METADATA_FIELDS - EXCLUDED) | (set(training) - _keys(TRAINING_FIELDS) - EXCLUDED)
+        unknown = (set(model) - _keys(MODEL_FIELDS) - HF_METADATA_FIELDS - OPTIONAL_MODEL_FIELDS - EXCLUDED) | (set(training) - _keys(TRAINING_FIELDS) - EXCLUDED)
         if unknown:
             raise ValueError('unknown WebUI fields: ' + ', '.join(sorted(unknown)))
         excluded = {}
@@ -217,6 +228,15 @@ class WebUIRequest:
             _positive(model, ('num_experts', 'num_experts_per_tok', 'moe_intermediate_size'))
             if model.get('num_experts_per_tok', 1) > model.get('num_experts', 4):
                 raise ValueError('num_experts_per_tok exceeds num_experts')
+        if 'shared_intermediate_size' in model and (
+                type(model['shared_intermediate_size']) is not int or model['shared_intermediate_size'] < 0):
+            raise ValueError('shared_intermediate_size must be a nonnegative integer')
+        if 'residual_ffn_intermediate_size' in model and (
+                type(model['residual_ffn_intermediate_size']) is not int or model['residual_ffn_intermediate_size'] < 0):
+            raise ValueError('residual_ffn_intermediate_size must be a nonnegative integer')
+        for key in ('moe_layer_indices', 'residual_ffn_layer_indices'):
+            if model.get(key) is not None:
+                _layer_list(model, key)
         if model['model_architecture'] == 'moe': model['use_moe'] = True
         if 'q_threshold' in model and not 0 <= model['q_threshold'] <= 1:
             raise ValueError('q_threshold must be in [0, 1]')

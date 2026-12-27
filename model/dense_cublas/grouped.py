@@ -92,7 +92,10 @@ def grouped_mm(X,W,Y,Offsets,XS,WS,FP8:tl.constexpr,N:tl.constexpr,K:tl.constexp
             if TRANSPOSE_W:ptr=W+expert*K*N+k[:,None]*N+col[None,:]
             else:ptr=W+expert*N*K+col[None,:]*K+k[:,None]
             b=tl.load(ptr,(k[:,None]<K)&(col[None,:]<N),0.)
-            acc+=tl.dot(a,b,input_precision='ieee')
+            if X.dtype.element_ty==tl.float32:
+                acc+=tl.dot(a,b,input_precision='ieee')
+            else:
+                acc=tl.dot(a,b,acc)
         if FP8:acc=acc/(tl.load(XS+expert)*tl.load(WS+expert))
         tl.store(Y+row[:,None]*N+col[None,:],acc,(row[:,None]<end)&(col[None,:]<N))
 
@@ -106,7 +109,10 @@ def grouped_dw(X,DY,DW,Offsets,XS,DS,FP8:tl.constexpr,N:tl.constexpr,K:tl.conste
         row=begin+block*BT+tl.arange(0,BT)
         a=tl.load(DY+row[None,:]*N+n[:,None],(row[None,:]<end)&(n[:,None]<N),0.)
         b=tl.load(X+row[:,None]*K+k[None,:],(row[:,None]<end)&(k[None,:]<K),0.)
-        acc+=tl.dot(a,b,input_precision='ieee')
+        if X.dtype.element_ty==tl.float32:
+            acc+=tl.dot(a,b,input_precision='ieee')
+        else:
+            acc=tl.dot(a,b,acc)
     if FP8:acc=acc/(tl.load(XS+expert)*tl.load(DS+expert))
     tl.store(DW+expert*N*K+n[:,None]*K+k[None,:],acc,(n[:,None]<N)&(k[None,:]<K))
 
@@ -144,14 +150,17 @@ def linear(e,x,weight,offsets,max_tokens,weight_dtype=None):
         return quant,scale
     qx,sx=quantize(x.data,k,max_tokens);qw,sw=quantize(w.data,k,n,True)
     wide=x.dtype in ('bf16','fp16') and min(max_tokens,n,k)>=64
-    bm,bn=(64,64) if wide else (16,32)
-    e.backend.launch(grouped_mm,(triton.cdiv(max_tokens,bm),triton.cdiv(n,bn),experts),(qx,qw,out,offsets,sx,sw),N=n,K=k,FP8=fp8,BM=bm,BN=bn)
+    bm,bn,bk=(64,64,32) if wide else (16,32,32)
+    if wide and hasattr(e.backend,'kernel_options'):
+        e.backend.kernel_options.setdefault('model.dense_cublas.grouped.grouped_mm',{'num_warps':4,'num_stages':3})
+        e.backend.kernel_options.setdefault('model.dense_cublas.grouped.grouped_dw',{'num_warps':4,'num_stages':3})
+    e.backend.launch(grouped_mm,(triton.cdiv(max_tokens,bm),triton.cdiv(n,bn),experts),(qx,qw,out,offsets,sx,sw),N=n,K=k,FP8=fp8,BM=bm,BN=bn,BK=bk)
     def backward(g):
         dy=e.ops.cast(g,x.dtype);qdy,sdy=quantize(dy,n,max_tokens,gradient=True)
         dx=e.backend.empty(x.shape,x.dtype);dw=e.backend.empty(weight.shape,weight_dtype)
-        e.backend.launch(grouped_mm,(triton.cdiv(max_tokens,bm),triton.cdiv(k,bn),experts),(qdy,qw,dx,offsets,sdy,sw),N=k,K=n,TRANSPOSE_W=True,FP8=fp8,BM=bm,BN=bn)
-        wn,wk=(32,64) if wide else (16,32)
-        e.backend.launch(grouped_dw,(triton.cdiv(n,wn),triton.cdiv(k,wk),experts),(qx,qdy,dw,offsets,sx,sdy),N=n,K=k,FP8=fp8,BN=wn,BK=wk)
+        e.backend.launch(grouped_mm,(triton.cdiv(max_tokens,bm),triton.cdiv(k,bn),experts),(qdy,qw,dx,offsets,sdy,sw),N=k,K=n,TRANSPOSE_W=True,FP8=fp8,BM=bm,BN=bn,BK=bk)
+        wn,wk,wt=(64,64,32) if wide else (16,32,32)
+        e.backend.launch(grouped_dw,(triton.cdiv(n,wn),triton.cdiv(k,wk),experts),(qx,qdy,dw,offsets,sx,sdy),N=n,K=k,FP8=fp8,BN=wn,BK=wk,BT=wt)
         return dx,dw
     return e._node(out,(x,weight),backward)
 

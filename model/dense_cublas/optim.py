@@ -38,6 +38,11 @@ def _is_embed_param(parameter):
     return 'embed_tokens' in name or 'lm_head' in name
 
 
+def _is_moe_routed_param(parameter):
+    name=parameter.name or ''
+    return '.mlp.experts.' in name or '.mlp.gate.' in name or name.endswith('mlp.gate.weight')
+
+
 def _no_weight_decay(parameter):
     return len(parameter.shape)<2 or _is_embed_param(parameter)
 
@@ -57,15 +62,18 @@ class Optimizer:
     def __init__(self,engine,parameters,kind='adamw',lr=5e-4,weight_decay=.01,grad_clip=1.,
                  betas=(.9,.95),eps=1e-8,loss_scaling=False,momentum=.95,ns_steps=5,
                  muon_mantissa=False,muon_momentum_dtype='fp32',muon_batch_size=16,muon_workspace_mb=512,
-                 embed_cpu_offload=False,adam_embed_lr_scale=1.):
+                 embed_cpu_offload=False,adam_embed_lr_scale=1.,moe_routed_lr_scale=1.):
         if kind not in ('adamw','adafactor','muon'): raise ValueError('unknown optimizer')
         self.e,self.parameters,self.kind=engine,list(parameters),kind
         self.muon_mantissa=bool(muon_mantissa);self.muon_momentum_dtype=muon_momentum_dtype
         self.muon_batch_size=muon_batch_size;self.muon_workspace_mb=muon_workspace_mb
         self.embed_cpu_offload=bool(embed_cpu_offload)
         self.adam_embed_lr_scale=float(adam_embed_lr_scale)
+        self.moe_routed_lr_scale=float(moe_routed_lr_scale)
         if not (math.isfinite(self.adam_embed_lr_scale) and self.adam_embed_lr_scale>=0.):
             raise ValueError('adam_embed_lr_scale must be finite and >= 0')
+        if not (math.isfinite(self.moe_routed_lr_scale) and self.moe_routed_lr_scale>=0.):
+            raise ValueError('moe_routed_lr_scale must be finite and >= 0')
         if self.muon_mantissa and kind != 'muon':raise ValueError('mantissa requires Muon')
         if muon_momentum_dtype not in ('fp32','bf16') or (muon_momentum_dtype=='bf16' and not self.muon_mantissa):
             raise ValueError('BF16 momentum requires Muon mantissa')
@@ -78,6 +86,8 @@ class Optimizer:
         self.growth_factor,self.backoff_factor,self.growth_interval=2.,.5,2000
         self.param_options,self.scheduler={},None
         self.distributed=None
+        self._pending_alignment_damp=None
+        self.last_hotswap_alignment=None
         self.present=set();self.state={};self.gradients={};self.cpu_offload=set()
         for p in self.parameters:
             split=self.muon_mantissa and hidden_matrix(p.name,p.shape)
@@ -123,7 +133,11 @@ class Optimizer:
         return 0. if _no_weight_decay(parameter) else self.weight_decay
 
     def _param_adam_lr_scale(self,parameter):
-        return self.adam_embed_lr_scale if _is_embed_param(parameter) else 1.
+        if _is_embed_param(parameter):
+            return self.adam_embed_lr_scale
+        if self.moe_routed_lr_scale!=1. and _is_moe_routed_param(parameter):
+            return self.moe_routed_lr_scale
+        return 1.
 
     def backward(self,loss):
         def consume(parameter,gradient):
@@ -151,6 +165,112 @@ class Optimizer:
             self.e.backend.launch(tk.fill,(triton.cdiv(g.size,256),),(g.data,Scalar(0.)),N=g.size)
         self.present.clear();self.accumulated=0
 
+    def damp_momentum(self,gamma_muon,gamma_adam_m=None):
+        """Scale first-order momentum buffers only; preserve AdamW v, Muon mantissa, and step."""
+        g_muon=float(gamma_muon)
+        g_adam=g_muon if gamma_adam_m is None else float(gamma_adam_m)
+        if not (math.isfinite(g_muon) and 0.<=g_muon<=1.) or not (math.isfinite(g_adam) and 0.<=g_adam<=1.):
+            raise ValueError('momentum damping factors must be finite and in [0, 1]')
+        self._pending_alignment_damp=None
+        e=self.e;b=e.backend
+        muon_count=adam_count=0
+        for p,state in self.state.items():
+            if 'momentum' in state:
+                buf=state['momentum']
+                if g_muon==0.:
+                    b.launch(tk.fill,(triton.cdiv(buf.size,256),),(buf.data,Scalar(0.)),N=buf.size)
+                elif g_muon<1.:
+                    b.launch(tk.binary_scalar,(triton.cdiv(buf.size,256),),(buf.data,buf.data,Scalar(g_muon)),N=buf.size,OP='mul')
+                muon_count+=1
+            elif 'm' in state:
+                if p in self.cpu_offload:
+                    if g_adam==0.:state['m'].fill(0.)
+                    elif g_adam<1.:state['m']*=np.float32(g_adam)
+                else:
+                    buf=state['m']
+                    if g_adam==0.:
+                        b.launch(tk.fill,(triton.cdiv(buf.size,256),),(buf.data,Scalar(0.)),N=buf.size)
+                    elif g_adam<1.:
+                        b.launch(tk.binary_scalar,(triton.cdiv(buf.size,256),),(buf.data,buf.data,Scalar(g_adam)),N=buf.size,OP='mul')
+                adam_count+=1
+        return {'gamma_muon':g_muon,'gamma_adam_m':g_adam,'muon_damped':muon_count,'adam_damped':adam_count}
+
+    def arm_alignment_damp(self,*,min_gamma=0.,ref_cos=.25,nesterov_compensate=True,damp_adam_m=False):
+        """Arm one-shot cosine-alignment damping before the next optimizer update.
+
+        By default (Muon active), damps only Muon first-order momentum with Nesterov
+        beta^2 compensation down to ``min_gamma=0.0`` while preserving AdamW ``m``/``v``
+        and Muon ``mantissa`` untouched.
+        """
+        mg,rc=float(min_gamma),float(ref_cos)
+        if not (math.isfinite(mg) and 0.<=mg<=1.) or not (math.isfinite(rc) and rc>0.):
+            raise ValueError('invalid alignment damping parameters')
+        self._pending_alignment_damp={
+            'min_gamma':mg,'ref_cos':rc,
+            'nesterov_compensate':bool(nesterov_compensate),
+            'damp_adam_m':bool(damp_adam_m),
+        }
+
+    def _apply_pending_alignment_damp(self,scale):
+        cfg=self._pending_alignment_damp
+        if cfg is None:return None
+        self._pending_alignment_damp=None
+        e=self.e;b=e.backend
+        has_muon=any('momentum' in self.state[p] for p in self.present)
+        dot_sum=g2_sum=m2_sum=0.
+        for p in self.parameters:
+            if p not in self.present:continue
+            state=self.state[p]
+            if has_muon:
+                if 'momentum' not in state:continue
+                buf=state['momentum']
+            else:
+                if 'm' not in state:continue
+                buf=state['m']
+            if p in self.cpu_offload and isinstance(buf,np.ndarray):
+                g_np=e.numpy(self.gradients[p]).astype(np.float64,copy=False)*float(scale)
+                m_np=buf.astype(np.float64,copy=False)
+                dot_sum+=float(np.sum(g_np*m_np))
+                g2_sum+=float(np.sum(g_np*g_np))
+                m2_sum+=float(np.sum(m_np*m_np))
+                continue
+            local=b.mark()
+            n=buf.size;blocks=triton.cdiv(n,1024)
+            od=b.empty((blocks,),'fp32');og=b.empty((blocks,),'fp32');om=b.empty((blocks,),'fp32')
+            b.launch(tk.dot_norm_partials,(blocks,),(self.gradients[p].data,buf.data,od,og,om,Scalar(scale)),N=n,BLOCK=1024)
+            dot_sum+=float(e.item(e.sum_partials(od)))
+            g2_sum+=float(e.item(e.sum_partials(og)))
+            m2_sum+=float(e.item(e.sum_partials(om)))
+            b.release_since(local)
+        denom=math.sqrt(max(g2_sum,0.))*math.sqrt(max(m2_sum,0.))
+        if denom<=1e-24:
+            rho,gamma=1.,1.
+        else:
+            rho=max(-1.,min(1.,dot_sum/(denom+1e-12)))
+            mg,rc=cfg['min_gamma'],cfg['ref_cos']
+            u=min(max(rho/rc,0.),1.)
+            b2=float(self.momentum)*float(self.momentum)
+            if has_muon and cfg.get('nesterov_compensate',True) and 0.<b2<1.:
+                w_min=(b2*mg)/(1.-b2+b2*mg)
+                w_target=w_min+(b2-w_min)*u
+                gamma=((1.-b2)/b2)*(w_target/max(1.-w_target,1e-12))
+                gamma=min(1.,max(mg,gamma))
+            else:
+                gamma=mg+(1.-mg)*u
+        gamma_muon=gamma if has_muon else 1.
+        gamma_adam=gamma if (not has_muon or cfg.get('damp_adam_m',False)) else 1.
+        self.damp_momentum(gamma_muon,gamma_adam)
+        self.last_hotswap_alignment={
+            'rho':float(rho),'gamma':float(gamma),
+            'gamma_muon':float(gamma_muon),'gamma_adam_m':float(gamma_adam),
+        }
+        print(
+            f'[HotSwap Alignment] cos(G_new, M_old)={rho:+.4f} -> damped '
+            f'gamma_muon={gamma_muon:.4f}, gamma_adam_m={gamma_adam:.4f} (v & mantissa preserved)',
+            flush=True,
+        )
+        return self.last_hotswap_alignment
+
     def step(self,lr=None):
         if not self.accumulated:return {'updated':False,'grad_norm':0.}
         if self.distributed:self.distributed.gradients(self)
@@ -160,6 +280,7 @@ class Optimizer:
         bulk=(self.multi_tensor is not None and len(self.present)==len(self.parameters)
               and not self.param_options and not self.scheduler
               and self.adam_embed_lr_scale==1.
+              and self.moe_routed_lr_scale==1.
               and len({self.state[p]['step'] for p in self.parameters})==1)
         with e.no_grad():
             divisor=1./(self.scale*self.accumulated)
@@ -172,6 +293,8 @@ class Optimizer:
                 self.zero_grad();e.backend.release_since(mark)
                 return {'updated':False,'grad_norm':norm,'loss_scale':self.scale}
             scale=divisor*min(1.,self.grad_clip/(norm+1.e-6)) if self.grad_clip>0 else divisor
+            if self._pending_alignment_damp is not None:
+                self._apply_pending_alignment_damp(scale)
             for parameter in self.present:
                 if hasattr(parameter.data,'quant_scale_valid'):parameter.data.quant_scale_valid=False
             if self.muon_plan:
@@ -294,7 +417,7 @@ class Optimizer:
         return {'updated':True,'grad_norm':norm,'loss_scale':self.scale}
 
     def metadata(self):
-        return {k:getattr(self,k) for k in ('kind','lr','weight_decay','grad_clip','betas','eps','momentum','ns_steps','scale','loss_scaling','good_steps','updates','accumulated','growth_factor','backoff_factor','growth_interval','param_options','scheduler','muon_mantissa','muon_momentum_dtype','adam_embed_lr_scale')}
+        return {k:getattr(self,k) for k in ('kind','lr','weight_decay','grad_clip','betas','eps','momentum','ns_steps','scale','loss_scaling','good_steps','updates','accumulated','growth_factor','backoff_factor','growth_interval','param_options','scheduler','muon_mantissa','muon_momentum_dtype','adam_embed_lr_scale','moe_routed_lr_scale')}
 
 
 def cosine_lr(step,total,maximum):

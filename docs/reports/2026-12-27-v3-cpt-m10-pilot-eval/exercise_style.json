@@ -1,0 +1,34 @@
+{
+  "example": {
+    "rows": 19195,
+    "statements": 133608,
+    "one_statement": 3040,
+    "structured": 6258,
+    "tokens": 4423092,
+    "subset_Filter": 8380,
+    "subset_Code_Contests": 222,
+    "subset_Leetcode": 4076,
+    "subset_Prefill": 5119,
+    "subset_Codeforces": 89,
+    "subset_Evol": 552,
+    "subset_Taco": 516,
+    "subset_Apps": 241
+  },
+  "doctest": {
+    "rows": 14039,
+    "statements": 110724,
+    "one_statement": 1231,
+    "structured": 4756,
+    "tokens": 2960706,
+    "subset_Code_Contests": 1677,
+    "subset_Apps": 1390,
+    "subset_Data_Structure": 1247,
+    "subset_Taco": 4292,
+    "subset_Prefill": 1697,
+    "subset_Leetcode": 920,
+    "subset_Evol": 562,
+    "subset_Codeforces": 1587,
+    "subset_Algorithm": 626,
+    "subset_Docs": 41
+  }
+}

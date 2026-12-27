@@ -62,7 +62,15 @@ def _legacy_reference(module, x):
     """Small correctness oracle matching the former per-expert implementation."""
     batch_size, seq_len, hidden_dim = x.shape
     x_flat = x.reshape(-1, hidden_dim)
-    scores = F.softmax(module.gate(x_flat), dim=-1)
+    with torch.amp.autocast(device_type=x_flat.device.type, enabled=False):
+        scores = F.softmax(
+            F.linear(
+                x_flat.float(),
+                module.gate.weight.float(),
+                module.gate.bias.float() if module.gate.bias is not None else None,
+            ),
+            dim=-1,
+        )
     topk_weight, topk_idx = torch.topk(
         scores, k=module.config.num_experts_per_tok, dim=-1, sorted=False
     )

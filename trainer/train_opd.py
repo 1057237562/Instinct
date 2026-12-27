@@ -204,6 +204,9 @@ class FP32MasterWeightOptimizer:
         lr: float,
         optimizer: str = "adamw",
         cpu_threads: int = 24,
+        router_lr: float | None = None,
+        routed_lr_scale: float = 1.0,
+        zero_decay_adapter_down: bool = True,
         **opt_kwargs,
     ) -> None:
         self._pairs: list[tuple[str, torch.nn.Parameter, torch.nn.Parameter]] = []
@@ -218,7 +221,24 @@ class FP32MasterWeightOptimizer:
             self._pairs.append((name, p, mp))
             master_named.append((name, mp))
         self.cpu_threads = max(1, min(int(cpu_threads), os.cpu_count() or 1))
-        self.inner_opt = build_optimizer(master_named, lr=lr, optimizer=optimizer, **opt_kwargs)
+        if optimizer == "adamw" and (router_lr is not None or routed_lr_scale != 1.0 or zero_decay_adapter_down):
+            from trainer.moe_trainability import build_policy_param_groups
+            groups = build_policy_param_groups(
+                master_named,
+                base_lr=lr,
+                weight_decay=float(opt_kwargs.get("weight_decay", 0.01)),
+                router_lr=router_lr,
+                routed_lr_scale=routed_lr_scale,
+                zero_decay_adapter_down=zero_decay_adapter_down,
+            )
+            self.inner_opt = torch.optim.AdamW(
+                groups,
+                lr=lr,
+                betas=opt_kwargs.get("betas", (0.9, 0.95)),
+                eps=float(opt_kwargs.get("eps", 1e-8)),
+            )
+        else:
+            self.inner_opt = build_optimizer(master_named, lr=lr, optimizer=optimizer, **opt_kwargs)
 
     @property
     def param_groups(self):
@@ -234,9 +254,9 @@ class FP32MasterWeightOptimizer:
 
     @torch.no_grad()
     def sync_model_from_master(self) -> None:
-        """Copy exact FP32 master weights to live model via IEEE round-to-nearest-even."""
+        """Versioned copy of exact FP32 master weights to live model (increments _version)."""
         for _, p, mp in self._pairs:
-            p.data.copy_(mp.data)
+            p.copy_(mp)
 
     @torch.no_grad()
     def step(self, closure=None):
@@ -358,6 +378,47 @@ def _load_state_dict_checked(model: torch.nn.Module, sd: dict[str, torch.Tensor]
     return missing, unexpected
 
 
+def sample_opd_batch(
+    rng: random.Random,
+    train_pool: list[dict],
+    problems_per_step: int,
+    *,
+    curriculum_mode: str = "uniform",
+    prob_stats: dict[str, list[int]] | None = None,
+) -> list[dict]:
+    """Sample a problem batch with optional MGPO frontier weighting."""
+    if not train_pool or problems_per_step <= 0:
+        return []
+    if curriculum_mode != "mgpo" or prob_stats is None:
+        return [rng.choice(train_pool) for _ in range(problems_per_step)]
+
+    def _prob_weight(p: dict) -> float:
+        st = prob_stats.get(str(p.get("id", "")))
+        if not st or st[0] <= 0:
+            return 1.0
+        att, pas = st[0], st[1]
+        if pas >= att and att >= 8:
+            return 0.05
+        if pas == 0 and att >= 16:
+            return 0.15
+        rate = pas / att
+        return 0.50 + 3.0 * rate * (1.0 - rate)
+
+    chosen: list[dict] = []
+    chosen_ids: set[str] = set()
+    for _ in range(problems_per_step):
+        k = min(8, len(train_pool))
+        cands = rng.sample(train_pool, k)
+        unseen = [c for c in cands if str(c.get("id", "")) not in chosen_ids]
+        if unseen:
+            cands = unseen
+        wts = [_prob_weight(c) for c in cands]
+        pick = rng.choices(cands, weights=wts, k=1)[0]
+        chosen.append(pick)
+        chosen_ids.add(str(pick.get("id", "")))
+    return chosen
+
+
 def save_opd_checkpoint(
     model: torch.nn.Module,
     optimizer: Any,
@@ -374,6 +435,7 @@ def save_opd_checkpoint(
     last_nonzero_ent: float = 0.50,
     param_dtype: str = "fp32",
     optimizer_name: str = "adamw",
+    prob_stats: dict[str, list[int]] | None = None,
 ) -> None:
     """Save V3-native inference weights (+ JSON sidecar) and lossless native-dtype resume state.
 
@@ -441,6 +503,7 @@ def save_opd_checkpoint(
         "np_rng_state": np.random.get_state(),
         "torch_rng_state": torch.get_rng_state(),
         "cuda_rng_state": cuda_rng,
+        "prob_stats": prob_stats or {},
         "meta": meta,
     }
     tmp_r = resume_path.with_suffix(".pth.tmp")
@@ -746,9 +809,9 @@ def packed_opd_block_backward(
     )
     with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=use_amp):
         if seq_ids is not None:
-            hidden, _, _ = model.model(input_ids=feed_ids, sequence_ids=seq_ids, use_cache=False)
+            hidden, _, moe_aux = model.model(input_ids=feed_ids, sequence_ids=seq_ids, use_cache=False)
         else:
-            hidden, _, _ = model.model(input_ids=feed_ids, use_cache=False)
+            hidden, _, moe_aux = model.model(input_ids=feed_ids, use_cache=False)
 
     weight = model.lm_head.weight
     denom = max(float(total_active_tokens), 1.0)
@@ -795,6 +858,11 @@ def packed_opd_block_backward(
 
     if block_loss is None:
         return 0.0, 0.0, 0
+    if (getattr(model.config, "use_moe", False) and moe_aux is not None
+            and float(getattr(model.config, "router_aux_loss_coef", 0.0) or 0.0) > 0.0):
+        block_active = sum(float(traj.mask.sum().item()) for _, _, c_len, _, traj in spans if c_len > 0)
+        if block_active > 0.0:
+            block_loss = block_loss + moe_aux.float() * (block_active / denom)
     block_loss.backward()
     loss_val = float(block_loss.detach().item())
     del feed_ids, seq_ids, hidden, block_loss
@@ -941,7 +1009,7 @@ def run_full_vocab_opd_update(
                 feed_ids = torch.tensor([full_ids], dtype=torch.long, device=dev)
 
             with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=use_amp):
-                s_hidden, _, _ = model.model(input_ids=feed_ids, use_cache=False)
+                s_hidden, _, moe_aux = model.model(input_ids=feed_ids, use_cache=False)
             comp_hs = s_hidden[:, p_len - 1 : orig_len - 1, :]
             kl_tok, ent_tok = chunked_full_vocab_reverse_kl(
                 comp_hs,
@@ -990,6 +1058,9 @@ def run_full_vocab_opd_update(
                     ref_kl_beta=ref_kl_beta if has_ref_term else 0.0,
                 )
                 loss_term = loss_term + aux_loss.sum() / total_tokens
+            if (getattr(model.config, "use_moe", False) and moe_aux is not None
+                    and float(getattr(model.config, "router_aux_loss_coef", 0.0) or 0.0) > 0.0):
+                loss_term = loss_term + moe_aux.float() * (float(len(traj.comp_ids)) / total_tokens)
             loss_term.backward()
             ep_loss += float(loss_term.detach().item())
             ep_ent += float(ent_tok.sum().item()) / total_tokens
@@ -1097,6 +1168,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--tokenizer_path", type=Path, default=None, help="Auto-detects model_v3 when vocab_size==24576, else model")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--use_grad_checkpoint", type=int, default=2, help="Student gradient checkpointing level (default 2 = full layer)")
+    ap.add_argument("--train_policy", default="full", help="Named trainability policy from trainer.moe_trainability (e.g. full, moe_pilot_down_only, moe_pilot_down_and_router, dense_control_down_only, routed_all)")
+    ap.add_argument("--router_lr", type=float, default=None, help="Independent LR for mlp.gate.weight (e.g. 1e-5)")
+    ap.add_argument("--routed_lr_scale", type=float, default=1.0, help="Optional LR scale for routed MoE params")
 
     # Teacher scorer
     ap.add_argument("--teacher_backend", choices=["hf", "instinct", "http"], default="hf")
@@ -1153,6 +1227,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--span_adv_mode", choices=["exact", "per_token"], default="exact", help="exact: assign clip(A_u) to each token in span u (unbiased span PG); per_token: clip(A_u / |S_u|)")
     ap.add_argument("--align_eos", type=int, default=1, help="Include 1:1 student<->teacher EOS span when completion ends with EOS")
     ap.add_argument("--skip_unclosed_think", type=int, default=0, help="Skip rollouts that did not close </think>")
+    ap.add_argument("--opd_think_only", type=int, default=0, help="Skip OPD teacher scoring on nothink (thinking=False) rollouts while still allowing WASI RLVR supervision (prevents cross-template teachers like Muse from penalizing direct-code nothink answers)")
     ap.add_argument("--opd_weight", type=float, default=1.0)
     ap.add_argument("--rlvr_weight", type=float, default=0.0, help="0 = pure OPD (skip WASI); >0 = hybrid OPD + WASI execution reward on rows with unit tests")
     ap.add_argument("--strict_pass_gate", type=int, default=1, help="Never give positive RLVR advantage to non-passing trajectories or negative RLVR advantage to passing trajectories")
@@ -1163,15 +1238,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--mask_truncated_nonloop", type=int, default=0, help="Mask cap-truncated non-looping unclosed_think rollouts out of RLVR reward so deep Hard thinking is not penalized")
     ap.add_argument("--nonloop_rep_thresh", type=float, default=0.68, help="Digit-normalized unique-5gram threshold at or above which cap-truncated unclosed_think rollouts count as genuine non-looping reasoning")
     ap.add_argument("--length_norm_neg", type=int, default=0, help="Scale negative RLVR/loop advantages by min(1, avg_pos_len / traj_len) so long unclosed rollouts do not swamp neg_ratio")
+    ap.add_argument("--length_norm_pos", type=int, default=0, help="Scale positive RLVR advantages by min(2, avg_pos_len / traj_len) so long rambling passes do not drown out concise passes and inflate CoT length")
     ap.add_argument("--overlong_buffer_frac", type=float, default=0.0, help="DAPO soft overlong buffer fraction of max_new_tokens for NON-passing rollouts (0 disables; never penalizes passing traces)")
     ap.add_argument("--overlong_penalty", type=float, default=0.0, help="Max soft overlong reward penalty at max_new_tokens cap for NON-passing rollouts (0 disables)")
     ap.add_argument("--loop_tail_penalty", type=float, default=0.0, help="Direct negative advantage applied ONLY to the tail of severe-looping unclosed_think rollouts (breaks 0/G all-loop Hard groups)")
     ap.add_argument("--loop_tail_frac", type=float, default=0.35, help="Fraction of trailing completion tokens receiving --loop_tail_penalty")
     ap.add_argument("--loop_rep_thresh", type=float, default=0.65, help="unique-5gram threshold below which an unclosed_think rollout counts as a severe loop")
+    ap.add_argument("--unclosed_think_penalty", type=float, default=0.0, help="Additional negative RLVR reward subtracted from unclosed_think rollouts (0 disables; never affects passing rollouts)")
+    ap.add_argument("--curriculum_mode", choices=["uniform", "mgpo"], default="uniform", help="Problem sampling curriculum: uniform or MGPO frontier weighting (prioritizes 0 < pass_rate < 1)")
     ap.add_argument("--wasi_workers", type=int, default=16)
     ap.add_argument("--wasi_timeout_s", type=int, default=2)
     ap.add_argument("--loss_type", choices=["cispo", "dapo"], default="cispo")
-    ap.add_argument("--adv_norm", choices=["auto", "group_center", "batch_center", "whiten", "none"], default="auto")
+    ap.add_argument("--adv_norm", choices=["auto", "group_center", "batch_center", "whiten", "seg_center", "seg_whiten", "none"], default="auto")
     ap.add_argument("--adv_clip", type=float, default=5.0)
     ap.add_argument("--epsilon_low", type=float, default=0.20)
     ap.add_argument("--epsilon_high", type=float, default=0.28)
@@ -1277,10 +1355,11 @@ def main() -> None:
 
     # When using vLLM sleep-mode swapping on a single GPU, put the live HTTP teacher to sleep
     # BEFORE allocating student weights/KV cache on CUDA so startup never OOMs.
+    teacher_enabled = float(args.opd_weight) > 0.0
     teacher_offload = _resolve_teacher_offload(args.teacher_offload, args.device)
     teacher = None
     t_load = time.perf_counter()
-    if args.teacher_backend == "http" and getattr(args, "teacher_vllm_sleep", 0):
+    if teacher_enabled and args.teacher_backend == "http" and getattr(args, "teacher_vllm_sleep", 0):
         teacher = _build_teacher(args, offload_to_cpu=teacher_offload)
         teacher.finish_scoring()
         print(
@@ -1290,6 +1369,14 @@ def main() -> None:
 
     model = model.to(device=args.device)
     cast_training_parameters(model, param_dtype)
+    if getattr(args, "train_policy", "full") != "full":
+        from trainer.moe_trainability import apply_train_policy
+        pinfo = apply_train_policy(model, args.train_policy, router_active=True)
+        print(
+            f"[OPD Policy] policy={args.train_policy} trainable={pinfo['trainable_params']:,} "
+            f"({pinfo['trainable_tensors']} tensors, frozen={pinfo['frozen_tensors']})",
+            flush=True,
+        )
     optimize_inference(model, "auto")
     if args.use_mxfp8_cache and not args.continuous_rollouts and str(args.device).startswith("cuda"):
         from model.mxfp8_cache import install as install_mxfp8_cache
@@ -1298,7 +1385,12 @@ def main() -> None:
     opt_kwargs: dict = {"weight_decay": args.weight_decay}
     if use_fp32_master:
         optimizer: Any = FP32MasterWeightOptimizer(
-            model, lr=args.lr, optimizer=args.optimizer, **opt_kwargs,
+            model,
+            lr=args.lr,
+            optimizer=args.optimizer,
+            router_lr=getattr(args, "router_lr", None),
+            routed_lr_scale=float(getattr(args, "routed_lr_scale", 1.0)),
+            **opt_kwargs,
         )
         master_gb = sum(mp.numel() * 4 for _, _, mp in optimizer._pairs) / (1024 ** 3)
         print(
@@ -1312,31 +1404,37 @@ def main() -> None:
             opt_kwargs.update(use_mantissa=True, momentum_dtype="bf16")
         optimizer = build_optimizer(model.named_parameters(), lr=args.lr, optimizer=args.optimizer, **opt_kwargs)
 
-    # Load frozen teacher scorer (if not already built above for vLLM sleep-mode)
-    if teacher is None:
-        t_load = time.perf_counter()
-        teacher = _build_teacher(args, offload_to_cpu=teacher_offload)
-    same_tok = tokenizers_identical(student_tok, teacher.tokenizer)
-    use_full_vocab_kl = bool(same_tok and args.same_vocab_kl == "full")
-    if use_full_vocab_kl and not teacher.supports_full_vocab:
-        raise ValueError("--same_vocab_kl full requires a local HF/Instinct teacher exposing backbone + lm_head.")
-    if not same_tok and args.same_vocab_kl == "full":
+    # Load frozen teacher scorer only when --opd_weight > 0 (bypass when disabled!)
+    if not teacher_enabled:
+        same_tok = False
+        use_full_vocab_kl = False
+        align_mode = "disabled_opd_weight_0"
+        print("[OPD Teacher] Bypassed teacher loading & scoring (--opd_weight <= 0).", flush=True)
+    else:
+        if teacher is None:
+            t_load = time.perf_counter()
+            teacher = _build_teacher(args, offload_to_cpu=teacher_offload)
+        same_tok = tokenizers_identical(student_tok, teacher.tokenizer)
+        use_full_vocab_kl = bool(same_tok and args.same_vocab_kl == "full")
+        if use_full_vocab_kl and not teacher.supports_full_vocab:
+            raise ValueError("--same_vocab_kl full requires a local HF/Instinct teacher exposing backbone + lm_head.")
+        if not same_tok and args.same_vocab_kl == "full":
+            print(
+                "[OPD Init] Mismatched tokenizers detected; falling back from full-vocab KL to "
+                "UTF-8 byte-span aligned sampled reverse KL.",
+                flush=True,
+            )
+        align_mode = (
+            "same_vocab_full_kl"
+            if use_full_vocab_kl
+            else ("same_vocab_sampled_kl" if same_tok else "cross_vocab_byte_span_kl")
+        )
         print(
-            "[OPD Init] Mismatched tokenizers detected; falling back from full-vocab KL to "
-            "UTF-8 byte-span aligned sampled reverse KL.",
+            f"[OPD Teacher] backend={args.teacher_backend} model={args.teacher_model} "
+            f"vocab={len(teacher.tokenizer)} align={align_mode} offload_cpu={teacher_offload} "
+            f"max_ctx={teacher.max_context_len} loaded in {time.perf_counter()-t_load:.1f}s",
             flush=True,
         )
-    align_mode = (
-        "same_vocab_full_kl"
-        if use_full_vocab_kl
-        else ("same_vocab_sampled_kl" if same_tok else "cross_vocab_byte_span_kl")
-    )
-    print(
-        f"[OPD Teacher] backend={args.teacher_backend} model={args.teacher_model} "
-        f"vocab={len(teacher.tokenizer)} align={align_mode} offload_cpu={teacher_offload} "
-        f"max_ctx={teacher.max_context_len} loaded in {time.perf_counter()-t_load:.1f}s",
-        flush=True,
-    )
 
     # Optional frozen reference model for --ref_kl_beta > 0
     ref_model: InstinctForCausalLM | None = None
@@ -1392,6 +1490,7 @@ def main() -> None:
     start_step = 1
     total_verified_saved = 0
     last_nonzero_ent = 0.50
+    prob_stats: dict[str, list[int]] = {}
     resume_path = args.ckpt_dir / f"{args.save_name}_resume.pth"
     if args.from_resume and resume_path.exists():
         ck = torch.load(resume_path, map_location="cpu", weights_only=False)
@@ -1406,6 +1505,8 @@ def main() -> None:
         refresh_fused_decode_projections(model)
         start_step = int(ck["step"]) + 1
         total_verified_saved = int(ck.get("total_verified_saved", 0))
+        if isinstance(ck.get("prob_stats"), dict):
+            prob_stats = {str(k): [int(v[0]), int(v[1])] for k, v in ck["prob_stats"].items()}
         if ck.get("last_nonzero_ent") is not None:
             last_nonzero_ent = float(ck["last_nonzero_ent"])
         if ck.get("rng_state") is not None:
@@ -1497,7 +1598,13 @@ def main() -> None:
             for pg in optimizer.param_groups:
                 pg["lr"] = cur_lr
 
-            batch_probs = [rng.choice(train_pool) for _ in range(args.problems_per_step)]
+            batch_probs = sample_opd_batch(
+                rng,
+                train_pool,
+                args.problems_per_step,
+                curriculum_mode=args.curriculum_mode,
+                prob_stats=prob_stats,
+            )
             rollout_prompts: list[str] = []
             rollout_meta: list[tuple[int, dict, bool, bool]] = []
             for p_idx, prob in enumerate(batch_probs):
@@ -1579,7 +1686,7 @@ def main() -> None:
 
             student_opd_lps: list[torch.Tensor] = []
             student_old_lps: list[torch.Tensor | None] = [None] * len(valid_seqs)
-            if valid_seqs and not use_full_vocab_kl:
+            if valid_seqs and teacher_enabled and teacher is not None and not use_full_vocab_kl:
                 need_old_t1 = args.ppo_epochs > 1
                 lp_res, active_pack_tokens = _compute_student_logps_oom_safe(
                     model,
@@ -1647,7 +1754,7 @@ def main() -> None:
             raw_kl_sum_total = 0.0
             span_t_len_total = 0
 
-            if valid_seqs and not use_full_vocab_kl:
+            if valid_seqs and teacher_enabled and teacher is not None and not use_full_vocab_kl:
                 student_was_offloaded = False
                 dropped_fused: list[tuple[torch.nn.Module, str]] = []
                 moved_opt_state: list[tuple[dict, Any, torch.device]] = []
@@ -1713,6 +1820,9 @@ def main() -> None:
                     for loc_i, orig_idx in enumerate(valid_indices):
                         p_ids, c_ids = valid_seqs[loc_i]
                         _, prob, thinking, opened_think = rollout_meta[orig_idx]
+                        if args.opd_think_only and not thinking:
+                            prepared_plans.append(None)
+                            continue
                         if same_tok:
                             full_ids = p_ids + c_ids
                             prepared_plans.append((loc_i, None, None, full_ids, len(p_ids)))
@@ -1850,6 +1960,14 @@ def main() -> None:
                 gid_oi = int(rollout_meta[oi][0])
                 p_cnt, t_cnt = full_rlvr_group_pass_counts.get(gid_oi, (0, 0))
                 full_rlvr_group_pass_counts[gid_oi] = (p_cnt + int(bool(sc["passed"])), t_cnt + 1)
+                pid_oi = str(rollout_meta[oi][1].get("id", ""))
+                if pid_oi:
+                    st_oi = prob_stats.get(pid_oi)
+                    if st_oi is None:
+                        prob_stats[pid_oi] = [1, int(bool(sc["passed"]))]
+                    else:
+                        st_oi[0] += 1
+                        st_oi[1] += int(bool(sc["passed"]))
                 if sc["passed"] and float(sc.get("rep_ratio", 1.0)) >= 0.50:
                     group_clean_pass_lens.setdefault(gid_oi, []).append(len(gens[oi][1]))
             overlong_start = int(round(args.max_new_tokens * (1.0 - max(0.0, min(0.95, float(args.overlong_buffer_frac))))))
@@ -1875,6 +1993,12 @@ def main() -> None:
                 ):
                     continue
                 r = float(sc["reward"])
+                if (
+                    args.unclosed_think_penalty > 0.0
+                    and not sc["passed"]
+                    and sc["status"] == "unclosed_think"
+                ):
+                    r -= float(args.unclosed_think_penalty)
                 # Never penalize CORRECT passing traces for taking long reasoning chains!
                 # Soft overlong shaping applies strictly to non-passing rollouts.
                 if (
@@ -1924,6 +2048,7 @@ def main() -> None:
                     num_generations=args.num_generations,
                     neg_ratio=args.neg_ratio,
                     length_norm_neg=bool(args.length_norm_neg),
+                    length_norm_pos=bool(args.length_norm_pos),
                     loop_tail_penalties=r_ltp if args.loop_tail_penalty > 0.0 else None,
                     loop_tail_frac=float(args.loop_tail_frac),
                 )
@@ -1961,6 +2086,12 @@ def main() -> None:
                         else torch.zeros(len(valid_seqs[i][1]), dtype=torch.float32)
                         for i in kept_locs
                     ]
+                    raw_seg_slices = [
+                        opd_results[i].segment_slices
+                        if opd_results[i] is not None
+                        else ()
+                        for i in kept_locs
+                    ]
                     gids = [rollout_meta[valid_indices[i]][0] for i in kept_locs]
                     r_vals = [shaped_rlvr_rewards[valid_indices[i]] for i in kept_locs]
                     r_passed = [
@@ -1975,6 +2106,7 @@ def main() -> None:
                         raw_masks,
                         gids,
                         opd_weight=args.opd_weight,
+                        opd_segment_slices=raw_seg_slices,
                         rlvr_rewards=r_vals,
                         rlvr_group_rewards=full_rlvr_group_rewards,
                         rlvr_group_pass_counts=full_rlvr_group_pass_counts,
@@ -1988,6 +2120,7 @@ def main() -> None:
                         num_generations=args.num_generations,
                         neg_ratio=args.neg_ratio,
                         length_norm_neg=bool(args.length_norm_neg),
+                        length_norm_pos=bool(args.length_norm_pos),
                         loop_tail_penalties=r_ltp if args.loop_tail_penalty > 0.0 else None,
                         loop_tail_frac=float(args.loop_tail_frac),
                     )
@@ -2173,6 +2306,7 @@ def main() -> None:
                     last_nonzero_ent=last_nonzero_ent,
                     param_dtype=param_dtype,
                     optimizer_name=args.optimizer,
+                    prob_stats=prob_stats,
                 )
                 _verify_saved_checkpoint(args.save_dir, args.ckpt_dir, args.save_name, step)
             if (

@@ -59,7 +59,12 @@ the inference MoE forward now lives.
 
 
 def _stacked_expert_weights(
-    experts: Sequence[nn.Module], name: str, dtype: torch.dtype
+    experts: Sequence[nn.Module],
+    name: str,
+    dtype: torch.dtype,
+    *,
+    in_place: bool = False,
+    force_refresh: bool = False,
 ) -> torch.Tensor:
     """Stack legacy expert weights in grouped-MM right-hand layout.
 
@@ -87,12 +92,32 @@ def _stacked_expert_weights(
         versions = tuple(weight._version for weight in weights)
         entry = cache.get(name)
         if (
-            entry is not None
+            not force_refresh
+            and entry is not None
             and entry[_STACK_DTYPE] == dtype
             and entry[_STACK_VERSIONS] == versions
             and all(stored is weight for stored, weight in zip(entry[_STACK_WEIGHTS], weights))
         ):
             return entry[_STACK_TENSOR]
+        # Optional in-place refresh preserves GPU addresses across RLVR/OPD
+        # optimizer steps (including CUDA graph decode buffers). Guard against
+        # inference tensors by only updating ordinary non-inference tensors.
+        if (
+            in_place
+            and entry is not None
+            and entry[_STACK_DTYPE] == dtype
+            and not entry[_STACK_TENSOR].is_inference()
+            and len(weights) == entry[_STACK_TENSOR].shape[0]
+            and weights[0].device == entry[_STACK_TENSOR].device
+            and weights[0].shape == (entry[_STACK_TENSOR].shape[2], entry[_STACK_TENSOR].shape[1])
+            and all(w.numel() > 0 for w in weights)
+        ):
+            stacked = entry[_STACK_TENSOR]
+            with torch.inference_mode(False), torch.no_grad():
+                for idx, w in enumerate(weights):
+                    stacked[idx].copy_(w.detach().transpose(0, 1))
+            cache[name] = (tuple(weights), versions, dtype, stacked)
+            return stacked
     pack_setting = os.environ.get('INSTINCT_MOE_FUSED_PACK', 'auto')
     if pack_setting not in ('0', '1', 'auto'):
         raise ValueError('INSTINCT_MOE_FUSED_PACK must be 0, 1 or auto')
@@ -104,6 +129,17 @@ def _stacked_expert_weights(
             and 0 < len(weights) <= 16 and all(w.is_contiguous() for w in weights)):
         from model.expert_weight_pack import pack_weights
         stacked = pack_weights(weights, dtype)
+    elif cache is not None:
+        # Allocate cached stacks outside InferenceMode as ordinary detached tensors
+        # so later in-place refreshes (outside inference_mode) never fail and no
+        # autograd reference to the source parameter is retained.
+        with torch.inference_mode(False), torch.no_grad():
+            stacked = (
+                torch.stack([w.detach() for w in weights], dim=0)
+                .transpose(1, 2)
+                .to(dtype=dtype)
+                .clone()
+            )
     else:
         stacked = torch.stack(weights, dim=0).transpose(1, 2).to(dtype=dtype)
     if cache is not None:
@@ -251,20 +287,32 @@ def _grouped_expert_forward(
     return y
 
 
-def _inference_expert_weights(experts: Sequence[nn.Module], dtype: torch.dtype):
+def _inference_expert_weights(
+    experts: Sequence[nn.Module],
+    dtype: torch.dtype,
+    *,
+    in_place: bool = False,
+    force_refresh: bool = False,
+):
     """Gate/up/down stacks for the traced inference forward.
 
     ``_stacked_expert_weights`` stays the single source of truth for identity
     and version validation, so this only batches its three lookups into one call.
     """
     return (
-        _stacked_expert_weights(experts, "gate_proj", dtype),
-        _stacked_expert_weights(experts, "up_proj", dtype),
-        _stacked_expert_weights(experts, "down_proj", dtype),
+        _stacked_expert_weights(experts, "gate_proj", dtype, in_place=in_place, force_refresh=force_refresh),
+        _stacked_expert_weights(experts, "up_proj", dtype, in_place=in_place, force_refresh=force_refresh),
+        _stacked_expert_weights(experts, "down_proj", dtype, in_place=in_place, force_refresh=force_refresh),
     )
 
 
-def refresh_inference_stacks(modules: Sequence[nn.Module], dtype=torch.bfloat16) -> None:
+def refresh_inference_stacks(
+    modules: Sequence[nn.Module],
+    dtype=torch.bfloat16,
+    *,
+    in_place: bool = False,
+    force_refresh: bool = False,
+) -> None:
     """Refresh the weight stacks read by the traced inference forward.
 
     Must run outside any compiled region, which is why it is called from the
@@ -275,7 +323,9 @@ def refresh_inference_stacks(modules: Sequence[nn.Module], dtype=torch.bfloat16)
     so an in-place ``load_state_dict`` still takes effect on the next token.
     """
     for module in modules:
-        module._inference_stacked = _inference_expert_weights(module.experts, dtype)
+        module._inference_stacked = _inference_expert_weights(
+            module.experts, dtype, in_place=in_place, force_refresh=force_refresh
+        )
 
 
 def _inference_grouped_expert_forward(
@@ -380,7 +430,18 @@ def routed_moe_forward(
     """
     batch_size, seq_len, hidden_dim = x.shape
     x_flat = x.reshape(-1, hidden_dim)
-    scores = F.softmax(gate(x_flat), dim=-1)
+    # Compute router projection & softmax strictly in FP32 outside autocast so
+    # BF16 model casts never quantize router probabilities.
+    with torch.amp.autocast(device_type=x_flat.device.type, enabled=False):
+        if isinstance(gate, nn.Linear):
+            router_logits = F.linear(
+                x_flat.float(),
+                gate.weight.float(),
+                gate.bias.float() if gate.bias is not None else None,
+            )
+        else:
+            router_logits = gate(x_flat.float()).float()
+        scores = F.softmax(router_logits, dim=-1)
     topk_weight, topk_idx = torch.topk(
         scores, k=num_experts_per_tok, dim=-1, sorted=False
     )

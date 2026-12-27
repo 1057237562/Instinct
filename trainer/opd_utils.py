@@ -1014,6 +1014,7 @@ class TrajectoryOPDResult:
     utf8_mismatch: bool
     raw_kl_sum: float          # sum(log p_S - log p_T) over aligned spans (exact sampled rev-KL)
     aligned_span_len_t: int
+    segment_slices: tuple[tuple[int, int], ...] = ()
 
 
 def compute_cross_tokenizer_span_advantages(
@@ -1124,6 +1125,12 @@ def compute_cross_tokenizer_span_advantages(
             aligned_t_tok += 1
             aligned_spans += 1
 
+    seg_slices: list[tuple[int, int]] = []
+    if segments.thought_slice is not None and segments.thought_slice[1] > segments.thought_slice[0]:
+        seg_slices.append(segments.thought_slice)
+    if segments.answer_slice is not None and segments.answer_slice[1] > segments.answer_slice[0]:
+        seg_slices.append(segments.answer_slice)
+
     return TrajectoryOPDResult(
         advantages=torch.tensor(adv, dtype=torch.float32),
         mask=torch.tensor(mask, dtype=torch.float32),
@@ -1134,6 +1141,7 @@ def compute_cross_tokenizer_span_advantages(
         utf8_mismatch=utf8_bad,
         raw_kl_sum=raw_kl_sum,
         aligned_span_len_t=aligned_t_tok,
+        segment_slices=tuple(seg_slices),
     )
 
 
@@ -1278,6 +1286,7 @@ def combine_and_normalize_advantages(
     group_ids: Sequence[int],
     *,
     opd_weight: float = 1.0,
+    opd_segment_slices: Sequence[Sequence[tuple[int, int]]] | None = None,
     rlvr_rewards: Sequence[float | None] | None = None,
     rlvr_group_rewards: dict[int, Sequence[float]] | None = None,
     rlvr_group_pass_counts: dict[int, tuple[int, int]] | None = None,
@@ -1291,6 +1300,7 @@ def combine_and_normalize_advantages(
     num_generations: int = 1,
     neg_ratio: float = 0.0,
     length_norm_neg: bool = False,
+    length_norm_pos: bool = False,
     loop_tail_penalties: Sequence[float] | None = None,
     loop_tail_frac: float = 0.35,
 ) -> tuple[list[torch.Tensor], list[torch.Tensor], dict[str, float]]:
@@ -1298,8 +1308,14 @@ def combine_and_normalize_advantages(
 
     - ``adv_norm='auto'`` selects ``group_center`` when ``num_generations > 1``,
       otherwise ``batch_center``.
-    - Subtracting a group/batch mean baseline keeps sampled reverse-KL policy
-      gradients unbiased while removing the negative ``-KL(p_S || p_T)`` drift.
+    - ``adv_norm='seg_center'`` / ``'seg_whiten'`` center each trajectory's
+      ``(thought, answer)`` segments independently so cross-family teacher style
+      offsets (e.g. Muse-30B telegraphic thought vs verbose prose, or short vs
+      long traces) cancel to exact zero mean while preserving within-segment
+      token-level error correction.
+    - Subtracting a group/batch/segment mean baseline keeps sampled reverse-KL
+      policy gradients unbiased while removing the negative ``-KL(p_S || p_T)``
+      drift.
     - Masked (unaligned / delimiter) tokens remain strictly ``0.0`` for OPD.
     - When ``rlvr_weight > 0``, group-normalized outcome advantages are added
       across all completion tokens on trajectories with non-None RLVR reward.
@@ -1313,7 +1329,7 @@ def combine_and_normalize_advantages(
     mode = adv_norm
     if mode == "auto":
         mode = "group_center" if num_generations > 1 else "batch_center"
-    if mode not in ("group_center", "batch_center", "whiten", "none"):
+    if mode not in ("group_center", "batch_center", "whiten", "seg_center", "seg_whiten", "none"):
         raise ValueError(f"Unknown adv_norm={adv_norm!r}")
 
     norm_opd = [a.detach().float().clone() * m.detach().float() for a, m in zip(opd_advs, opd_masks)]
@@ -1336,6 +1352,36 @@ def combine_and_normalize_advantages(
             denom = raw_std + 1e-4
             for i in range(n):
                 norm_opd[i] = ((norm_opd[i] - raw_mean) / denom) * masks_f[i]
+        elif mode in ("seg_center", "seg_whiten"):
+            denom = (raw_std + 1e-4) if mode == "seg_whiten" else 1.0
+            for i in range(n):
+                a_i = norm_opd[i]
+                m_i = masks_f[i]
+                L = int(a_i.numel())
+                if L == 0 or not (m_i > 0.5).any():
+                    continue
+                slices = (
+                    list(opd_segment_slices[i])
+                    if (opd_segment_slices is not None and i < len(opd_segment_slices) and opd_segment_slices[i])
+                    else [(0, L)]
+                )
+                out_i = torch.zeros_like(a_i)
+                covered = torch.zeros(L, dtype=torch.bool)
+                for st, en in slices:
+                    st_c = max(0, min(L, int(st)))
+                    en_c = max(st_c, min(L, int(en)))
+                    if en_c <= st_c:
+                        continue
+                    seg_m = m_i[st_c:en_c] > 0.5
+                    if seg_m.any():
+                        seg_mean = float(a_i[st_c:en_c][seg_m].mean().item())
+                        out_i[st_c:en_c] = ((a_i[st_c:en_c] - seg_mean) / denom) * m_i[st_c:en_c]
+                    covered[st_c:en_c] = True
+                # Preserve aligned boundary tokens outside thought/answer (e.g. EOS) scaled by denom.
+                rem = (m_i > 0.5) & (~covered)
+                if rem.any():
+                    out_i[rem] = a_i[rem] / denom
+                norm_opd[i] = out_i * m_i
         elif mode == "group_center":
             by_gid: dict[int, list[int]] = {}
             for i, gid in enumerate(group_ids):
@@ -1412,7 +1458,7 @@ def combine_and_normalize_advantages(
                         rlvr_adv_scalar[idx] = adv_s
 
     avg_pos_len = 0.0
-    if length_norm_neg:
+    if length_norm_neg or length_norm_pos:
         pos_lens = [int(opd_advs[i].numel()) for i in range(n) if rlvr_adv_scalar[i] > 0.0]
         if not pos_lens:
             pos_lens = [int(opd_advs[i].numel()) for i in range(n) if (masks_f[i] > 0.5).any()]
@@ -1426,7 +1472,9 @@ def combine_and_normalize_advantages(
         L = int(comb.numel())
         if rlvr_weight > 0.0 and has_rlvr[i] and rlvr_adv_scalar[i] != 0.0:
             s_val = rlvr_adv_scalar[i]
-            if length_norm_neg and s_val < 0.0 and avg_pos_len > 0.0 and L > 0:
+            if length_norm_pos and s_val > 0.0 and avg_pos_len > 0.0 and L > 0:
+                s_val = s_val * min(2.0, avg_pos_len / L)
+            elif length_norm_neg and s_val < 0.0 and avg_pos_len > 0.0 and L > 0:
                 s_val = s_val * min(1.0, avg_pos_len / L)
             comb = comb + (rlvr_weight * s_val)
             m = torch.ones_like(m)

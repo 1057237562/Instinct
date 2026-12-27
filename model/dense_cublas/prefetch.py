@@ -9,6 +9,7 @@ class DevicePrefetch:
         self.dtypes=tuple(dtypes) if dtypes is not None else ('i64',)*fields
         if len(self.dtypes)!=fields:raise ValueError('prefetch dtypes length differs from fields')
         self.slots=[]
+        self._following=None
         if not enabled:return
         b=self.b;p=ct.c_void_p;u64=ct.c_uint64;size=ct.c_size_t
         self.alloc=b._bind('cuMemHostAlloc',[ct.POINTER(p),size,ct.c_uint])
@@ -47,6 +48,18 @@ class DevicePrefetch:
             self.b.record_event(slot['ready'])
         slot['used']=True
         return tuple(values)
+    def drop_following(self):
+        """Sync and discard the 1 lookahead batch so a hot-swap takes effect cleanly."""
+        if not self.enabled or self._following is None:
+            return None
+        begin,batch,_device,index=self._following
+        self._following=None
+        slot=self.slots[index]
+        if slot.get('used'):
+            self.b._event_sync(slot['ready'])
+        slot['used']=False
+        slot['computed']=False
+        return begin,batch
     def batches(self,source):
         if not self.enabled:
             for begin,batch in source:yield begin,batch,batch
@@ -59,18 +72,27 @@ class DevicePrefetch:
             return begin,batch,self._stage(self.slots[index],batch),index
         current=stage(0)
         if current is None:return
-        following=stage(1)
-        while current is not None:
-            begin,batch,device,index=current
-            self.b.wait_event(self.slots[index]['ready'])
-            yield begin,batch,device
-            # Fence only reuse of this slot. The copy stream waits for its
-            # readers while the CPU can queue the following microstep.
-            self.b.record_event(self.slots[index]['consumed'])
-            self.slots[index]['computed']=True
-            current=following
-            following=stage(index) if current is not None else None
+        self._following=stage(1)
+        try:
+            while current is not None:
+                begin,batch,device,index=current
+                self.b.wait_event(self.slots[index]['ready'])
+                yield begin,batch,device
+                # Fence only reuse of this slot. The copy stream waits for its
+                # readers while the CPU can queue the following microstep.
+                self.b.record_event(self.slots[index]['consumed'])
+                self.slots[index]['computed']=True
+                if self._following is None:
+                    other=1-index
+                    current=stage(other)
+                    self._following=stage(index) if current is not None else None
+                else:
+                    current=self._following
+                    self._following=stage(index) if current is not None else None
+        finally:
+            self._following=None
     def close(self):
+        self._following=None
         if self.enabled:
             self.b.synchronize()
             for slot in self.slots:

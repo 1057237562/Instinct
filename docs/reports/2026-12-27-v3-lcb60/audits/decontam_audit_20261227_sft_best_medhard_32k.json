@@ -1,0 +1,858 @@
+{
+  "any_flagged_pct": 8.582904546886486,
+  "any_flagged_rows": 16347,
+  "any_flagged_tok_pct": 0.45987514812495617,
+  "any_flagged_tokens": 4560329,
+  "by_lane_flags": {
+    "compcode_think_deep_8k": {
+      "code_stub_placeholder": 1,
+      "content_repetition": 1,
+      "decontam_asst_content": 2,
+      "decontam_asst_rc": 34,
+      "decontam_first_user": 22,
+      "decontam_later_user": 22,
+      "en_prompt_cjk_ans": 1,
+      "en_prompt_cjk_rc": 3,
+      "identity_leak_expanded": 52,
+      "refusal_or_missing_ctx": 8
+    },
+    "compcode_think_extreme_30k": {
+      "decontam_asst_rc": 10,
+      "identity_leak_expanded": 19,
+      "refusal_or_missing_ctx": 4
+    },
+    "compcode_think_hard_14k": {
+      "content_repetition": 1,
+      "decontam_asst_content": 1,
+      "decontam_asst_rc": 12,
+      "decontam_first_user": 7,
+      "decontam_later_user": 7,
+      "en_prompt_cjk_ans": 1,
+      "en_prompt_cjk_rc": 1,
+      "identity_leak_expanded": 41,
+      "refusal_or_missing_ctx": 6
+    },
+    "compcode_think_med_4k": {
+      "content_repetition": 2,
+      "decontam_asst_content": 2,
+      "decontam_asst_rc": 22,
+      "decontam_first_user": 42,
+      "decontam_later_user": 42,
+      "en_prompt_cjk_rc": 2,
+      "identity_leak_expanded": 49,
+      "refusal_or_missing_ctx": 9
+    },
+    "en_stem_and_if": {
+      "content_repetition": 1,
+      "en_prompt_cjk_ans": 16,
+      "en_prompt_cjk_rc": 14,
+      "identity_leak_expanded": 16
+    },
+    "identity_instinct": {
+      "identity_leak_expanded": 15297,
+      "rc_quality_fail_any_turn": 591
+    },
+    "math_reasoning_combo": {
+      "content_repetition": 1,
+      "math_visual_ref": 5
+    },
+    "onpolicy_verified_rlvr_sdpo": {
+      "editorial_leak": 4,
+      "image_or_diagram_dep": 36
+    },
+    "tool_calling": {
+      "content_repetition": 1,
+      "en_prompt_cjk_ans": 6,
+      "identity_leak_expanded": 8,
+      "refusal_or_missing_ctx": 108
+    },
+    "zh_bilingual": {
+      "identity_leak_expanded": 2
+    }
+  },
+  "by_lane_rows": {
+    "compcode_think_deep_8k": 38587,
+    "compcode_think_extreme_30k": 9541,
+    "compcode_think_hard_14k": 27906,
+    "compcode_think_med_4k": 40378,
+    "en_stem_and_if": 4281,
+    "identity_instinct": 31970,
+    "math_reasoning_combo": 12800,
+    "onpolicy_verified_rlvr_sdpo": 4990,
+    "tool_calling": 9222,
+    "zh_bilingual": 10785
+  },
+  "by_source_flags": {
+    "am_thinking:code": {
+      "content_repetition": 2,
+      "decontam_asst_content": 1,
+      "decontam_asst_rc": 28,
+      "decontam_first_user": 47,
+      "decontam_later_user": 47,
+      "en_prompt_cjk_ans": 1,
+      "en_prompt_cjk_rc": 1,
+      "identity_leak_expanded": 6
+    },
+    "onpolicy:opd_v1_stage4b_backup:medium": {
+      "image_or_diagram_dep": 2
+    },
+    "onpolicy:opd_v1_stage4b_backup:unknown": {
+      "image_or_diagram_dep": 2
+    },
+    "onpolicy:rlvr_v2_stage3a_backup:medium": {
+      "image_or_diagram_dep": 4
+    },
+    "onpolicy:rlvr_v2_stage3a_backup:unknown": {
+      "editorial_leak": 2,
+      "image_or_diagram_dep": 6
+    },
+    "onpolicy:rlvr_v2_stage3b_backup:medium": {
+      "image_or_diagram_dep": 2
+    },
+    "onpolicy:rlvr_v3_stage4a_backup:medium": {
+      "editorial_leak": 2,
+      "image_or_diagram_dep": 8
+    },
+    "onpolicy:rlvr_v3_stage4a_backup:unknown": {
+      "image_or_diagram_dep": 4
+    },
+    "onpolicy:rlvr_v3_stage4c_v2_backup:unknown": {
+      "image_or_diagram_dep": 2
+    },
+    "r1_0528:OpenCodeReasoning": {
+      "decontam_asst_rc": 1,
+      "decontam_first_user": 2,
+      "decontam_later_user": 2,
+      "identity_leak_expanded": 3,
+      "refusal_or_missing_ctx": 1
+    },
+    "s1:authored:identity_anchors_v3": {
+      "identity_leak_expanded": 15297,
+      "rc_quality_fail_any_turn": 591
+    },
+    "s1:local:numinamath_1.5": {
+      "content_repetition": 1,
+      "math_visual_ref": 5
+    },
+    "s1:local:ultrachat_200k": {
+      "content_repetition": 1,
+      "identity_leak_expanded": 11
+    },
+    "s1:tools:hermes_fc_v1:func-calling-singleturn.json": {
+      "identity_leak_expanded": 1,
+      "refusal_or_missing_ctx": 1
+    },
+    "s1:tools:hermes_fc_v1:func-calling.json": {
+      "en_prompt_cjk_ans": 1,
+      "identity_leak_expanded": 4
+    },
+    "s1:tools:hermes_fc_v1:glaive-function-calling-5k.json": {
+      "identity_leak_expanded": 1,
+      "refusal_or_missing_ctx": 4
+    },
+    "s1:tools:hermes_reasoning_tool_use": {
+      "en_prompt_cjk_ans": 1,
+      "identity_leak_expanded": 2,
+      "refusal_or_missing_ctx": 37
+    },
+    "s1:tools:hermes_reasoning_tool_use:clean_nothink": {
+      "content_repetition": 1,
+      "en_prompt_cjk_ans": 4,
+      "refusal_or_missing_ctx": 66
+    },
+    "s1:ultradata:no_think:if": {
+      "en_prompt_cjk_ans": 2,
+      "identity_leak_expanded": 1
+    },
+    "s1:ultradata:no_think:zh": {
+      "identity_leak_expanded": 2
+    },
+    "s1:ultradata:think:if": {
+      "en_prompt_cjk_ans": 14,
+      "en_prompt_cjk_rc": 14,
+      "identity_leak_expanded": 4
+    },
+    "sdpo_onpolicy:hard:aizu": {
+      "image_or_diagram_dep": 4
+    },
+    "sdpo_onpolicy:hard:leetcode": {
+      "image_or_diagram_dep": 2
+    },
+    "ud_think:OpenCodeReasoning": {
+      "decontam_asst_content": 1,
+      "decontam_asst_rc": 11,
+      "decontam_first_user": 7,
+      "decontam_later_user": 7,
+      "en_prompt_cjk_rc": 1,
+      "identity_leak_expanded": 30,
+      "refusal_or_missing_ctx": 11
+    },
+    "ud_think:OpenCodeReasoning-2": {
+      "code_stub_placeholder": 1,
+      "content_repetition": 1,
+      "decontam_asst_rc": 15,
+      "decontam_first_user": 14,
+      "decontam_later_user": 14,
+      "en_prompt_cjk_ans": 1,
+      "en_prompt_cjk_rc": 4,
+      "identity_leak_expanded": 49,
+      "refusal_or_missing_ctx": 14
+    },
+    "ud_think:rStar-Coder": {
+      "content_repetition": 1,
+      "decontam_asst_content": 3,
+      "decontam_asst_rc": 23,
+      "decontam_first_user": 1,
+      "decontam_later_user": 1,
+      "identity_leak_expanded": 73,
+      "refusal_or_missing_ctx": 1
+    }
+  },
+  "by_source_rows": {
+    "am_thinking:code": 18358,
+    "onpolicy:opd_v1_stage4b_backup:hard": 10,
+    "onpolicy:opd_v1_stage4b_backup:medium": 20,
+    "onpolicy:opd_v1_stage4b_backup:unknown": 38,
+    "onpolicy:rlvr_v1_backup:medium": 152,
+    "onpolicy:rlvr_v2_stage3a_backup:hard": 198,
+    "onpolicy:rlvr_v2_stage3a_backup:medium": 892,
+    "onpolicy:rlvr_v2_stage3a_backup:unknown": 352,
+    "onpolicy:rlvr_v2_stage3b_backup:hard": 260,
+    "onpolicy:rlvr_v2_stage3b_backup:medium": 780,
+    "onpolicy:rlvr_v2_stage3b_backup:unknown": 162,
+    "onpolicy:rlvr_v3_stage4a_backup:hard": 152,
+    "onpolicy:rlvr_v3_stage4a_backup:medium": 744,
+    "onpolicy:rlvr_v3_stage4a_backup:unknown": 180,
+    "onpolicy:rlvr_v3_stage4c_v1_backup:hard": 46,
+    "onpolicy:rlvr_v3_stage4c_v1_backup:medium": 94,
+    "onpolicy:rlvr_v3_stage4c_v1_backup:unknown": 62,
+    "onpolicy:rlvr_v3_stage4c_v2_backup:hard": 54,
+    "onpolicy:rlvr_v3_stage4c_v2_backup:medium": 390,
+    "onpolicy:rlvr_v3_stage4c_v2_backup:unknown": 56,
+    "r1_0528:OpenCodeReasoning": 2778,
+    "r1_0528:TACO": 239,
+    "r1_0528:apps": 8,
+    "s1:authored:identity_anchors_v3": 31970,
+    "s1:local:numinamath_1.5": 8380,
+    "s1:local:ultrachat_200k": 2176,
+    "s1:local:verified_math_3k": 37,
+    "s1:tools:hermes_fc_v1:func-calling-singleturn.json": 490,
+    "s1:tools:hermes_fc_v1:func-calling.json": 534,
+    "s1:tools:hermes_fc_v1:glaive-function-calling-5k.json": 2011,
+    "s1:tools:hermes_reasoning_tool_use": 4085,
+    "s1:tools:hermes_reasoning_tool_use:clean_nothink": 2102,
+    "s1:ultradata:no_think:if": 247,
+    "s1:ultradata:no_think:knowledge": 567,
+    "s1:ultradata:no_think:math": 167,
+    "s1:ultradata:no_think:zh": 8953,
+    "s1:ultradata:think:if": 1183,
+    "s1:ultradata:think:knowledge": 108,
+    "s1:ultradata:think:math": 4216,
+    "s1:ultradata:think:zh": 1832,
+    "sdpo_onpolicy:hard:aizu": 80,
+    "sdpo_onpolicy:hard:atcoder": 8,
+    "sdpo_onpolicy:hard:codechef": 8,
+    "sdpo_onpolicy:hard:codeforces": 34,
+    "sdpo_onpolicy:hard:leetcode": 86,
+    "sdpo_onpolicy:medium:codechef": 18,
+    "sdpo_onpolicy:medium:codeforces": 50,
+    "sdpo_onpolicy:medium:geeksforgeeks": 6,
+    "sdpo_onpolicy:medium:hackerrank": 2,
+    "sdpo_onpolicy:medium:leetcode": 56,
+    "ud_think:OpenCodeReasoning": 18648,
+    "ud_think:OpenCodeReasoning-2": 31244,
+    "ud_think:rStar-Coder": 45137
+  },
+  "by_source_tokens": {
+    "am_thinking:code": 88056042,
+    "onpolicy:opd_v1_stage4b_backup:hard": 20548,
+    "onpolicy:opd_v1_stage4b_backup:medium": 46268,
+    "onpolicy:opd_v1_stage4b_backup:unknown": 74846,
+    "onpolicy:rlvr_v1_backup:medium": 163466,
+    "onpolicy:rlvr_v2_stage3a_backup:hard": 225052,
+    "onpolicy:rlvr_v2_stage3a_backup:medium": 1125964,
+    "onpolicy:rlvr_v2_stage3a_backup:unknown": 713696,
+    "onpolicy:rlvr_v2_stage3b_backup:hard": 273450,
+    "onpolicy:rlvr_v2_stage3b_backup:medium": 869968,
+    "onpolicy:rlvr_v2_stage3b_backup:unknown": 323914,
+    "onpolicy:rlvr_v3_stage4a_backup:hard": 183460,
+    "onpolicy:rlvr_v3_stage4a_backup:medium": 847060,
+    "onpolicy:rlvr_v3_stage4a_backup:unknown": 362570,
+    "onpolicy:rlvr_v3_stage4c_v1_backup:hard": 60946,
+    "onpolicy:rlvr_v3_stage4c_v1_backup:medium": 118904,
+    "onpolicy:rlvr_v3_stage4c_v1_backup:unknown": 104100,
+    "onpolicy:rlvr_v3_stage4c_v2_backup:hard": 49380,
+    "onpolicy:rlvr_v3_stage4c_v2_backup:medium": 373518,
+    "onpolicy:rlvr_v3_stage4c_v2_backup:unknown": 105744,
+    "r1_0528:OpenCodeReasoning": 15127855,
+    "r1_0528:TACO": 1036176,
+    "r1_0528:apps": 28660,
+    "s1:authored:identity_anchors_v3": 3000024,
+    "s1:local:numinamath_1.5": 4213426,
+    "s1:local:ultrachat_200k": 3071452,
+    "s1:local:verified_math_3k": 8346,
+    "s1:tools:hermes_fc_v1:func-calling-singleturn.json": 468751,
+    "s1:tools:hermes_fc_v1:func-calling.json": 893368,
+    "s1:tools:hermes_fc_v1:glaive-function-calling-5k.json": 1229239,
+    "s1:tools:hermes_reasoning_tool_use": 4000297,
+    "s1:tools:hermes_reasoning_tool_use:clean_nothink": 1409226,
+    "s1:ultradata:no_think:if": 128074,
+    "s1:ultradata:no_think:knowledge": 302210,
+    "s1:ultradata:no_think:math": 178345,
+    "s1:ultradata:no_think:zh": 4200039,
+    "s1:ultradata:think:if": 1258615,
+    "s1:ultradata:think:knowledge": 242484,
+    "s1:ultradata:think:math": 3600495,
+    "s1:ultradata:think:zh": 1800110,
+    "sdpo_onpolicy:hard:aizu": 143216,
+    "sdpo_onpolicy:hard:atcoder": 9906,
+    "sdpo_onpolicy:hard:codechef": 10828,
+    "sdpo_onpolicy:hard:codeforces": 77008,
+    "sdpo_onpolicy:hard:leetcode": 128178,
+    "sdpo_onpolicy:medium:codechef": 35738,
+    "sdpo_onpolicy:medium:codeforces": 88538,
+    "sdpo_onpolicy:medium:geeksforgeeks": 6078,
+    "sdpo_onpolicy:medium:hackerrank": 3296,
+    "sdpo_onpolicy:medium:leetcode": 69788,
+    "ud_think:OpenCodeReasoning": 164917581,
+    "ud_think:OpenCodeReasoning-2": 297390399,
+    "ud_think:rStar-Coder": 388468377
+  },
+  "elapsed_sec": 15.7318699,
+  "exact_dup_convs": 32600,
+  "examples": {
+    "code_stub_placeholder": [
+      {
+        "detail": "pat=# todo:",
+        "lane": "compcode_think_deep_8k",
+        "row": 999,
+        "shard": "part-53.jsonl",
+        "source": "ud_think:OpenCodeReasoning-2",
+        "tokens": 7386
+      }
+    ],
+    "content_repetition": [
+      {
+        "detail": "\ntest_sample_cases()\ntest_no_jobs()\ntest_overlapping_jobs()\ntest_all_jobs_overlapping()\ntest_single_job()\ntest_one_non_overlapping_job()\n```",
+        "lane": "compcode_think_deep_8k",
+        "row": 618,
+        "shard": "part-10.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 7107
+      },
+      {
+        "detail": "        # Expected: \"Urew pu bq rzfsbtj.\"\n    decoded = decode(encoded, key)\n    print(decoded)        # Expected: \"This is an example.\"\n```",
+        "lane": "compcode_think_med_4k",
+        "row": 479,
+        "shard": "part-17.jsonl",
+        "source": "ud_think:OpenCodeReasoning-2",
+        "tokens": 4212
+      },
+      {
+        "detail": "      \n        out.append(\"yes\" if possible else \"no\")\n    \n    sys.stdout.write(\"\\n\".join(out))\n\nif __name__ == \"__main__\":\n    solve()\n```",
+        "lane": "compcode_think_hard_14k",
+        "row": 1826,
+        "shard": "part-27.jsonl",
+        "source": "ud_think:rStar-Coder",
+        "tokens": 12252
+      },
+      {
+        "detail": " culturels et naturels emblématiques de la France. Vous pouvez cliquer sur le lien pour accéder à la vue en direct de chacune d'entre elles.",
+        "lane": "tool_calling",
+        "row": 545,
+        "shard": "part-35.jsonl",
+        "source": "s1:tools:hermes_reasoning_tool_use:clean_nothink",
+        "tokens": 3313
+      }
+    ],
+    "decontam_asst_content": [
+      {
+        "detail": "To solve this problem, we need to count the number of triplets \\((i, j, k)\\) such that \\(1 \\leq i < j < k \\leq N\\) and t",
+        "lane": "compcode_think_med_4k",
+        "row": 1490,
+        "shard": "part-21.jsonl",
+        "source": "ud_think:rStar-Coder",
+        "tokens": 4791
+      },
+      {
+        "detail": "```python\n# Read three points\npoints = []\nfor _ in range(3):\n    x, y = map(int, input().split())\n    points.append((x, ",
+        "lane": "compcode_think_hard_14k",
+        "row": 1864,
+        "shard": "part-31.jsonl",
+        "source": "ud_think:OpenCodeReasoning",
+        "tokens": 12350
+      },
+      {
+        "detail": "We need to find the length of the longest subsequence (not necessarily contiguous) where the absolute difference between",
+        "lane": "compcode_think_deep_8k",
+        "row": 903,
+        "shard": "part-78.jsonl",
+        "source": "ud_think:rStar-Coder",
+        "tokens": 8711
+      },
+      {
+        "detail": "```python\ndef is_sorted(nums):\n    if len(nums) <= 1:\n        return True\n    for i in range(len(nums) - 1):\n        if ",
+        "lane": "compcode_think_med_4k",
+        "row": 973,
+        "shard": "part-90.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 2985
+      }
+    ],
+    "decontam_asst_rc": [
+      {
+        "detail": "We are given: Adrian has m departments, budget for ith department is i units. So budgets are 1,2,...,m. He needs to pick",
+        "lane": "compcode_think_hard_14k",
+        "row": 1911,
+        "shard": "part-00.jsonl",
+        "source": "ud_think:rStar-Coder",
+        "tokens": 9813
+      },
+      {
+        "detail": "Okay, I need to solve this problem where I have to find the largest rectangle area in a histogram. Let's think about how",
+        "lane": "compcode_think_med_4k",
+        "row": 17,
+        "shard": "part-03.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 4436
+      },
+      {
+        "detail": "We are given a problem: given integer b from 0 to 19, output an element from a predefined list 'result' at index b. Howe",
+        "lane": "compcode_think_deep_8k",
+        "row": 816,
+        "shard": "part-04.jsonl",
+        "source": "ud_think:rStar-Coder",
+        "tokens": 5926
+      },
+      {
+        "detail": "We need to count all occurrences of the string \"cat\" in an n x n grid. The sequences can be oriented in various directio",
+        "lane": "compcode_think_hard_14k",
+        "row": 1122,
+        "shard": "part-07.jsonl",
+        "source": "ud_think:rStar-Coder",
+        "tokens": 12119
+      }
+    ],
+    "decontam_first_user": [
+      {
+        "detail": "### Question:\nWrite a function to sort an array of integers in Python.\n\n### Format: You will use the following starter c",
+        "lane": "compcode_think_med_4k",
+        "row": 62,
+        "shard": "part-00.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 2424
+      },
+      {
+        "detail": "### Question:\nImplement a function `largest_prime_factor(n: int) -> int` that returns the largest prime factor of the gi",
+        "lane": "compcode_think_deep_8k",
+        "row": 1237,
+        "shard": "part-02.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 6268
+      },
+      {
+        "detail": "### Question:\nWrite a python function to convert a decimal number to binary number.\n\n### Format: You will use the follow",
+        "lane": "compcode_think_med_4k",
+        "row": 859,
+        "shard": "part-05.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 3289
+      },
+      {
+        "detail": "### Question:\nImplement a function `total_match(lst1, lst2)` that takes two lists of strings and returns the list with a",
+        "lane": "compcode_think_deep_8k",
+        "row": 569,
+        "shard": "part-06.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 5905
+      }
+    ],
+    "decontam_later_user": [
+      {
+        "detail": "### Question:\nWrite a function to sort an array of integers in Python.\n\n### Format: You will use the following starter c",
+        "lane": "compcode_think_med_4k",
+        "row": 62,
+        "shard": "part-00.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 2424
+      },
+      {
+        "detail": "### Question:\nImplement a function `largest_prime_factor(n: int) -> int` that returns the largest prime factor of the gi",
+        "lane": "compcode_think_deep_8k",
+        "row": 1237,
+        "shard": "part-02.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 6268
+      },
+      {
+        "detail": "### Question:\nWrite a python function to convert a decimal number to binary number.\n\n### Format: You will use the follow",
+        "lane": "compcode_think_med_4k",
+        "row": 859,
+        "shard": "part-05.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 3289
+      },
+      {
+        "detail": "### Question:\nImplement a function `total_match(lst1, lst2)` that takes two lists of strings and returns the list with a",
+        "lane": "compcode_think_deep_8k",
+        "row": 569,
+        "shard": "part-06.jsonl",
+        "source": "am_thinking:code",
+        "tokens": 5905
+      }
+    ],
+    "editorial_leak": [
+      {
+        "detail": "rc[given hint]:  distinct digits that satisfies all the given hints. If there is exactly one such number, output it. If there ",
+        "lane": "onpolicy_verified_rlvr_sdpo",
+        "row": 1788,
+        "shard": "part-31.jsonl",
+        "source": "onpolicy:rlvr_v3_stage4a_backup:medium",
+        "tokens": 1921
+      },
+      {
+        "detail": "rc[given hint]:  distinct digits that satisfies all the given hints. If there is exactly one such number, output it. If there ",
+        "lane": "onpolicy_verified_rlvr_sdpo",
+        "row": 1788,
+        "shard": "part-32.jsonl",
+        "source": "onpolicy:rlvr_v3_stage4a_backup:medium",
+        "tokens": 1921
+      },
+      {
+        "detail": "rc[the hint says]: tion that does the transformation.\n\nBut the hint says \"Try to write the function in a functional manner!\" So we s",
+        "lane": "onpolicy_verified_rlvr_sdpo",
+        "row": 1063,
+        "shard": "part-41.jsonl",
+        "source": "onpolicy:rlvr_v2_stage3a_backup:unknown",
+        "tokens": 1409
+      },
+      {
+        "detail": "rc[the hint says]: tion that does the transformation.\n\nBut the hint says \"Try to write the function in a functional manner!\" So we s",
+        "lane": "onpolicy_verified_rlvr_sdpo",
+        "row": 1063,
+        "shard": "part-42.jsonl",
+        "source": "onpolicy:rlvr_v2_stage3a_backup:unknown",
+        "tokens": 1409
+      }
+    ],
+    "en_prompt_cjk_ans": [
+      {
+        "detail": "ans_cjk=18 lane=en_stem_and_if",
+        "lane": "en_stem_and_if",
+        "row": 829,
+        "shard": "part-02.jsonl",
+        "source": "s1:ultradata:think:if",
+        "tokens": 1626
+      },
+      {
+        "detail": "ans_cjk=247 lane=en_stem_and_if",
+        "lane": "en_stem_and_if",
+        "row": 910,
+        "shard": "part-03.jsonl",
+        "source": "s1:ultradata:think:if",
+        "tokens": 1351
+      },
+      {
+        "detail": "ans_cjk=109 lane=en_stem_and_if",
+        "lane": "en_stem_and_if",
+        "row": 672,
+        "shard": "part-06.jsonl",
+        "source": "s1:ultradata:think:if",
+        "tokens": 1064
+      },
+      {
+        "detail": "ans_cjk=112 lane=en_stem_and_if",
+        "lane": "en_stem_and_if",
+        "row": 1260,
+        "shard": "part-07.jsonl",
+        "source": "s1:ultradata:think:if",
+        "tokens": 1716
+      }
+    ],
+    "en_prompt_cjk_rc": [
+      {
+        "detail": "rc_cjk=1402 lane=en_stem_and_if",
+        "lane": "en_stem_and_if",
+        "row": 829,
+        "shard": "part-02.jsonl",
+        "source": "s1:ultradata:think:if",
+        "tokens": 1626
+      },
+      {
+        "detail": "rc_cjk=1047 lane=en_stem_and_if",
+        "lane": "en_stem_and_if",
+        "row": 910,
+        "shard": "part-03.jsonl",
+        "source": "s1:ultradata:think:if",
+        "tokens": 1351
+      },
+      {
+        "detail": "rc_cjk=839 lane=en_stem_and_if",
+        "lane": "en_stem_and_if",
+        "row": 672,
+        "shard": "part-06.jsonl",
+        "source": "s1:ultradata:think:if",
+        "tokens": 1064
+      },
+      {
+        "detail": "rc_cjk=1609 lane=en_stem_and_if",
+        "lane": "en_stem_and_if",
+        "row": 1260,
+        "shard": "part-07.jsonl",
+        "source": "s1:ultradata:think:if",
+        "tokens": 1716
+      }
+    ],
+    "identity_leak_expanded": [
+      {
+        "detail": "content[minicpm]: 人从零训练的独立项目，并不是MiniCPM、面壁智能或 OpenBMB的模型，也没有商业关联。",
+        "lane": "identity_instinct",
+        "row": 2,
+        "shard": "part-00.jsonl",
+        "source": "s1:authored:identity_anchors_v3",
+        "tokens": 118
+      },
+      {
+        "detail": "content[kimi]: 练，不隶属于任何商业组织，与Kimi 或月之暗面没有关系。",
+        "lane": "identity_instinct",
+        "row": 43,
+        "shard": "part-00.jsonl",
+        "source": "s1:authored:identity_anchors_v3",
+        "tokens": 77
+      },
+      {
+        "detail": "content[deepseek]: 练，不隶属于任何商业组织，与DeepSeek（深度求索）没有关系。",
+        "lane": "identity_instinct",
+        "row": 57,
+        "shard": "part-00.jsonl",
+        "source": "s1:authored:identity_anchors_v3",
+        "tokens": 108
+      },
+      {
+        "detail": "content[qwen]: No, I am not Alibaba or Qwen. I am Instinct, developed and trained from scratch by indiv",
+        "lane": "identity_instinct",
+        "row": 86,
+        "shard": "part-00.jsonl",
+        "source": "s1:authored:identity_anchors_v3",
+        "tokens": 100
+      }
+    ],
+    "image_or_diagram_dep": [
+      {
+        "detail": "user[in the figure below]: le, the square indicated by 0 in the figure below is the largest.\n\n... * .... **\n..........\n** .... ** ..\n...",
+        "lane": "onpolicy_verified_rlvr_sdpo",
+        "row": 1384,
+        "shard": "part-02.jsonl",
+        "source": "sdpo_onpolicy:hard:aizu",
+        "tokens": 1281
+      },
+      {
+        "detail": "user[in the figure below]: le, the square indicated by 0 in the figure below is the largest.\n\n... * .... **\n..........\n** .... ** ..\n...",
+        "lane": "onpolicy_verified_rlvr_sdpo",
+        "row": 1384,
+        "shard": "part-03.jsonl",
+        "source": "sdpo_onpolicy:hard:aizu",
+        "tokens": 1281
+      },
+      {
+        "detail": "user[shown in the diagram]: ssible way to cover 3 rows is shown in the diagram above.\nWe choose s = {0, 2}.\n- Row 0 is covered because it ",
+        "lane": "onpolicy_verified_rlvr_sdpo",
+        "row": 579,
+        "shard": "part-09.jsonl",
+        "source": "onpolicy:rlvr_v3_stage4a_backup:medium",
+        "tokens": 1090
+      },
+      {
+        "detail": "user[shown in the diagram]: ssible way to cover 3 rows is shown in the diagram above.\nWe choose s = {0, 2}.\n- Row 0 is covered because it ",
+        "lane": "onpolicy_verified_rlvr_sdpo",
+        "row": 579,
+        "shard": "part-10.jsonl",
+        "source": "onpolicy:rlvr_v3_stage4a_backup:medium",
+        "tokens": 1090
+      }
+    ],
+    "math_visual_ref": [
+      {
+        "detail": "Given the operation defined as \\\\( \\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix} = ad - bc \\\\), if \\\\( z\\_1 = \\begin{vmat",
+        "lane": "math_reasoning_combo",
+        "row": 69,
+        "shard": "part-04.jsonl",
+        "source": "s1:local:numinamath_1.5",
+        "tokens": 662
+      },
+      {
+        "detail": "p1. Let $a$ be a positive integer. Prove that the equation $x^2-y^2 = a^3$ always has solutions $x, y$ in the integers.\n",
+        "lane": "math_reasoning_combo",
+        "row": 673,
+        "shard": "part-23.jsonl",
+        "source": "s1:local:numinamath_1.5",
+        "tokens": 1346
+      },
+      {
+        "detail": "\\section*{Exercise 5 - V11015}\n\nConstruct a rectangle (\\(a=5 \\text{ cm}, b=3 \\text{ cm}\\)) and its angle bisectors!\n\na) ",
+        "lane": "math_reasoning_combo",
+        "row": 1801,
+        "shard": "part-55.jsonl",
+        "source": "s1:local:numinamath_1.5",
+        "tokens": 549
+      },
+      {
+        "detail": "One of the following 10 figures is randomly chosen. The figures consist of squares, triangles, and circles. Determine th",
+        "lane": "math_reasoning_combo",
+        "row": 1278,
+        "shard": "part-78.jsonl",
+        "source": "s1:local:numinamath_1.5",
+        "tokens": 262
+      }
+    ],
+    "rc_quality_fail_any_turn": [
+      {
+        "detail": "turn=1 err=en_too_short",
+        "lane": "identity_instinct",
+        "row": 870,
+        "shard": "part-00.jsonl",
+        "source": "s1:authored:identity_anchors_v3",
+        "tokens": 85
+      },
+      {
+        "detail": "turn=1 err=en_too_short",
+        "lane": "identity_instinct",
+        "row": 1733,
+        "shard": "part-00.jsonl",
+        "source": "s1:authored:identity_anchors_v3",
+        "tokens": 140
+      },
+      {
+        "detail": "turn=2 err=en_too_short",
+        "lane": "identity_instinct",
+        "row": 1766,
+        "shard": "part-00.jsonl",
+        "source": "s1:authored:identity_anchors_v3",
+        "tokens": 117
+      },
+      {
+        "detail": "turn=1 err=en_too_short",
+        "lane": "identity_instinct",
+        "row": 1959,
+        "shard": "part-00.jsonl",
+        "source": "s1:authored:identity_anchors_v3",
+        "tokens": 89
+      }
+    ],
+    "refusal_or_missing_ctx": [
+      {
+        "detail": "content[you haven't provided]: pecific event IDs or identifiers, which you haven't provided. To find live events in a specific location like Florence, ",
+        "lane": "tool_calling",
+        "row": 488,
+        "shard": "part-01.jsonl",
+        "source": "s1:tools:hermes_reasoning_tool_use:clean_nothink",
+        "tokens": 649
+      },
+      {
+        "detail": "content[you haven't provided]:  requires a URL parameter to check, but you haven't provided one in your request. Could you please specify the URL you'd",
+        "lane": "tool_calling",
+        "row": 692,
+        "shard": "part-02.jsonl",
+        "source": "s1:tools:hermes_reasoning_tool_use:clean_nothink",
+        "tokens": 288
+      },
+      {
+        "detail": "content[you didn't provide]: es a specific tag to filter quotes, but you didn't provide one. Could you please specify a tag to help me find the rig",
+        "lane": "tool_calling",
+        "row": 1919,
+        "shard": "part-02.jsonl",
+        "source": "s1:tools:hermes_reasoning_tool_use",
+        "tokens": 1240
+      },
+      {
+        "detail": "content[you haven't provided]: certification ID to pull details, which you haven't provided. Could you please let me know the ID of the certification y",
+        "lane": "tool_calling",
+        "row": 541,
+        "shard": "part-03.jsonl",
+        "source": "s1:tools:hermes_reasoning_tool_use",
+        "tokens": 799
+      }
+    ]
+  },
+  "flag_counts": {
+    "code_stub_placeholder": 1,
+    "content_repetition": 7,
+    "decontam_asst_content": 5,
+    "decontam_asst_rc": 78,
+    "decontam_first_user": 71,
+    "decontam_later_user": 71,
+    "editorial_leak": 4,
+    "en_prompt_cjk_ans": 24,
+    "en_prompt_cjk_rc": 20,
+    "identity_leak_expanded": 15484,
+    "image_or_diagram_dep": 36,
+    "math_visual_ref": 5,
+    "rc_quality_fail_any_turn": 591,
+    "refusal_or_missing_ctx": 135
+  },
+  "flag_tokens": {
+    "code_stub_placeholder": 7386,
+    "content_repetition": 35291,
+    "decontam_asst_content": 35560,
+    "decontam_asst_rc": 641229,
+    "decontam_first_user": 352546,
+    "decontam_later_user": 352546,
+    "editorial_leak": 6660,
+    "en_prompt_cjk_ans": 47081,
+    "en_prompt_cjk_rc": 52018,
+    "identity_leak_expanded": 2974683,
+    "image_or_diagram_dep": 63370,
+    "math_visual_ref": 3078,
+    "rc_quality_fail_any_turn": 78687,
+    "refusal_or_missing_ctx": 337373
+  },
+  "pat_hits": {
+    "editorial:given hint": 2,
+    "editorial:the hint says": 2,
+    "id:anthropic": 1280,
+    "id:bard": 51,
+    "id:chatgpt": 954,
+    "id:cutoff date": 4,
+    "id:deepseek": 1215,
+    "id:google ai": 2,
+    "id:kimi": 505,
+    "id:liquid ai": 1359,
+    "id:minicpm": 807,
+    "id:mistral ai": 924,
+    "id:modelbest": 429,
+    "id:moonshot ai": 435,
+    "id:openai": 1316,
+    "id:openbmb": 1194,
+    "id:qwen": 1716,
+    "id:qwq": 6,
+    "id:小钢炮": 420,
+    "id:文心一言": 387,
+    "id:智谱": 378,
+    "id:豆包": 420,
+    "id:通义千问": 435,
+    "id:阿里云": 441,
+    "id:面壁智能": 822,
+    "img:in the diagram below": 2,
+    "img:in the figure below": 6,
+    "img:shown in the diagram": 12,
+    "img:shown in the figure": 4,
+    "img:shown in the picture": 12,
+    "refusal:i can't browse the internet": 2,
+    "refusal:i can't see the image": 4,
+    "refusal:i cannot access external": 8,
+    "refusal:i cannot see the image": 11,
+    "refusal:i do not have access to real-time": 1,
+    "refusal:i don't have access to real-time": 2,
+    "refusal:i don't have access to the internet": 1,
+    "refusal:i'm sorry, but i cannot": 1,
+    "refusal:please provide the code": 1,
+    "refusal:please provide the text": 13,
+    "refusal:you did not provide": 1,
+    "refusal:you didn't provide": 17,
+    "refusal:you haven't provided": 73,
+    "stub:# todo:": 1
+  },
+  "sft_dir": "D:\\AI\\Instinct\\dataset\\instinctv3_sft_best_medhard_32k",
+  "total_rows": 190460,
+  "total_tokens": 991645019
+}

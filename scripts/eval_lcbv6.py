@@ -551,6 +551,7 @@ def run_generation(
     continuous: bool = True,
     paged: bool = True,
     scorer: StreamingWasiScorer | None = None,
+    model_backend: str = "instinct",
 ) -> dict:
     if num_samples < 1:
         raise ValueError(f"num_samples must be >= 1, got {num_samples}")
@@ -599,21 +600,54 @@ def run_generation(
         raise ValueError(f"Unknown split: {split!r} (expected latest175 or full)")
 
     t_load = perf_counter()
-    model, tokenizer = eval_llm.init_model(args)
-    freed_bytes = release_unfused_eval_projections(model)
-    if freed_bytes:
-        print(f"[Eval] Released {freed_bytes / 2**30:.2f} GiB redundant unfused QKV/GateUp weights", flush=True)
-    torch.cuda.synchronize()
-    load_seconds = perf_counter() - t_load
-    assert getattr(model, "_static_cache_ok", False), "Static cache must be enabled"
-    assert model.config.max_position_embeddings >= context, (
-        f"Context {context} exceeds model max_position_embeddings {model.config.max_position_embeddings}"
-    )
-
-    if not continuous:
-        clear_mxfp8 = install(model, context, context)
-    else:
+    eos_ids: list[int] = []
+    if model_backend == "hf":
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        tok_src = str(tokenizer_path) if tokenizer_path.is_dir() else str(pth)
+        tokenizer = AutoTokenizer.from_pretrained(tok_src, trust_remote_code=True, local_files_only=True)
+        model = AutoModelForCausalLM.from_pretrained(
+            str(pth),
+            torch_dtype=torch.bfloat16,
+            trust_remote_code=True,
+            local_files_only=True,
+        ).to("cuda").eval()
+        # Collect ALL EOS token IDs from generation_config and tokenizer (e.g. [1, 130073] for MiniCPM5-2B)
+        raw_eos = []
+        gc_eos = getattr(getattr(model, "generation_config", None), "eos_token_id", None)
+        if isinstance(gc_eos, (list, tuple)):
+            raw_eos.extend(int(x) for x in gc_eos)
+        elif gc_eos is not None:
+            raw_eos.append(int(gc_eos))
+        if isinstance(tokenizer.eos_token_id, (list, tuple)):
+            raw_eos.extend(int(x) for x in tokenizer.eos_token_id)
+        elif tokenizer.eos_token_id is not None:
+            raw_eos.append(int(tokenizer.eos_token_id))
+        eos_ids = sorted(set(raw_eos))
+        if tokenizer.pad_token_id is None and eos_ids:
+            tokenizer.pad_token_id = eos_ids[0]
+        tokenizer.padding_side = "left"
+        torch.cuda.synchronize()
+        load_seconds = perf_counter() - t_load
+        max_pos = int(getattr(model.config, "max_position_embeddings", context) or context)
+        assert max_pos >= context, f"Context {context} exceeds HF model max_position_embeddings {max_pos}"
+        continuous = False
         clear_mxfp8 = lambda: None
+        print(f"[Eval HF] Loaded {pth} (eos_ids={eos_ids}, pad_id={tokenizer.pad_token_id}, max_pos={max_pos})", flush=True)
+    else:
+        model, tokenizer = eval_llm.init_model(args)
+        freed_bytes = release_unfused_eval_projections(model)
+        if freed_bytes:
+            print(f"[Eval] Released {freed_bytes / 2**30:.2f} GiB redundant unfused QKV/GateUp weights", flush=True)
+        torch.cuda.synchronize()
+        load_seconds = perf_counter() - t_load
+        assert getattr(model, "_static_cache_ok", False), "Static cache must be enabled"
+        assert model.config.max_position_embeddings >= context, (
+            f"Context {context} exceeds model max_position_embeddings {model.config.max_position_embeddings}"
+        )
+        if not continuous:
+            clear_mxfp8 = install(model, context, context)
+        else:
+            clear_mxfp8 = lambda: None
     prefix = "<think>"
     selected_problems = []
     jobs = []
@@ -627,7 +661,7 @@ def run_generation(
             raise ValueError("Chat template did not open <think>")
         if not thinking and text.rstrip().endswith(prefix):
             raise ValueError("Chat template unexpectedly opened <think>")
-        width = len(tokenizer(text, truncation=False)["input_ids"])
+        width = len(tokenizer(text, truncation=False, add_special_tokens=False)["input_ids"])
         if not 0 < width < context:
             raise ValueError(f"Question {qid} has {width} prompt tokens >= {context}")
         for sample_idx in range(num_samples):
@@ -648,7 +682,7 @@ def run_generation(
         flush=True,
     )
 
-    if not continuous:
+    if model_backend != "hf" and not continuous:
         model._static_cache_decode_headroom = context
         model_generate = model.generate
         context_width = decode_budget = 0
@@ -685,9 +719,61 @@ def run_generation(
     pending = [j for j in jobs if (j["task_id"], j["sample"]) not in completed]
     log_every = 64 if num_samples > 1 else 32
     t0 = perf_counter()
+    def _hf_generate_batches():
+        sorted_jobs = sorted(pending, key=lambda j: j["prompt_tokens"])
+        eos_set = set(eos_ids)
+        for start in range(0, len(sorted_jobs), batch_size):
+            batch_jobs = sorted_jobs[start : start + batch_size]
+            enc = tokenizer(
+                [j["text"] for j in batch_jobs],
+                return_tensors="pt",
+                padding=True,
+                add_special_tokens=False,
+            )
+            input_ids = enc["input_ids"].to("cuda")
+            attn_mask = enc["attention_mask"].to("cuda")
+            ctx_w = int(input_ids.shape[1])
+            budget = context - ctx_w
+            if budget <= 0:
+                raise ValueError(f"HF batch width {ctx_w} exceeds context {context}")
+            gen_kwargs = dict(
+                input_ids=input_ids,
+                attention_mask=attn_mask,
+                max_new_tokens=budget,
+                do_sample=(temperature > 0.0),
+                pad_token_id=tokenizer.pad_token_id,
+                eos_token_id=eos_ids if len(eos_ids) > 1 else (eos_ids[0] if eos_ids else tokenizer.eos_token_id),
+                use_cache=True,
+            )
+            if temperature > 0.0:
+                gen_kwargs["temperature"] = temperature
+                gen_kwargs["top_p"] = top_p
+                if top_k > 0:
+                    gen_kwargs["top_k"] = top_k
+            torch.manual_seed(seed + start)
+            torch.cuda.manual_seed_all(seed + start)
+            with torch.inference_mode():
+                out_ids = model.generate(**gen_kwargs)
+            for bi, job in enumerate(batch_jobs):
+                gen_toks = out_ids[bi, ctx_w:].tolist()
+                # Trim at first stop token (any EOS ID) for exact token accounting,
+                # and exclude the stop token itself when decoding so non-special
+                # chat-stop tokens (e.g. MiniCPM5 <|im_end|>=130073) don't leak into text.
+                cut_incl = len(gen_toks)
+                cut_excl = len(gen_toks)
+                for ti, tid in enumerate(gen_toks):
+                    if tid in eos_set:
+                        cut_excl = ti
+                        cut_incl = ti + 1
+                        break
+                resp = tokenizer.decode(gen_toks[:cut_excl], skip_special_tokens=True)
+                yield job, resp, cut_incl, ctx_w, budget
+
     if pending:
         with raw_path.open("a", encoding="utf-8") as raw:
-            if continuous:
+            if model_backend == "hf":
+                stream = _hf_generate_batches()
+            elif continuous:
                 stream = (
                     (job, response, count, job["prompt_tokens"], budget)
                     for job, response, count, budget in generate_continuous(
@@ -785,7 +871,7 @@ def run_generation(
     peak_mem = torch.cuda.max_memory_allocated()
     report = {
         "checkpoint": str(pth),
-        "checkpoint_sha256": digest(pth),
+        "checkpoint_sha256": digest(pth) if pth.is_file() else digest(config_path),
         "model_config": str(config_path),
         "model_config_sha256": digest(config_path),
         "tokenizer": str(tokenizer_path),
@@ -799,7 +885,11 @@ def run_generation(
             batch_size=batch_size,
             continuous_batching=continuous,
             paged_kv_cache=paged if continuous else False,
-            kv_cache="MXFP8 E4M3 with one UE8M0 scale per 32 values (model/mxfp8_cache.py)",
+            kv_cache=(
+                "HF DynamicCache (BF16)"
+                if model_backend == "hf"
+                else "MXFP8 E4M3 with one UE8M0 scale per 32 values (model/mxfp8_cache.py)"
+            ),
             seed=seed,
             dtype=str(next(model.parameters()).dtype).removeprefix("torch."),
             gpu=torch.cuda.get_device_name(),
@@ -968,6 +1058,7 @@ def write_union_summary(
     split: str = "latest175",
     *,
     num_samples: int = 1,
+    expected_tasks: int | None = None,
 ) -> None:
     if len(mode_dirs) < 2:
         return
@@ -975,15 +1066,27 @@ def write_union_summary(
     per_mode = {}
     per_mode_metrics = {}
     meta_by_id = {}
+    per_mode_ids = {}
     for m, d in mode_dirs.items():
         rows = read_jsonl(d / f"{file_prefix}.results.jsonl")
         per_mode[m] = {r["question_id"] for r in rows if r["passed"]}
+        per_mode_ids[m] = {r["question_id"] for r in rows}
         for r in rows:
             meta_by_id[r["question_id"]] = (r["difficulty"], r["platform"])
         metrics_path = d / f"{file_prefix}.metrics.json"
         if metrics_path.is_file():
             per_mode_metrics[m] = json.loads(metrics_path.read_text(encoding="utf-8")).get("metrics", {})
-    total_n = len(meta_by_id)
+    id_sets = list(per_mode_ids.values())
+    if not id_sets or any(len(s) == 0 for s in id_sets) or any(s != id_sets[0] for s in id_sets[1:]):
+        counts_str = {m: len(s) for m, s in per_mode_ids.items()}
+        raise RuntimeError(
+            f"Incomplete or mismatched mode task ID sets for split={split!r}: {counts_str}"
+        )
+    if expected_tasks is not None and len(id_sets[0]) != expected_tasks:
+        raise RuntimeError(
+            f"Incomplete split={split!r} task count: got {len(id_sets[0])}, expected {expected_tasks}"
+        )
+    total_n = len(id_sets[0])
     union = set().union(*per_mode.values())
     platforms = sorted({v[1] for v in meta_by_id.values()})
     summary = {
@@ -1020,13 +1123,14 @@ def write_union_summary(
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--weights", required=True, help="Path to `.npz` or `.pth` weights")
+    p.add_argument("--weights", required=True, help="Path to `.npz`/`.pth` weights (or HF model directory when --model_backend hf)")
+    p.add_argument("--model_backend", choices=["instinct", "hf"], default="instinct", help="Model loader backend (default: instinct; use hf for external teachers like MiniCPM5-2B)")
     p.add_argument("--tokenizer", default="model_v3", help="Tokenizer directory (default: model_v3)")
     p.add_argument("--config_path", default=None, help="Model JSON config (auto-detected from sibling .json if omitted)")
     p.add_argument("--out_prefix", required=True, help="Output directory prefix under eval/livecodebench/")
     p.add_argument("--split", choices=["latest175", "full"], default="latest175",
                    help="Dataset split: latest175 (test6.jsonl, 175 tasks) or full (all 6 shards, 1,055 tasks)")
-    p.add_argument("--modes", default="nothink,think", help="Comma-separated modes: nothink, think, think16k, think32k")
+    p.add_argument("--modes", default="nothink,think", help="Comma-separated modes: nothink, think, think16k, think32k, think64k")
     p.add_argument("--num_samples", type=int, default=1, help="Samples per task (e.g. 10 for pass@10)")
     p.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature (0=greedy; required >0 when --num_samples > 1)")
     p.add_argument("--top_p", type=float, default=0.95, help="Nucleus sampling top_p (used when --temperature > 0)")
@@ -1037,10 +1141,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ctx_think", type=int, default=8192)
     p.add_argument("--ctx_think16k", type=int, default=16384)
     p.add_argument("--ctx_think32k", type=int, default=32768)
+    p.add_argument("--ctx_think64k", type=int, default=65536)
     p.add_argument("--batch_nothink", type=int, default=105)
     p.add_argument("--batch_think", type=int, default=70)
     p.add_argument("--batch_think16k", type=int, default=48)
     p.add_argument("--batch_think32k", type=int, default=32)
+    p.add_argument("--batch_think64k", type=int, default=16)
     p.add_argument("--check_interval", type=int, default=32, help="Decode tokens between host EOS/refill checks in continuous batching")
     p.add_argument("--no_continuous", action="store_true", help="Disable continuous slot-refill batching (use legacy static batches)")
     p.add_argument("--no_paged", action="store_true", help="Disable paged MXFP8 KV cache (use fixed-slab static continuous pool)")
@@ -1064,13 +1170,18 @@ def main():
         raise ValueError(f"--top_p must be in (0, 1], got {args.top_p}")
     ks = parse_k(args.k)
 
-    pth = ensure_pth(Path(args.weights)) if not args.score_only else Path(args.weights)
+    pth = (
+        ensure_pth(Path(args.weights))
+        if (not args.score_only and args.model_backend != "hf")
+        else Path(args.weights)
+    )
     tok_path = Path(args.tokenizer)
     if not tok_path.is_absolute():
         tok_path = REPO_ROOT / tok_path
-    cfg_path = Path(args.config_path) if args.config_path else pth.with_suffix(".json")
+    cfg_path = Path(args.config_path) if args.config_path else (pth / "config.json" if args.model_backend == "hf" else pth.with_suffix(".json"))
     if not args.score_only and not cfg_path.is_file():
         raise FileNotFoundError(f"Model config JSON not found: {cfg_path}; pass --config_path explicitly")
+    weights_sig = digest(pth) if pth.is_file() else digest(cfg_path)
 
     split_tag = "full1055" if args.split == "full" else "latest175"
     file_prefix = "full" if args.split == "full" else "latest"
@@ -1083,16 +1194,41 @@ def main():
         "think": (True, args.ctx_think, args.batch_think),
         "think16k": (True, args.ctx_think16k, args.batch_think16k),
         "think32k": (True, args.ctx_think32k, args.batch_think32k),
+        "think64k": (True, args.ctx_think64k, args.batch_think64k),
     }
     mode_dirs = {}
     for m in modes:
         if m not in mode_cfg:
-            raise ValueError(f"Unknown mode: {m!r} (expected nothink, think, think16k, think32k)")
+            raise ValueError(f"Unknown mode: {m!r} (expected nothink, think, think16k, think32k, think64k)")
         thinking, ctx, bsz = mode_cfg[m]
         tag = "think" if thinking else "nothink"
         out_dir = Path(f"{args.out_prefix}_{tag}_ctx{ctx}_{split_tag}")
-        if args.skip_existing and (out_dir / f"{file_prefix}.metrics.json").is_file():
-            print(f"[skip_existing] reusing {out_dir / f'{file_prefix}.metrics.json'}", flush=True)
+        expected_sig = {
+            "weights_sig": weights_sig,
+            "model_backend": args.model_backend,
+            "tokenizer": str(tok_path.name),
+            "split": args.split,
+            "thinking": thinking,
+            "context": ctx,
+            "num_samples": args.num_samples,
+            "temperature": args.temperature,
+            "top_p": args.top_p,
+            "top_k": args.top_k,
+            "seed": args.seed,
+        }
+        sig_path = out_dir / f"{file_prefix}.run_signature.json"
+        can_reuse = False
+        if args.skip_existing and (out_dir / f"{file_prefix}.metrics.json").is_file() and sig_path.is_file():
+            try:
+                can_reuse = json.loads(sig_path.read_text(encoding="utf-8")) == expected_sig
+            except Exception:
+                can_reuse = False
+            if not can_reuse:
+                raise RuntimeError(
+                    f"--skip_existing refused: signature mismatch in {sig_path}; use a fresh --out_prefix"
+                )
+        if can_reuse:
+            print(f"[skip_existing] verified & reusing {out_dir / f'{file_prefix}.metrics.json'}", flush=True)
         elif args.score_only:
             score_wasi(out_dir, workers=args.wasi_workers, split=args.split, ks=ks)
         elif args.generate_only:
@@ -1103,7 +1239,9 @@ def main():
                 temperature=args.temperature, top_p=args.top_p, top_k=args.top_k, seed=args.seed,
                 check_interval=args.check_interval,
                 continuous=continuous, paged=paged,
+                model_backend=args.model_backend,
             )
+            sig_path.write_text(json.dumps(expected_sig, indent=2), encoding="utf-8")
         elif pipeline_wasi:
             with StreamingWasiScorer(args.split, workers=args.wasi_workers, num_samples=args.num_samples, ks=ks) as scorer:
                 inference = run_generation(
@@ -1113,8 +1251,10 @@ def main():
                     temperature=args.temperature, top_p=args.top_p, top_k=args.top_k, seed=args.seed,
                     check_interval=args.check_interval,
                     continuous=continuous, paged=paged, scorer=scorer,
+                    model_backend=args.model_backend,
                 )
                 scorer.finish(out_dir, inference)
+            sig_path.write_text(json.dumps(expected_sig, indent=2), encoding="utf-8")
         else:
             run_generation(
                 pth, tok_path, cfg_path, out_dir,
@@ -1123,12 +1263,20 @@ def main():
                 temperature=args.temperature, top_p=args.top_p, top_k=args.top_k, seed=args.seed,
                 check_interval=args.check_interval,
                 continuous=continuous, paged=paged,
+                model_backend=args.model_backend,
             )
             score_wasi(out_dir, workers=args.wasi_workers, split=args.split, ks=ks)
+            sig_path.write_text(json.dumps(expected_sig, indent=2), encoding="utf-8")
         mode_dirs[m] = out_dir
 
     if not args.generate_only:
-        write_union_summary(args.out_prefix, mode_dirs, split=args.split, num_samples=args.num_samples)
+        write_union_summary(
+            args.out_prefix,
+            mode_dirs,
+            split=args.split,
+            num_samples=args.num_samples,
+            expected_tasks=(1055 if args.split == "full" else 175),
+        )
 
 
 if __name__ == "__main__":

@@ -292,11 +292,20 @@ def _livecodebench_input_text(args, tokenizer, problem):
         {'role': 'system', 'content': LIVECODEBENCH_SYSTEM_PROMPT},
         {'role': 'user', 'content': user_prompt},
     ]
+    tmpl = str(getattr(tokenizer, 'chat_template', '') or '')
+    think_flag = bool(args.open_thinking)
+    if 'enable_thinking' in tmpl and 'open_thinking' not in tmpl:
+        return tokenizer.apply_chat_template(
+            messages,
+            tokenize=False,
+            add_generation_prompt=True,
+            enable_thinking=think_flag,
+        )
     return tokenizer.apply_chat_template(
         messages,
         tokenize=False,
         add_generation_prompt=True,
-        open_thinking=bool(args.open_thinking),
+        open_thinking=think_flag,
     )
 
 

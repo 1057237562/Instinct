@@ -1,0 +1,13 @@
+{
+  "pilot": {
+    "windows": 3000,
+    "useful_targets": 49085510
+  },
+  "control": {
+    "windows": 3000,
+    "useful_targets": 49112999
+  },
+  "held_names": 2048,
+  "shared_rows": 30257,
+  "reference_checks": 15261
+}

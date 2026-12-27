@@ -726,15 +726,19 @@ mod select;
 mod assemble;
 #[path = "cpt_v6/l3cot.rs"]
 mod l3cot;
+#[path = "cpt_v6/branch.rs"]
+mod branch;
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     ensure!(
         args.len() >= 2,
-        "Usage: cpt_v6_build <prior|ingest|denoise|select|assemble|audit> [args...]"
+        "Usage: cpt_v6_build <prior|ingest|denoise|select|assemble|audit|l3cot|branch-source|branch> [args...]"
     );
     fs::create_dir_all(WORK)?;
     match args[1].as_str() {
+        "branch-source" => branch::source(),
+        "branch" => branch::build(),
         "prior" => prior::build(),
         "ingest" => {
             let lanes: Vec<String> = if args.len() > 2 {

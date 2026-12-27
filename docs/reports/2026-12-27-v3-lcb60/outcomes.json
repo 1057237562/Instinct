@@ -1,0 +1,1043 @@
+{
+  "native_sft_code_reasoning_635m_step03072_release_v6_think_ctx4096": {
+    "pass": [
+      97,
+      81,
+      16,
+      0
+    ],
+    "rescued_no_code": [
+      7,
+      3,
+      4,
+      0
+    ],
+    "only_stage4b": [
+      226,
+      146,
+      68,
+      12
+    ],
+    "only_other": [
+      10,
+      5,
+      5,
+      0
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 358,
+    "checkpoint_sha256": "80be15078d0f494049f6863eefb8175d6a30825115f0094cf0c5f3276ad055b9",
+    "seconds": 1473.319216399992,
+    "generated_tokens": 1608771,
+    "response_counts": {
+      "nonempty_thinking": 585,
+      "reached_context_limit": 358,
+      "closed_thinking": 739,
+      "nonempty_closed_thinking": 269,
+      "has_final_code": 697
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/native_sft_code_reasoning_635m_step03072_release_v6_think_ctx4096/full.metrics.json"
+  },
+  "v3_step690k_fast_sft_probe_release_v6_nothink_ctx4096_full1055": {
+    "pass": [
+      176,
+      139,
+      35,
+      2
+    ],
+    "rescued_no_code": [
+      26,
+      13,
+      12,
+      1
+    ],
+    "only_stage4b": [
+      172,
+      102,
+      59,
+      11
+    ],
+    "only_other": [
+      35,
+      19,
+      15,
+      1
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 19,
+    "checkpoint_sha256": "c07e18d9b833412537cad7c4f785b36858678fc6083ef232515cd5dc1e2786be",
+    "seconds": 499.00346309999986,
+    "generated_tokens": 285160,
+    "response_counts": {
+      "has_final_code": 1036,
+      "reached_context_limit": 19
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/v3_step690k_fast_sft_probe_release_v6_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "v3_cpt147k_fast_sft_probe_release_v6_nothink_ctx4096_full1055": {
+    "pass": [
+      208,
+      164,
+      42,
+      2
+    ],
+    "rescued_no_code": [
+      28,
+      16,
+      12,
+      0
+    ],
+    "only_stage4b": [
+      141,
+      79,
+      52,
+      10
+    ],
+    "only_other": [
+      36,
+      21,
+      15,
+      0
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 16,
+    "checkpoint_sha256": "8a88633d00c665b2c4a658fe3d4bf4bb06f517eb33fbd333632b354967e44392",
+    "seconds": 329.3168244999979,
+    "generated_tokens": 291268,
+    "response_counts": {
+      "has_final_code": 1039,
+      "reached_context_limit": 16
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/v3_cpt147k_fast_sft_probe_release_v6_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "v3_cpt_v3_step155640_fast_sft_probe_release_v6_nothink_ctx4096_full1055": {
+    "pass": [
+      191,
+      147,
+      42,
+      2
+    ],
+    "rescued_no_code": [
+      29,
+      15,
+      13,
+      1
+    ],
+    "only_stage4b": [
+      160,
+      95,
+      54,
+      11
+    ],
+    "only_other": [
+      38,
+      20,
+      17,
+      1
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 15,
+    "checkpoint_sha256": "4d989c986ee02ebc4a045bb24eeed8ecce574bed8ed922aaa776bf9965a63d6f",
+    "seconds": 251.0918070000007,
+    "generated_tokens": 284737,
+    "response_counts": {
+      "has_final_code": 1040,
+      "reached_context_limit": 15
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/v3_cpt_v3_step155640_fast_sft_probe_release_v6_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "instinctv3_sft_ud_s1_p0500_full_nothink_ctx4096_full1055": {
+    "pass": [
+      216,
+      161,
+      49,
+      6
+    ],
+    "rescued_no_code": [
+      33,
+      14,
+      16,
+      3
+    ],
+    "only_stage4b": [
+      139,
+      79,
+      51,
+      9
+    ],
+    "only_other": [
+      42,
+      18,
+      21,
+      3
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 69,
+    "checkpoint_sha256": "e61d5bc66edaefc6e4c72b84c9733ee0313f0878ec48323956aa1c11334cc5e6",
+    "seconds": 238.24766819999786,
+    "generated_tokens": 526522,
+    "response_counts": {
+      "has_final_code": 986,
+      "reached_context_limit": 69
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_sft_ud_s1_p0500_full_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "instinctv3_sft_ud_s1_p0500_full_think_ctx16384_full1055": {
+    "pass": [
+      220,
+      166,
+      51,
+      3
+    ],
+    "rescued_no_code": [
+      24,
+      13,
+      11,
+      0
+    ],
+    "only_stage4b": [
+      132,
+      80,
+      43,
+      9
+    ],
+    "only_other": [
+      39,
+      24,
+      15,
+      0
+    ],
+    "temperature": 0.6,
+    "context": 16384,
+    "sample_count": 1,
+    "no_code": 659,
+    "checkpoint_sha256": "e61d5bc66edaefc6e4c72b84c9733ee0313f0878ec48323956aa1c11334cc5e6",
+    "seconds": 9032.824894300007,
+    "generated_tokens": 12007882,
+    "response_counts": {
+      "nonempty_thinking": 1055,
+      "closed_thinking": 396,
+      "nonempty_closed_thinking": 396,
+      "has_final_code": 396,
+      "reached_context_limit": 659
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_sft_ud_s1_p0500_full_think_ctx16384_full1055/full.metrics.json"
+  },
+  "instinctv3_rlvr_v2_stage3a_s50_t06_nothink_ctx4096_full1055": {
+    "pass": [
+      228,
+      174,
+      50,
+      4
+    ],
+    "rescued_no_code": [
+      36,
+      18,
+      16,
+      2
+    ],
+    "only_stage4b": [
+      129,
+      71,
+      48,
+      10
+    ],
+    "only_other": [
+      44,
+      23,
+      19,
+      2
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 17,
+    "checkpoint_sha256": "80d06f13b208325c739d53c8a2c28d2d4d72a985dbd6163c06c0ef6af5df10a3",
+    "seconds": 296.36762910000107,
+    "generated_tokens": 371546,
+    "response_counts": {
+      "has_final_code": 1038,
+      "reached_context_limit": 17
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_rlvr_v2_stage3a_s50_t06_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "instinctv3_sft_hard_v3_p0330_t06_nothink_ctx4096_full1055": {
+    "pass": [
+      217,
+      169,
+      43,
+      5
+    ],
+    "rescued_no_code": [
+      29,
+      14,
+      12,
+      3
+    ],
+    "only_stage4b": [
+      135,
+      75,
+      50,
+      10
+    ],
+    "only_other": [
+      39,
+      22,
+      14,
+      3
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 68,
+    "checkpoint_sha256": "928c8f27ed8a3260ee70b63dd90763285eb0939285e618d152650a01db7b233b",
+    "seconds": 261.16978980001295,
+    "generated_tokens": 556371,
+    "response_counts": {
+      "has_final_code": 987,
+      "reached_context_limit": 68
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_sft_hard_v3_p0330_t06_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "instinctv3_rlvr_v2_stage3a_s50_t06_think_ctx16384_full1055": {
+    "pass": [
+      287,
+      201,
+      77,
+      9
+    ],
+    "rescued_no_code": [
+      51,
+      24,
+      24,
+      3
+    ],
+    "only_stage4b": [
+      94,
+      54,
+      32,
+      8
+    ],
+    "only_other": [
+      68,
+      33,
+      30,
+      5
+    ],
+    "temperature": 0.6,
+    "context": 16384,
+    "sample_count": 1,
+    "no_code": 145,
+    "checkpoint_sha256": "80d06f13b208325c739d53c8a2c28d2d4d72a985dbd6163c06c0ef6af5df10a3",
+    "seconds": 4755.095512100001,
+    "generated_tokens": 5653543,
+    "response_counts": {
+      "nonempty_thinking": 1055,
+      "closed_thinking": 914,
+      "nonempty_closed_thinking": 914,
+      "has_final_code": 910,
+      "reached_context_limit": 145
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_rlvr_v2_stage3a_s50_t06_think_ctx16384_full1055/full.metrics.json"
+  },
+  "instinctv3_sft_hard_v3_p0670_t06_nothink_ctx4096_full1055": {
+    "pass": [
+      219,
+      167,
+      47,
+      5
+    ],
+    "rescued_no_code": [
+      32,
+      16,
+      12,
+      4
+    ],
+    "only_stage4b": [
+      134,
+      77,
+      46,
+      11
+    ],
+    "only_other": [
+      40,
+      22,
+      14,
+      4
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 78,
+    "checkpoint_sha256": "4995afcd8272f37c2d40b4084ae4a604a4409041d7b4ef3d0239947cc8de6aa6",
+    "seconds": 248.4817003000062,
+    "generated_tokens": 593765,
+    "response_counts": {
+      "has_final_code": 977,
+      "reached_context_limit": 78
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_sft_hard_v3_p0670_t06_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "instinctv3_sft_hard_v3_p0670_t06_think_ctx16384_full1055": {
+    "pass": [
+      263,
+      191,
+      68,
+      4
+    ],
+    "rescued_no_code": [
+      48,
+      23,
+      23,
+      2
+    ],
+    "only_stage4b": [
+      113,
+      64,
+      39,
+      10
+    ],
+    "only_other": [
+      63,
+      33,
+      28,
+      2
+    ],
+    "temperature": 0.6,
+    "context": 16384,
+    "sample_count": 1,
+    "no_code": 626,
+    "checkpoint_sha256": "4995afcd8272f37c2d40b4084ae4a604a4409041d7b4ef3d0239947cc8de6aa6",
+    "seconds": 11253.952311300003,
+    "generated_tokens": 12102097,
+    "response_counts": {
+      "nonempty_thinking": 1055,
+      "closed_thinking": 436,
+      "nonempty_closed_thinking": 436,
+      "has_final_code": 429,
+      "reached_context_limit": 626
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_sft_hard_v3_p0670_t06_think_ctx16384_full1055/full.metrics.json"
+  },
+  "instinctv3_sft_hard_v3_final_t06_nothink_ctx4096_full1055": {
+    "pass": [
+      205,
+      159,
+      42,
+      4
+    ],
+    "rescued_no_code": [
+      29,
+      13,
+      13,
+      3
+    ],
+    "only_stage4b": [
+      142,
+      80,
+      51,
+      11
+    ],
+    "only_other": [
+      34,
+      17,
+      14,
+      3
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 69,
+    "checkpoint_sha256": "1d8b9c1ecd96a303ff12d4cb079ce2af2e4ca8b7f92bee04ec97fce54447faac",
+    "seconds": 226.22651680000126,
+    "generated_tokens": 543531,
+    "response_counts": {
+      "has_final_code": 986,
+      "reached_context_limit": 69
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_sft_hard_v3_final_t06_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "instinctv3_sft_hard_v3_final_t06_think_ctx16384_full1055": {
+    "pass": [
+      272,
+      195,
+      73,
+      4
+    ],
+    "rescued_no_code": [
+      42,
+      22,
+      19,
+      1
+    ],
+    "only_stage4b": [
+      96,
+      57,
+      30,
+      9
+    ],
+    "only_other": [
+      55,
+      30,
+      24,
+      1
+    ],
+    "temperature": 0.6,
+    "context": 16384,
+    "sample_count": 1,
+    "no_code": 628,
+    "checkpoint_sha256": "1d8b9c1ecd96a303ff12d4cb079ce2af2e4ca8b7f92bee04ec97fce54447faac",
+    "seconds": 11385.045283199986,
+    "generated_tokens": 12065054,
+    "response_counts": {
+      "nonempty_thinking": 1055,
+      "closed_thinking": 431,
+      "nonempty_closed_thinking": 431,
+      "has_final_code": 427,
+      "reached_context_limit": 628
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_sft_hard_v3_final_t06_think_ctx16384_full1055/full.metrics.json"
+  },
+  "instinctv3_rlvr_v3_stage4a_step00050_t06_nothink_ctx4096_full1055": {
+    "pass": [
+      236,
+      170,
+      60,
+      6
+    ],
+    "rescued_no_code": [
+      41,
+      17,
+      20,
+      4
+    ],
+    "only_stage4b": [
+      129,
+      74,
+      45,
+      10
+    ],
+    "only_other": [
+      52,
+      22,
+      26,
+      4
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 27,
+    "checkpoint_sha256": "1b6f9ba132a068b9118004514adb7d3bb24bf924d663f1376f7b8c0944909030",
+    "seconds": 247.86961160000646,
+    "generated_tokens": 420932,
+    "response_counts": {
+      "has_final_code": 1028,
+      "reached_context_limit": 27
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_rlvr_v3_stage4a_step00050_t06_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "instinctv3_rlvr_v3_stage4a_step00050_t06_think_ctx16384_full1055": {
+    "pass": [
+      285,
+      203,
+      75,
+      7
+    ],
+    "rescued_no_code": [
+      46,
+      21,
+      23,
+      2
+    ],
+    "only_stage4b": [
+      96,
+      52,
+      36,
+      8
+    ],
+    "only_other": [
+      68,
+      33,
+      32,
+      3
+    ],
+    "temperature": 0.6,
+    "context": 16384,
+    "sample_count": 1,
+    "no_code": 153,
+    "checkpoint_sha256": "1b6f9ba132a068b9118004514adb7d3bb24bf924d663f1376f7b8c0944909030",
+    "seconds": 3460.746664999984,
+    "generated_tokens": 3925376,
+    "response_counts": {
+      "nonempty_thinking": 1055,
+      "closed_thinking": 911,
+      "nonempty_closed_thinking": 911,
+      "has_final_code": 902,
+      "reached_context_limit": 153
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_rlvr_v3_stage4a_step00050_t06_think_ctx16384_full1055/full.metrics.json"
+  },
+  "instinctv3_rlvr_v3_stage4a_step00025_t06_nothink_ctx4096_full1055": {
+    "pass": [
+      230,
+      170,
+      54,
+      6
+    ],
+    "rescued_no_code": [
+      41,
+      19,
+      18,
+      4
+    ],
+    "only_stage4b": [
+      131,
+      75,
+      46,
+      10
+    ],
+    "only_other": [
+      48,
+      23,
+      21,
+      4
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 26,
+    "checkpoint_sha256": "bf1560f660483d753d83f19ffa040d7c741c083e9b9e72e1c71c5bb91385a555",
+    "seconds": 230.9369233000034,
+    "generated_tokens": 425489,
+    "response_counts": {
+      "has_final_code": 1029,
+      "reached_context_limit": 26
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_rlvr_v3_stage4a_step00025_t06_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "instinctv3_rlvr_v3_stage4a_step00025_t06_think_ctx16384_full1055": {
+    "pass": [
+      292,
+      195,
+      90,
+      7
+    ],
+    "rescued_no_code": [
+      54,
+      20,
+      33,
+      1
+    ],
+    "only_stage4b": [
+      97,
+      57,
+      33,
+      7
+    ],
+    "only_other": [
+      76,
+      30,
+      44,
+      2
+    ],
+    "temperature": 0.6,
+    "context": 16384,
+    "sample_count": 1,
+    "no_code": 221,
+    "checkpoint_sha256": "bf1560f660483d753d83f19ffa040d7c741c083e9b9e72e1c71c5bb91385a555",
+    "seconds": 5071.3241968000075,
+    "generated_tokens": 5717995,
+    "response_counts": {
+      "nonempty_thinking": 1055,
+      "closed_thinking": 840,
+      "nonempty_closed_thinking": 840,
+      "has_final_code": 834,
+      "reached_context_limit": 221
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_rlvr_v3_stage4a_step00025_t06_think_ctx16384_full1055/full.metrics.json"
+  },
+  "instinctv3_opd_v1_stage4b_step00100_t06_nothink_ctx4096_full1055": {
+    "pass": [
+      226,
+      175,
+      46,
+      5
+    ],
+    "rescued_no_code": [
+      33,
+      18,
+      13,
+      2
+    ],
+    "only_stage4b": [
+      130,
+      70,
+      50,
+      10
+    ],
+    "only_other": [
+      43,
+      23,
+      17,
+      3
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 509,
+    "checkpoint_sha256": "952ad8361ae3e469f8303f5a83582371085cbc80c346073c8ab5a5d1bf7c739a",
+    "seconds": 458.8392806999909,
+    "generated_tokens": 1917336,
+    "response_counts": {
+      "has_final_code": 546,
+      "reached_context_limit": 509
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_opd_v1_stage4b_step00100_t06_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "instinctv3_opd_v1_stage4b_step00100_t06_think_ctx16384_full1055": {
+    "pass": [
+      313,
+      222,
+      79,
+      12
+    ],
+    "rescued_no_code": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "only_stage4b": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "only_other": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "temperature": 0.6,
+    "context": 16384,
+    "sample_count": 1,
+    "no_code": 644,
+    "checkpoint_sha256": "952ad8361ae3e469f8303f5a83582371085cbc80c346073c8ab5a5d1bf7c739a",
+    "seconds": 6081.625825099996,
+    "generated_tokens": 12038867,
+    "response_counts": {
+      "nonempty_thinking": 1055,
+      "closed_thinking": 412,
+      "nonempty_closed_thinking": 412,
+      "has_final_code": 411,
+      "reached_context_limit": 644
+    },
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "metrics": "eval/livecodebench/instinctv3_opd_v1_stage4b_step00100_t06_think_ctx16384_full1055/full.metrics.json"
+  },
+  "v3_cpt_m10_fast_sft_probe_release_v6_nothink_ctx4096_full1055": {
+    "pass": [
+      203,
+      161,
+      42,
+      0
+    ],
+    "rescued_no_code": [
+      30,
+      17,
+      13,
+      0
+    ],
+    "only_stage4b": [
+      151,
+      86,
+      53,
+      12
+    ],
+    "only_other": [
+      41,
+      25,
+      16,
+      0
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 13,
+    "checkpoint_sha256": "7aa4e4375ce1dceeaaabab25702a9e16a95cfc20f647424c921d644a76396edd",
+    "seconds": 143.1903095766902,
+    "generated_tokens": 283579,
+    "response_counts": {
+      "has_final_code": 1042,
+      "reached_context_limit": 13
+    },
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "metrics": "eval/livecodebench/v3_cpt_m10_fast_sft_probe_release_v6_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "v3_cpt_m10_fast_sft_probe_release_v6_think_ctx16384_full1055": {
+    "pass": [
+      226,
+      167,
+      56,
+      3
+    ],
+    "rescued_no_code": [
+      34,
+      13,
+      19,
+      2
+    ],
+    "only_stage4b": [
+      131,
+      72,
+      48,
+      11
+    ],
+    "only_other": [
+      44,
+      17,
+      25,
+      2
+    ],
+    "temperature": 0.0,
+    "context": 16384,
+    "sample_count": 1,
+    "no_code": 473,
+    "checkpoint_sha256": "7aa4e4375ce1dceeaaabab25702a9e16a95cfc20f647424c921d644a76396edd",
+    "seconds": 1836.3211731165648,
+    "generated_tokens": 8171532,
+    "response_counts": {
+      "nonempty_thinking": 1055,
+      "closed_thinking": 583,
+      "nonempty_closed_thinking": 583,
+      "has_final_code": 582,
+      "reached_context_limit": 473
+    },
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "metrics": "eval/livecodebench/v3_cpt_m10_fast_sft_probe_release_v6_think_ctx16384_full1055/full.metrics.json"
+  },
+  "v3_sft_budget16k_v5_final_nothink_ctx4096_full1055": {
+    "pass": [
+      238,
+      177,
+      56,
+      5
+    ],
+    "rescued_no_code": [
+      36,
+      17,
+      17,
+      2
+    ],
+    "only_stage4b": [
+      124,
+      69,
+      46,
+      9
+    ],
+    "only_other": [
+      49,
+      24,
+      23,
+      2
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 102,
+    "checkpoint_sha256": "6aee8b8ced3e724979b3507864e15c292032e6abd1bcc041fd28a9cafcee19e1",
+    "seconds": 97.14902326278389,
+    "generated_tokens": 627878,
+    "response_counts": {
+      "has_final_code": 953,
+      "reached_context_limit": 102
+    },
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "metrics": "eval/livecodebench/v3_sft_budget16k_v5_final_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "v3_rlvr_v4_m10_s25_nothink_ctx4096_full1055": {
+    "pass": [
+      236,
+      179,
+      52,
+      5
+    ],
+    "rescued_no_code": [
+      43,
+      20,
+      20,
+      3
+    ],
+    "only_stage4b": [
+      129,
+      66,
+      53,
+      10
+    ],
+    "only_other": [
+      52,
+      23,
+      26,
+      3
+    ],
+    "temperature": 0.0,
+    "context": 4096,
+    "sample_count": 1,
+    "no_code": 31,
+    "checkpoint_sha256": "26a9c809dfc06da1116ffe41f110d64d5904158013823185c5a4731f0e1d723c",
+    "seconds": 72.75941414013505,
+    "generated_tokens": 337389,
+    "response_counts": {
+      "has_final_code": 1024,
+      "reached_context_limit": 31
+    },
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "metrics": "eval/livecodebench/v3_rlvr_v4_m10_s25_nothink_ctx4096_full1055/full.metrics.json"
+  },
+  "v3_rlvr_v4_m10_s25_think_ctx16384_full1055": {
+    "pass": [
+      240,
+      187,
+      52,
+      1
+    ],
+    "rescued_no_code": [
+      39,
+      23,
+      16,
+      0
+    ],
+    "only_stage4b": [
+      122,
+      65,
+      46,
+      11
+    ],
+    "only_other": [
+      49,
+      30,
+      19,
+      0
+    ],
+    "temperature": 0.6,
+    "context": 16384,
+    "sample_count": 1,
+    "no_code": 247,
+    "checkpoint_sha256": "26a9c809dfc06da1116ffe41f110d64d5904158013823185c5a4731f0e1d723c",
+    "seconds": 955.5031053628772,
+    "generated_tokens": 4489160,
+    "response_counts": {
+      "nonempty_thinking": 1055,
+      "closed_thinking": 866,
+      "nonempty_closed_thinking": 866,
+      "has_final_code": 808,
+      "reached_context_limit": 247
+    },
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "metrics": "eval/livecodebench/v3_rlvr_v4_m10_s25_think_ctx16384_full1055/full.metrics.json"
+  },
+  "all_think16k": {
+    "runs": 9,
+    "oracle": [
+      475,
+      287,
+      165,
+      23
+    ],
+    "rescued_no_code": [
+      121,
+      41,
+      71,
+      9
+    ],
+    "never_solved": [
+      580,
+      35,
+      218,
+      327
+    ]
+  },
+  "all_4k_16k": {
+    "runs": 24,
+    "oracle": [
+      510,
+      297,
+      183,
+      30
+    ],
+    "rescued_no_code": [
+      151,
+      48,
+      87,
+      16
+    ],
+    "never_solved": [
+      545,
+      25,
+      200,
+      320
+    ]
+  },
+  "stage4b_tokens": {
+    "total": 12038867,
+    "no_code": 10102794,
+    "passed": 1048340
+  },
+  "stage4b_test6": [
+    39,
+    30,
+    8,
+    1
+  ],
+  "columns": [
+    "total",
+    "easy",
+    "medium",
+    "hard"
+  ],
+  "controls": {
+    "matched_key": [
+      "platform",
+      "question_id"
+    ],
+    "reference": "instinctv3_opd_v1_stage4b_step00100_t06_think_ctx16384_full1055",
+    "data": {
+      "test.jsonl": "2bd02b38beb48e8c46b5b9987095d999ff38cd8efc255ea5d58974317c48f63f",
+      "test2.jsonl": "095df7c5daf15f882c51a9deb84085cff1e073495a5dbcf95015a564d485f3a3",
+      "test3.jsonl": "28ed26cc83363ce3f1fe2d5fad9f8393077beb1907b167a31bd3b32f80801b79",
+      "test4.jsonl": "d711138ddaebfcf5f8ec6a4283ee677298c0f5c5d374a235af92aaf0584510da",
+      "test5.jsonl": "7f77571c2a6df0c2a72a3277650309f67e01e0008e18117e624633df53f81214",
+      "test6.jsonl": "bb4c364f71921c4495a6ad15abe1a927350b720009f4933e2e71f8af0f6fd1f5"
+    },
+    "scope": "eval/livecodebench/*/*.metrics.json with 1055 tasks, one sample, generation.context_tokens 4096 or 16384. Matched result files have 1055 distinct keys, matching shard hashes in metadata and the declared pass total. only_stage4b and only_other are relative to the reference. Oracle is solved by any recorded answer."
+  }
+}

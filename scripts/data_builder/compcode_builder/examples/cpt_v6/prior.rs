@@ -23,12 +23,17 @@ pub(crate) struct ExactPrior {
 
 impl ExactPrior {
     pub(crate) fn load() -> Result<Self> {
-        let b = fs::read(fp128_path()).with_context(|| "run `cpt_v6_build prior` first")?;
+        Self::from_path(&fp128_path())
+    }
+
+    pub(super) fn from_path(path: &str) -> Result<Self> {
+        let b = fs::read(path).with_context(|| format!("missing prior index {path}"))?;
         ensure!(b.len() % 16 == 0);
         let mut v = Vec::with_capacity(b.len() / 16);
         for w in b.chunks_exact(16) {
             v.push(u128::from_le_bytes(w.try_into().unwrap()));
         }
+        ensure!(v.is_sorted(), "unsorted prior index {path}");
         Ok(Self { sorted_fp128: v })
     }
 

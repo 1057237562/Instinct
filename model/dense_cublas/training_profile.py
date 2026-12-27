@@ -95,7 +95,9 @@ def prepare_data(loader,pad,policy):
             # Group-tail batches have smaller, rare token budgets. Keep their
             # original shape; the measured capacity shortlist covers full 12k
             # batches only and must not round model weight dimensions.
-            if batch[0].shape==(3,4096):batch=compact_packed_batch(batch,pad,multiple)
+            if not cursor.get('_compacted') and batch[0].shape==(3,4096):
+                batch=compact_packed_batch(batch,pad,multiple)
+                cursor=dict(cursor,_compacted=True)
             yield cursor,batch
     loader.batches=batches
 
