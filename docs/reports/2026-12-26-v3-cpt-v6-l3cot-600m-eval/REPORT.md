@@ -31,3 +31,14 @@ Initialized directly from **`CPT v4 Final`** (`59.76% HE / 66.93% MBPP / 15.04 W
   - **Fix:** Use an independent second-stage shuffle hash (`global_shuf_k`) + enforce a mandatory `50M`-slice quota tolerance assertion (`<= ±3%`) in the Rust builder before packing.
 
 
+
+
+---
+
+## 2026-12-28 Robust `pass@5` Re-Evaluation Addendum
+
+Under the unified 14-checkpoint Base/CPT audit ([2026-12-28-v3-cpt-pass5-audit/REPORT.md](../2026-12-28-v3-cpt-pass5-audit/REPORT.md), RTX 5070 Ti BF16, greedy `T=0, batch=16` + sampled `T=0.6, top_p=0.95, n=5, seed=42`), **`cpt_v6_l3cot_m08` actually achieved the #3 HumanEval `pass@5` (`75.00%`, `123/164`)** and largest HumanEval frontier (`84` tasks at `1–4/5`), ahead of `v2 m10` (`73.78%`), though it lagged on MBPP+ `pass@5` (`67.99%` vs `70.11–70.90%`):
+
+| Checkpoint (`sha256`) | HE Greedy | HE `T=0.6` `p@1` / `p@5` | MBPP Greedy | MBPP `T=0.6` `p@1` / `p@5` | MBPP+ Greedy | MBPP+ `T=0.6` `p@1` / `p@5` | Macro `p@1` / `p@5` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `cpt_v6_l3cot_m08` (`d6a8ee2dc1`) | 56.71% | 50.85% / **75.00%** | 68.25% | 62.91% / 78.84% | 55.82% | 51.90% / 67.99% | 51.38% / 71.49% |

@@ -79,3 +79,21 @@ python -m scripts.analyze_cpt_m10_pilot
 python -m scripts.analyze_cpt_m10_pilot --profile-exercises
 python -m scripts.analyze_cpt_m10_pilot --weight-drift
 ```
+
+
+---
+
+## 2026-12-28 Robust `pass@5` Re-Evaluation Addendum (`s1002 / s2004 / s3000` vs `m10` Parent)
+
+Re-evaluating all three `cpt_m10_pilot` steps under the unified 14-checkpoint audit ([2026-12-28-v3-cpt-pass5-audit/REPORT.md](../2026-12-28-v3-cpt-pass5-audit/REPORT.md), RTX 5070 Ti BF16, greedy `T=0, batch=16` + sampled `T=0.6, top_p=0.95, n=5, seed=42`) clarifies the exact trade-off of the pilot run:
+
+| Checkpoint (`sha256`) | HE Greedy | HE `T=0.6` `p@1` / `p@5` (`5/5`) | MBPP Greedy | MBPP `T=0.6` `p@1` / `p@5` | MBPP+ Greedy | MBPP+ `T=0.6` **`p@1`** / `p@5` | **Macro `p@1`** / `p@5` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Parent `v2 m10` (`7107fc9e43`) | **62.20%** | **53.29%** / **73.78%** (`47`) | **67.99%** | **64.13%** / **81.22%** | 55.56% | 52.75% / **70.11%** | 53.02% / **71.94%** |
+| `pilot_s1002` (`7b030c4b41`) | 56.71% | 52.20% / 73.78% (`44`) | 66.14% | 62.17% / 79.63% | **57.14%** | 52.59% / **70.11%** | 52.39% / 71.94% |
+| **`pilot_s2004`** (`07ca4cafc3`) ★ | 59.15% | 51.83% / 72.56% (**`49`**) | 67.20% | 63.07% / 78.84% | **57.14%** | **54.44%** / **70.11%** | **53.14%** / 71.33% |
+| `pilot_s3000` (`2bd64881b5`) | 57.93% | 52.07% / 73.78% (`48`) | 66.40% | 62.43% / 78.84% | 56.35% | 53.81% / 69.05% | 52.94% / 71.41% |
+
+**Revised verdict:**
+- **`pilot_s2004` is #1 overall across all 14 Base/CPT checkpoints on strict `MBPP+ T=0.6 pass@1` (`54.44%`, `+1.69 pp` over `m10`) and `Macro T=0.6 pass@1` (`53.14%`), and hits the highest rock-solid `5/5` HumanEval count (`49/164`).**
+- However, this gain comes from **mode sharpening, not ceiling expansion**: `pass@5` slightly shrank vs `m10` (`HE 72.56% vs 73.78%`, `MBPP 78.84% vs 81.22%`) and sits `-1.83 pp` behind `v2 m30` (`73.16%` Macro `pass@5`). `pilot_s3000` declines slightly past `s2004` on MBPP+ (`54.44% → 53.81% p@1`, `70.11% → 69.05% p@5`).

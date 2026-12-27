@@ -1,0 +1,1991 @@
+[
+  {
+    "tag": "stage1_wsd_stable_ckpt5",
+    "label": "Stage 1 WSD Stable ckpt5",
+    "checkpoint": "out/pretrain_v3_wsd_stable_ckpt5_1536.pth",
+    "checkpoint_sha256": "21dba2627a3acac1597bd0ddb0343fe6679e573c84068e21b4477c29d51ef32e",
+    "config_sha256": "a546e202e8ccefc71baa37e4c37b4280d3b6f32b5584d3870d7a46ff0eab3ddc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 374.7,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 40,
+      "tasks_passed_any": 40,
+      "pass@1": 0.243902,
+      "solved_histogram": {
+        "0": 124,
+        "1": 40
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 40,
+        "failed": 124
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 24.3,
+      "total_seconds": 24.3
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 182,
+      "tasks_passed_any": 63,
+      "pass@1": 0.221951,
+      "pass@5": 0.384146,
+      "solved_histogram": {
+        "0": 101,
+        "1": 17,
+        "2": 13,
+        "3": 8,
+        "4": 10,
+        "5": 15
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 182,
+        "failed": 637,
+        "timed out": 1
+      },
+      "distinct_completion_ratio": 0.9463,
+      "gen_seconds": 49.3,
+      "total_seconds": 49.3
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 46.4,
+      "total_seconds": 73.3,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 180,
+        "tasks_passed_any": 180,
+        "pass@1": 0.47619,
+        "solved_histogram": {
+          "0": 198,
+          "1": 180
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 147,
+        "tasks_passed_any": 147,
+        "pass@1": 0.388889,
+        "solved_histogram": {
+          "0": 231,
+          "1": 147
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 1.0,
+      "gen_seconds": 147.6,
+      "total_seconds": 216.3,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 759,
+        "tasks_passed_any": 232,
+        "pass@1": 0.401587,
+        "pass@5": 0.613757,
+        "solved_histogram": {
+          "0": 146,
+          "1": 40,
+          "2": 39,
+          "3": 40,
+          "4": 44,
+          "5": 69
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 619,
+        "tasks_passed_any": 204,
+        "pass@1": 0.327513,
+        "pass@5": 0.539683,
+        "solved_histogram": {
+          "0": 174,
+          "1": 44,
+          "2": 36,
+          "3": 39,
+          "4": 39,
+          "5": 46
+        }
+      }
+    }
+  },
+  {
+    "tag": "stage2_decay_732k",
+    "label": "Stage 2 16K Decay (732k)",
+    "checkpoint": "out/pretrain_v3_wsd_decay_16k_v2_step732376_1536.pth",
+    "checkpoint_sha256": "157c0735896c3079f4dcdce29888efed31074a7cd5249cd07aebad46158d9e74",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 403.1,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 79,
+      "tasks_passed_any": 79,
+      "pass@1": 0.481707,
+      "solved_histogram": {
+        "0": 85,
+        "1": 79
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 79,
+        "failed": 84,
+        "timed out": 1
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 23.0,
+      "total_seconds": 23.1
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 351,
+      "tasks_passed_any": 111,
+      "pass@1": 0.428049,
+      "pass@5": 0.676829,
+      "solved_histogram": {
+        "0": 53,
+        "1": 24,
+        "2": 17,
+        "3": 17,
+        "4": 23,
+        "5": 30
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 351,
+        "failed": 462,
+        "timed out": 7
+      },
+      "distinct_completion_ratio": 0.9256,
+      "gen_seconds": 49.0,
+      "total_seconds": 49.1
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 49.5,
+      "total_seconds": 73.7,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 247,
+        "tasks_passed_any": 247,
+        "pass@1": 0.653439,
+        "solved_histogram": {
+          "0": 131,
+          "1": 247
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 202,
+        "tasks_passed_any": 202,
+        "pass@1": 0.534392,
+        "solved_histogram": {
+          "0": 176,
+          "1": 202
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 0.9984,
+      "gen_seconds": 107.0,
+      "total_seconds": 247.8,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1143,
+        "tasks_passed_any": 304,
+        "pass@1": 0.604762,
+        "pass@5": 0.804233,
+        "solved_histogram": {
+          "0": 74,
+          "1": 41,
+          "2": 27,
+          "3": 36,
+          "4": 60,
+          "5": 140
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 930,
+        "tasks_passed_any": 261,
+        "pass@1": 0.492063,
+        "pass@5": 0.690476,
+        "solved_histogram": {
+          "0": 117,
+          "1": 39,
+          "2": 30,
+          "3": 37,
+          "4": 55,
+          "5": 100
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_v3_verified_3b_final",
+    "label": "CPT v3 Verified 3B Final",
+    "checkpoint": "out/pretrain_v3_cpt_v3_verified_3b_final_1536.pth",
+    "checkpoint_sha256": "a29beba767e69919fbf41ff489adebda78d8a3a1f104e4a68643611a8cdfe954",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 402.9,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 76,
+      "tasks_passed_any": 76,
+      "pass@1": 0.463415,
+      "solved_histogram": {
+        "0": 88,
+        "1": 76
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 76,
+        "failed": 88
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 23.5,
+      "total_seconds": 23.6
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 394,
+      "tasks_passed_any": 116,
+      "pass@1": 0.480488,
+      "pass@5": 0.707317,
+      "solved_histogram": {
+        "0": 48,
+        "1": 16,
+        "2": 21,
+        "3": 20,
+        "4": 19,
+        "5": 40
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 394,
+        "failed": 423,
+        "timed out": 3
+      },
+      "distinct_completion_ratio": 0.8878,
+      "gen_seconds": 49.7,
+      "total_seconds": 49.8
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 49.2,
+      "total_seconds": 81.8,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 249,
+        "tasks_passed_any": 249,
+        "pass@1": 0.65873,
+        "solved_histogram": {
+          "0": 129,
+          "1": 249
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 202,
+        "tasks_passed_any": 202,
+        "pass@1": 0.534392,
+        "solved_histogram": {
+          "0": 176,
+          "1": 202
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 0.9963,
+      "gen_seconds": 105.6,
+      "total_seconds": 238.9,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1188,
+        "tasks_passed_any": 308,
+        "pass@1": 0.628571,
+        "pass@5": 0.814815,
+        "solved_histogram": {
+          "0": 70,
+          "1": 35,
+          "2": 25,
+          "3": 39,
+          "4": 59,
+          "5": 150
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 966,
+        "tasks_passed_any": 265,
+        "pass@1": 0.511111,
+        "pass@5": 0.701058,
+        "solved_histogram": {
+          "0": 113,
+          "1": 34,
+          "2": 29,
+          "3": 46,
+          "4": 44,
+          "5": 112
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_v3_verified_3b_soup_w4",
+    "label": "CPT v3 Verified 3B Soup w4",
+    "checkpoint": "out/instinct_v3_cpt_v3_verified_3b_soup_w4.pth",
+    "checkpoint_sha256": "7e231b434636097aa838f91e09f97b459c88c5b27d4654b5aed9c0c085dda6a0",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 399.5,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 79,
+      "tasks_passed_any": 79,
+      "pass@1": 0.481707,
+      "solved_histogram": {
+        "0": 85,
+        "1": 79
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 79,
+        "failed": 85
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 23.6,
+      "total_seconds": 23.6
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 394,
+      "tasks_passed_any": 122,
+      "pass@1": 0.480488,
+      "pass@5": 0.743902,
+      "solved_histogram": {
+        "0": 42,
+        "1": 26,
+        "2": 21,
+        "3": 14,
+        "4": 21,
+        "5": 40
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 394,
+        "failed": 424,
+        "timed out": 2
+      },
+      "distinct_completion_ratio": 0.8963,
+      "gen_seconds": 49.8,
+      "total_seconds": 49.8
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 49.5,
+      "total_seconds": 80.9,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 248,
+        "tasks_passed_any": 248,
+        "pass@1": 0.656085,
+        "solved_histogram": {
+          "0": 130,
+          "1": 248
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 202,
+        "tasks_passed_any": 202,
+        "pass@1": 0.534392,
+        "solved_histogram": {
+          "0": 176,
+          "1": 202
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 0.9968,
+      "gen_seconds": 110.4,
+      "total_seconds": 235.9,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1169,
+        "tasks_passed_any": 302,
+        "pass@1": 0.618519,
+        "pass@5": 0.798942,
+        "solved_histogram": {
+          "0": 76,
+          "1": 27,
+          "2": 32,
+          "3": 35,
+          "4": 67,
+          "5": 141
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 964,
+        "tasks_passed_any": 264,
+        "pass@1": 0.510053,
+        "pass@5": 0.698413,
+        "solved_histogram": {
+          "0": 114,
+          "1": 31,
+          "2": 34,
+          "3": 37,
+          "4": 56,
+          "5": 106
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_v4_ultracode_final",
+    "label": "CPT v4 UltraCode Final",
+    "checkpoint": "out/pretrain_v3_cpt_v4_ultracode_final_step244155_1536.pth",
+    "checkpoint_sha256": "388ac24cfe3d1a94bdd880a31810fc658d97e42785905b711dbf88e8da2f33df",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 370.7,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 98,
+      "tasks_passed_any": 98,
+      "pass@1": 0.597561,
+      "solved_histogram": {
+        "0": 66,
+        "1": 98
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 98,
+        "failed": 66
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 23.2,
+      "total_seconds": 23.2
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 429,
+      "tasks_passed_any": 125,
+      "pass@1": 0.523171,
+      "pass@5": 0.762195,
+      "solved_histogram": {
+        "0": 39,
+        "1": 19,
+        "2": 17,
+        "3": 23,
+        "4": 23,
+        "5": 43
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 429,
+        "failed": 389,
+        "timed out": 2
+      },
+      "distinct_completion_ratio": 0.9037,
+      "gen_seconds": 48.8,
+      "total_seconds": 48.9
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 47.1,
+      "total_seconds": 48.0,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 255,
+        "tasks_passed_any": 255,
+        "pass@1": 0.674603,
+        "solved_histogram": {
+          "0": 123,
+          "1": 255
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 207,
+        "tasks_passed_any": 207,
+        "pass@1": 0.547619,
+        "solved_histogram": {
+          "0": 171,
+          "1": 207
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 1.0,
+      "gen_seconds": 131.0,
+      "total_seconds": 242.0,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1235,
+        "tasks_passed_any": 306,
+        "pass@1": 0.653439,
+        "pass@5": 0.809524,
+        "solved_histogram": {
+          "0": 72,
+          "1": 26,
+          "2": 25,
+          "3": 33,
+          "4": 50,
+          "5": 172
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1011,
+        "tasks_passed_any": 263,
+        "pass@1": 0.534921,
+        "pass@5": 0.695767,
+        "solved_histogram": {
+          "0": 115,
+          "1": 31,
+          "2": 27,
+          "3": 28,
+          "4": 43,
+          "5": 134
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_v5_rebalance_m12",
+    "label": "CPT v5 Rebalance m12 (21k)",
+    "checkpoint": "out/cpt_v5_milestones/pretrain_v3_cpt_v5_rebalance_m12_step21000_1536.pth",
+    "checkpoint_sha256": "0d50166120b5eb106dee9c9b6bb9899f39099567e3ec29260a55603d5bed8a8d",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 407.9,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 78,
+      "tasks_passed_any": 78,
+      "pass@1": 0.47561,
+      "solved_histogram": {
+        "0": 86,
+        "1": 78
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 78,
+        "failed": 85,
+        "timed out": 1
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 23.4,
+      "total_seconds": 23.5
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 344,
+      "tasks_passed_any": 107,
+      "pass@1": 0.419512,
+      "pass@5": 0.652439,
+      "solved_histogram": {
+        "0": 57,
+        "1": 20,
+        "2": 19,
+        "3": 21,
+        "4": 12,
+        "5": 35
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 344,
+        "failed": 472,
+        "timed out": 4
+      },
+      "distinct_completion_ratio": 0.9268,
+      "gen_seconds": 48.7,
+      "total_seconds": 48.7
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 49.6,
+      "total_seconds": 83.1,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 264,
+        "tasks_passed_any": 264,
+        "pass@1": 0.698413,
+        "solved_histogram": {
+          "0": 114,
+          "1": 264
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 213,
+        "tasks_passed_any": 213,
+        "pass@1": 0.563492,
+        "solved_histogram": {
+          "0": 165,
+          "1": 213
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 1.0,
+      "gen_seconds": 106.2,
+      "total_seconds": 243.5,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1190,
+        "tasks_passed_any": 308,
+        "pass@1": 0.62963,
+        "pass@5": 0.814815,
+        "solved_histogram": {
+          "0": 70,
+          "1": 35,
+          "2": 24,
+          "3": 37,
+          "4": 64,
+          "5": 148
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 968,
+        "tasks_passed_any": 263,
+        "pass@1": 0.512169,
+        "pass@5": 0.695767,
+        "solved_histogram": {
+          "0": 115,
+          "1": 39,
+          "2": 21,
+          "3": 35,
+          "4": 58,
+          "5": 110
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_v6_l3cot_m08",
+    "label": "CPT v6-L3CoT m08 (3k)",
+    "checkpoint": "out/cpt_v6_l3cot_milestones/pretrain_v3_cpt_v6_l3cot_m08_step3000_1536.pth",
+    "checkpoint_sha256": "d6a8ee2dc1f9f616dcc98c14400c77a259ffcdf2162649875ad0d8447cb28c98",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 387.1,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 93,
+      "tasks_passed_any": 93,
+      "pass@1": 0.567073,
+      "solved_histogram": {
+        "0": 71,
+        "1": 93
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 93,
+        "failed": 71
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 23.2,
+      "total_seconds": 23.3
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 417,
+      "tasks_passed_any": 123,
+      "pass@1": 0.508537,
+      "pass@5": 0.75,
+      "solved_histogram": {
+        "0": 41,
+        "1": 18,
+        "2": 20,
+        "3": 20,
+        "4": 26,
+        "5": 39
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 417,
+        "failed": 402,
+        "timed out": 1
+      },
+      "distinct_completion_ratio": 0.8976,
+      "gen_seconds": 49.3,
+      "total_seconds": 49.4
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 48.5,
+      "total_seconds": 72.6,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 258,
+        "tasks_passed_any": 258,
+        "pass@1": 0.68254,
+        "solved_histogram": {
+          "0": 120,
+          "1": 258
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 211,
+        "tasks_passed_any": 211,
+        "pass@1": 0.558201,
+        "solved_histogram": {
+          "0": 167,
+          "1": 211
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 1.0,
+      "gen_seconds": 104.9,
+      "total_seconds": 232.6,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1189,
+        "tasks_passed_any": 298,
+        "pass@1": 0.629101,
+        "pass@5": 0.78836,
+        "solved_histogram": {
+          "0": 80,
+          "1": 29,
+          "2": 25,
+          "3": 27,
+          "4": 56,
+          "5": 161
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 981,
+        "tasks_passed_any": 257,
+        "pass@1": 0.519048,
+        "pass@5": 0.679894,
+        "solved_histogram": {
+          "0": 121,
+          "1": 32,
+          "2": 25,
+          "3": 23,
+          "4": 55,
+          "5": 122
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_v6_l3cot_v2_m10",
+    "label": "CPT v6-L3CoT v2 m10 (3k)",
+    "checkpoint": "out/cpt_v6_l3cot_v2_milestones/pretrain_v3_cpt_v6_l3cot_v2_m10_step3000_1536.pth",
+    "checkpoint_sha256": "7107fc9e43ba5c5d201cc4592c71964e3d193c25faefc21ac6808933cb0804fc",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 366.2,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 102,
+      "tasks_passed_any": 102,
+      "pass@1": 0.621951,
+      "solved_histogram": {
+        "0": 62,
+        "1": 102
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 102,
+        "failed": 62
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 23.2,
+      "total_seconds": 23.2
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 437,
+      "tasks_passed_any": 121,
+      "pass@1": 0.532927,
+      "pass@5": 0.737805,
+      "solved_histogram": {
+        "0": 43,
+        "1": 14,
+        "2": 18,
+        "3": 16,
+        "4": 26,
+        "5": 47
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 437,
+        "failed": 380,
+        "timed out": 3
+      },
+      "distinct_completion_ratio": 0.9024,
+      "gen_seconds": 49.0,
+      "total_seconds": 49.0
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 47.7,
+      "total_seconds": 48.6,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 257,
+        "tasks_passed_any": 257,
+        "pass@1": 0.679894,
+        "solved_histogram": {
+          "0": 121,
+          "1": 257
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 210,
+        "tasks_passed_any": 210,
+        "pass@1": 0.555556,
+        "solved_histogram": {
+          "0": 168,
+          "1": 210
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 1.0,
+      "gen_seconds": 140.5,
+      "total_seconds": 235.9,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1212,
+        "tasks_passed_any": 307,
+        "pass@1": 0.64127,
+        "pass@5": 0.812169,
+        "solved_histogram": {
+          "0": 71,
+          "1": 29,
+          "2": 31,
+          "3": 31,
+          "4": 52,
+          "5": 164
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 997,
+        "tasks_passed_any": 265,
+        "pass@1": 0.527513,
+        "pass@5": 0.701058,
+        "solved_histogram": {
+          "0": 113,
+          "1": 30,
+          "2": 39,
+          "3": 23,
+          "4": 45,
+          "5": 128
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_v6_l3cot_v2_m20",
+    "label": "CPT v6-L3CoT v2 m20 (6k)",
+    "checkpoint": "out/cpt_v6_l3cot_v2_milestones/pretrain_v3_cpt_v6_l3cot_v2_m20_step6000_1536.pth",
+    "checkpoint_sha256": "c3fecc401b2491c0dcb300d5ea7d9d06b99ae3e5c4176fc3677369da1b80950d",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 386.8,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 96,
+      "tasks_passed_any": 96,
+      "pass@1": 0.585366,
+      "solved_histogram": {
+        "0": 68,
+        "1": 96
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 96,
+        "failed": 68
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 23.2,
+      "total_seconds": 23.3
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 423,
+      "tasks_passed_any": 117,
+      "pass@1": 0.515854,
+      "pass@5": 0.713415,
+      "solved_histogram": {
+        "0": 47,
+        "1": 12,
+        "2": 17,
+        "3": 18,
+        "4": 27,
+        "5": 43
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 423,
+        "failed": 394,
+        "timed out": 3
+      },
+      "distinct_completion_ratio": 0.9098,
+      "gen_seconds": 49.3,
+      "total_seconds": 49.3
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 50.2,
+      "total_seconds": 64.9,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 260,
+        "tasks_passed_any": 260,
+        "pass@1": 0.687831,
+        "solved_histogram": {
+          "0": 118,
+          "1": 260
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 212,
+        "tasks_passed_any": 212,
+        "pass@1": 0.560847,
+        "solved_histogram": {
+          "0": 166,
+          "1": 212
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 1.0,
+      "gen_seconds": 117.5,
+      "total_seconds": 240.7,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1209,
+        "tasks_passed_any": 312,
+        "pass@1": 0.639683,
+        "pass@5": 0.825397,
+        "solved_histogram": {
+          "0": 66,
+          "1": 32,
+          "2": 32,
+          "3": 36,
+          "4": 55,
+          "5": 157
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 993,
+        "tasks_passed_any": 268,
+        "pass@1": 0.525397,
+        "pass@5": 0.708995,
+        "solved_histogram": {
+          "0": 110,
+          "1": 36,
+          "2": 31,
+          "3": 30,
+          "4": 50,
+          "5": 121
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_v6_l3cot_v2_m30",
+    "label": "CPT v6-L3CoT v2 m30 (9k)",
+    "checkpoint": "out/cpt_v6_l3cot_v2_milestones/pretrain_v3_cpt_v6_l3cot_v2_m30_step9000_1536.pth",
+    "checkpoint_sha256": "a9168dbc83fb090a625cbb98498914b0598315b05baaedbc7c5b4b38c11da807",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 370.6,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 97,
+      "tasks_passed_any": 97,
+      "pass@1": 0.591463,
+      "solved_histogram": {
+        "0": 67,
+        "1": 97
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 97,
+        "failed": 67
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 23.2,
+      "total_seconds": 23.2
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 432,
+      "tasks_passed_any": 125,
+      "pass@1": 0.526829,
+      "pass@5": 0.762195,
+      "solved_histogram": {
+        "0": 39,
+        "1": 19,
+        "2": 17,
+        "3": 20,
+        "4": 26,
+        "5": 43
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 432,
+        "failed": 385,
+        "timed out": 3
+      },
+      "distinct_completion_ratio": 0.9037,
+      "gen_seconds": 49.3,
+      "total_seconds": 49.3
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 47.9,
+      "total_seconds": 48.8,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 255,
+        "tasks_passed_any": 255,
+        "pass@1": 0.674603,
+        "solved_histogram": {
+          "0": 123,
+          "1": 255
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 213,
+        "tasks_passed_any": 213,
+        "pass@1": 0.563492,
+        "solved_histogram": {
+          "0": 165,
+          "1": 213
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 1.0,
+      "gen_seconds": 112.3,
+      "total_seconds": 240.5,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1217,
+        "tasks_passed_any": 305,
+        "pass@1": 0.643915,
+        "pass@5": 0.806878,
+        "solved_histogram": {
+          "0": 73,
+          "1": 30,
+          "2": 27,
+          "3": 25,
+          "4": 57,
+          "5": 166
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1004,
+        "tasks_passed_any": 265,
+        "pass@1": 0.531217,
+        "pass@5": 0.701058,
+        "solved_histogram": {
+          "0": 113,
+          "1": 33,
+          "2": 29,
+          "3": 26,
+          "4": 50,
+          "5": 127
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_v6_l3cot_v2_m39",
+    "label": "CPT v6-L3CoT v2 m39 (15k)",
+    "checkpoint": "out/cpt_v6_l3cot_v2_milestones/pretrain_v3_cpt_v6_l3cot_v2_m39_step15000_1536.pth",
+    "checkpoint_sha256": "1934595cf2913300be58b25ed7d0b2f29fa89a96ba978b2718ce7d52ba258e15",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 396.4,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 97,
+      "tasks_passed_any": 97,
+      "pass@1": 0.591463,
+      "solved_histogram": {
+        "0": 67,
+        "1": 97
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 97,
+        "failed": 67
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 23.2,
+      "total_seconds": 23.3
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 428,
+      "tasks_passed_any": 121,
+      "pass@1": 0.521951,
+      "pass@5": 0.737805,
+      "solved_histogram": {
+        "0": 43,
+        "1": 17,
+        "2": 13,
+        "3": 20,
+        "4": 30,
+        "5": 41
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 428,
+        "failed": 387,
+        "timed out": 5
+      },
+      "distinct_completion_ratio": 0.9037,
+      "gen_seconds": 49.1,
+      "total_seconds": 49.9
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 50.5,
+      "total_seconds": 73.0,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 253,
+        "tasks_passed_any": 253,
+        "pass@1": 0.669312,
+        "solved_histogram": {
+          "0": 125,
+          "1": 253
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 210,
+        "tasks_passed_any": 210,
+        "pass@1": 0.555556,
+        "solved_histogram": {
+          "0": 168,
+          "1": 210
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 1.0,
+      "gen_seconds": 103.9,
+      "total_seconds": 241.8,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1210,
+        "tasks_passed_any": 303,
+        "pass@1": 0.640212,
+        "pass@5": 0.801587,
+        "solved_histogram": {
+          "0": 75,
+          "1": 32,
+          "2": 19,
+          "3": 33,
+          "4": 54,
+          "5": 165
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 992,
+        "tasks_passed_any": 260,
+        "pass@1": 0.524868,
+        "pass@5": 0.687831,
+        "solved_histogram": {
+          "0": 118,
+          "1": 31,
+          "2": 32,
+          "3": 21,
+          "4": 46,
+          "5": 130
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_m10_pilot_s1002",
+    "label": "CPT m10 Pilot step 1002",
+    "checkpoint": "out/cpt_m10_pilot/pilot_step1002_1536.pth",
+    "checkpoint_sha256": "7b030c4b41782d2d0e157238a8043a87980cb966c7ad9b978df8762fa1a5aa4b",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 377.4,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 93,
+      "tasks_passed_any": 93,
+      "pass@1": 0.567073,
+      "solved_histogram": {
+        "0": 71,
+        "1": 93
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 93,
+        "failed": 71
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 22.5,
+      "total_seconds": 22.6
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 428,
+      "tasks_passed_any": 121,
+      "pass@1": 0.521951,
+      "pass@5": 0.737805,
+      "solved_histogram": {
+        "0": 43,
+        "1": 18,
+        "2": 14,
+        "3": 18,
+        "4": 27,
+        "5": 44
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 428,
+        "failed": 392
+      },
+      "distinct_completion_ratio": 0.8902,
+      "gen_seconds": 47.3,
+      "total_seconds": 47.4
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 43.3,
+      "total_seconds": 68.4,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 250,
+        "tasks_passed_any": 250,
+        "pass@1": 0.661376,
+        "solved_histogram": {
+          "0": 128,
+          "1": 250
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 216,
+        "tasks_passed_any": 216,
+        "pass@1": 0.571429,
+        "solved_histogram": {
+          "0": 162,
+          "1": 216
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 0.9921,
+      "gen_seconds": 133.6,
+      "total_seconds": 229.9,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1175,
+        "tasks_passed_any": 301,
+        "pass@1": 0.621693,
+        "pass@5": 0.796296,
+        "solved_histogram": {
+          "0": 77,
+          "1": 26,
+          "2": 32,
+          "3": 35,
+          "4": 60,
+          "5": 148
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 994,
+        "tasks_passed_any": 265,
+        "pass@1": 0.525926,
+        "pass@5": 0.701058,
+        "solved_histogram": {
+          "0": 113,
+          "1": 29,
+          "2": 31,
+          "3": 33,
+          "4": 56,
+          "5": 116
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_m10_pilot_s2004",
+    "label": "CPT m10 Pilot step 2004",
+    "checkpoint": "out/cpt_m10_pilot/pilot_step2004_1536.pth",
+    "checkpoint_sha256": "07ca4cafc3c870d5a15319b0672855491bf1bad570da9f4629864c5a0f69b352",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 363.7,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 97,
+      "tasks_passed_any": 97,
+      "pass@1": 0.591463,
+      "solved_histogram": {
+        "0": 67,
+        "1": 97
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 97,
+        "failed": 67
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 21.6,
+      "total_seconds": 21.6
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 425,
+      "tasks_passed_any": 119,
+      "pass@1": 0.518293,
+      "pass@5": 0.72561,
+      "solved_histogram": {
+        "0": 45,
+        "1": 15,
+        "2": 20,
+        "3": 15,
+        "4": 20,
+        "5": 49
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 425,
+        "failed": 394,
+        "timed out": 1
+      },
+      "distinct_completion_ratio": 0.8817,
+      "gen_seconds": 46.6,
+      "total_seconds": 47.3
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 38.0,
+      "total_seconds": 67.5,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 254,
+        "tasks_passed_any": 254,
+        "pass@1": 0.671958,
+        "solved_histogram": {
+          "0": 124,
+          "1": 254
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 216,
+        "tasks_passed_any": 216,
+        "pass@1": 0.571429,
+        "solved_histogram": {
+          "0": 162,
+          "1": 216
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 0.9868,
+      "gen_seconds": 132.8,
+      "total_seconds": 218.1,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1192,
+        "tasks_passed_any": 298,
+        "pass@1": 0.630688,
+        "pass@5": 0.78836,
+        "solved_histogram": {
+          "0": 80,
+          "1": 32,
+          "2": 18,
+          "3": 32,
+          "4": 52,
+          "5": 164
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1029,
+        "tasks_passed_any": 265,
+        "pass@1": 0.544444,
+        "pass@5": 0.701058,
+        "solved_histogram": {
+          "0": 113,
+          "1": 31,
+          "2": 20,
+          "3": 31,
+          "4": 50,
+          "5": 133
+        }
+      }
+    }
+  },
+  {
+    "tag": "cpt_m10_pilot_s3000",
+    "label": "CPT m10 Pilot step 3000",
+    "checkpoint": "out/cpt_m10_pilot/pilot_step3000_1536.pth",
+    "checkpoint_sha256": "2bd64881b58345e01e7b57e3310e0741ea6df887ddc63692b6ba69741cfb7056",
+    "config_sha256": "631556c2f0cd8ed07a220948d87f57672bed680b22cdfbfff35df9d536990bfc",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "dtype": "bfloat16",
+    "num_samples": 5,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "seed": 42,
+    "elapsed_seconds": 366.5,
+    "humaneval_greedy": {
+      "tasks": 164,
+      "samples_per_task": 1,
+      "total_samples": 164,
+      "passed_samples": 95,
+      "tasks_passed_any": 95,
+      "pass@1": 0.579268,
+      "solved_histogram": {
+        "0": 69,
+        "1": 95
+      },
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 95,
+        "failed": 69
+      },
+      "distinct_completion_ratio": null,
+      "gen_seconds": 20.8,
+      "total_seconds": 20.9
+    },
+    "humaneval_sampled": {
+      "tasks": 164,
+      "samples_per_task": 5,
+      "total_samples": 820,
+      "passed_samples": 427,
+      "tasks_passed_any": 121,
+      "pass@1": 0.520732,
+      "pass@5": 0.737805,
+      "solved_histogram": {
+        "0": 43,
+        "1": 20,
+        "2": 14,
+        "3": 17,
+        "4": 22,
+        "5": 48
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 512,
+      "outcomes": {
+        "passed": 427,
+        "failed": 392,
+        "timed out": 1
+      },
+      "distinct_completion_ratio": 0.8829,
+      "gen_seconds": 46.5,
+      "total_seconds": 46.5
+    },
+    "mbpp_greedy": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": null,
+      "gen_seconds": 37.6,
+      "total_seconds": 67.4,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 251,
+        "tasks_passed_any": 251,
+        "pass@1": 0.664021,
+        "solved_histogram": {
+          "0": 127,
+          "1": 251
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 1,
+        "total_samples": 378,
+        "passed_samples": 213,
+        "tasks_passed_any": 213,
+        "pass@1": 0.563492,
+        "solved_histogram": {
+          "0": 165,
+          "1": 213
+        }
+      }
+    },
+    "mbpp_sampled": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "seed": 42,
+      "max_new_tokens": 384,
+      "distinct_completion_ratio": 0.9862,
+      "gen_seconds": 125.9,
+      "total_seconds": 222.2,
+      "mbpp": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1180,
+        "tasks_passed_any": 298,
+        "pass@1": 0.624339,
+        "pass@5": 0.78836,
+        "solved_histogram": {
+          "0": 80,
+          "1": 29,
+          "2": 23,
+          "3": 35,
+          "4": 55,
+          "5": 156
+        }
+      },
+      "mbpp_plus": {
+        "tasks": 378,
+        "samples_per_task": 5,
+        "total_samples": 1890,
+        "passed_samples": 1017,
+        "tasks_passed_any": 261,
+        "pass@1": 0.538095,
+        "pass@5": 0.690476,
+        "solved_histogram": {
+          "0": 117,
+          "1": 29,
+          "2": 19,
+          "3": 29,
+          "4": 57,
+          "5": 127
+        }
+      }
+    }
+  }
+]

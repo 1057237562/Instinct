@@ -101,3 +101,18 @@ RLVR training logs recorded in `eval/`:
 | `rlvr_v3_stage4a_s25` (`think16k`, t=0.6) | 230 (`0.2180`) | 292 (`0.2768`) | 348 / 1055 | 0.3299 | 232/322, **104/383 ★**, 12/350 (AtC 188/602, CF **6/9**, LC 154/444) |
 | `rlvr_v3_stage4a_s50` (`think16k`, t=0.6; `nothink` record) | **236 (`0.2237`) ★** | 285 (`0.2701`) | 335 / 1055 | 0.3175 | 227/322, 97/383, 11/350 (AtC 183/602) |
 | **`opd_v1_stage4b_s100` (`MiniCPM5-2B` Hybrid OPD+RLVR v2, `think16k`, t=0.6; ALL-TIME `full1055` RECORD) ★★★★** | 226 (`0.2142`) | **313 (`0.2967`) ★★★★** (**`313/411 = 76.2%`** given closure; `test6` slice `39/175`, Union `46/175`) | **356 / 1055 ★★★★** | **0.3374** | **245/322 (76.1%) ★**, 96/383, **15/350 ★** (AtC **193/602 ★**, CF 4/9, LC **159/444 ★**) |
+
+
+---
+
+## 2026-12-28 Robust `pass@5` Re-Evaluation Addendum (`Stage 2 Decay` & `CPT v3`)
+
+Re-evaluating the preserved `Stage 2 Decay` and `CPT v3` checkpoints under the unified 14-checkpoint audit ([2026-12-28-v3-cpt-pass5-audit/REPORT.md](../2026-12-28-v3-cpt-pass5-audit/REPORT.md), RTX 5070 Ti BF16, greedy `T=0, batch=16` + sampled `T=0.6, top_p=0.95, n=5, seed=42`) revealed a large **`+6.71 pp` HumanEval `pass@5` gain** on `CPT v3 soup_w4` that greedy `T=0` (`48.17%` vs `48.17%`) completely hid:
+
+| Checkpoint (`sha256`) | HE Greedy | HE `T=0.6` `p@1` / `p@5` | MBPP Greedy | MBPP `T=0.6` `p@1` / `p@5` | MBPP+ Greedy | MBPP+ `T=0.6` `p@1` / `p@5` | Macro `p@5` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `stage2_decay_732k` (`157c073589`) | 48.17% | 42.80% / 67.68% | 65.34% | 60.48% / 80.42% | 53.44% | 49.21% / 69.05% | 68.37% |
+| `cpt_v3_verified_3b_final` (`a29beba767`) | 46.34% | 48.05% / 70.73% | 65.87% | 62.86% / 81.48% | 53.44% | 51.11% / 70.11% | 70.42% |
+| `cpt_v3_verified_3b_soup_w4` (`7e231b4346`) | 48.17% | 48.05% / **74.39%** | 65.61% | 61.85% / 79.89% | 53.44% | 51.01% / 69.84% | **72.12%** |
+
+Paired `pass@5` (`cpt_v3_soup_w4` vs `stage2_decay_732k`): `+11` net HumanEval (`23 vs 12`), `+3` net MBPP+ (`22 vs 19`).

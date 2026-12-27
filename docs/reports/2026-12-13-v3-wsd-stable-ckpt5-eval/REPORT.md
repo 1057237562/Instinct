@@ -65,3 +65,14 @@ Stage 1 (`STABLE_COMPONENTS` in `scripts/data_builder/v3_wsd_plan.py`) allocates
 - `v3_wsd_stable_ckpt5_gen_bench.json` — GSM8K 4-shot summary/samples, decode throughput, and qualitative completions
 - `pretrain_v3_wsd_stable_ckpt5_1536.json` — sanitized PyTorch model config sidecar
 - `pretrain_v3_wsd_stable_ckpt5_1536.SHA256SUMS.json` — source `.npz` checkpoint checksums (binary weights are intentionally excluded from git)
+
+
+---
+
+## 2026-12-28 Robust `pass@5` Re-Evaluation Addendum
+
+Re-evaluated under the unified 14-checkpoint Base/CPT audit ([2026-12-28-v3-cpt-pass5-audit/REPORT.md](../2026-12-28-v3-cpt-pass5-audit/REPORT.md), RTX 5070 Ti BF16, greedy `T=0, batch=16` + sampled `T=0.6, top_p=0.95, n=5, seed=42`):
+
+| Checkpoint (`sha256`) | HE Greedy | HE `T=0.6` `p@1` / `p@5` | MBPP Greedy | MBPP `T=0.6` `p@1` / `p@5` | MBPP+ Greedy | MBPP+ `T=0.6` `p@1` / `p@5` |
+|---|---:|---:|---:|---:|---:|---:|
+| `stage1_wsd_stable_ckpt5` (`21dba2627a`) | 24.39% | 22.20% / 38.41% | 47.62% | 40.16% / 61.38% | 38.89% | 32.75% / 53.97% |

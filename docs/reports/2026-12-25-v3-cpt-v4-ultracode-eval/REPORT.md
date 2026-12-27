@@ -59,3 +59,14 @@ Hardware & precision: `scripts/eval_base_suite.py`, local `NVIDIA GeForce RTX 50
 - **Major Code Synthesis Gain:** Pure `UltraData-Code L3` CPT pushed 1B base HumanEval from `50.00%` (`82/164`) to **`59.76%` (`98/164`)** locally and **`60.37%` (`99/164`)** on the RTX 5090 selector (`+9.76` to `+10.98 pp`), while improving MMLU STEM (`+0.92 pp`) and MBPP Base (`+2.38 pp`).
 - **Expected Pure-Code English Drift:** Zero general English tokens during the 4.0B UltraCode phase shifted WikiText-2 perplexity from `11.05` → `15.04` (@2K) and BoolQ unnormalized accuracy from `62.48%` → `57.13%`, while leaving `BoolQ acc_norm` (`62.20%`) and `ARC-C acc_norm` (`32.94%`) nearly flat.
 - **CPT v5 Action:** Confirmed `cpt_v4_final` (`step 244,155`, `fc27bac7...`) as the winning initialization checkpoint for **CPT v5 (`pretrain_v3_cpt_v5_rebalance_clean`, 3.0B tokens, `60%` Code+CP [`55%` Py / `5%` C++], `20%` Math, `20%` General English, `20.33%` `4K–16K`)**, aimed at restoring general English comprehension and fluency while preserving the ~60% HumanEval code ceiling.
+
+
+---
+
+## 2026-12-28 Robust `pass@5` Re-Evaluation Addendum
+
+Under the unified 14-checkpoint Base/CPT audit ([2026-12-28-v3-cpt-pass5-audit/REPORT.md](../2026-12-28-v3-cpt-pass5-audit/REPORT.md), RTX 5070 Ti BF16, greedy `T=0, batch=16` + sampled `T=0.6, top_p=0.95, n=5, seed=42`), **`cpt_v4_ultracode_final` ranks #2 overall on Macro `pass@5` (`72.90%`)**, **tied #1 overall on HumanEval `pass@5` (`76.22%`, `125/164`)**, and **#1 overall on MBPP `T=0.6 pass@1` (`65.34%`)** — actually **beating** `CPT v6-L3CoT v2 m10` (`73.78%` HE `pass@5`, `71.94%` Macro `pass@5`) on ceiling despite trailing it in greedy HumanEval (`59.76%` vs `62.20%`):
+
+| Checkpoint (`sha256`) | HE Greedy | HE `T=0.6` `p@1` / **`p@5`** | MBPP Greedy | MBPP `T=0.6` **`p@1`** / `p@5` | MBPP+ Greedy | MBPP+ `T=0.6` `p@1` / `p@5` | Macro `p@1` / **`p@5`** |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `cpt_v4_ultracode_final` (`388ac24cfe`) | 59.76% | 52.32% / **76.22%** | 67.46% | **65.34%** / 80.95% | 54.76% | 53.49% / 69.58% | 52.90% / **72.90%** |

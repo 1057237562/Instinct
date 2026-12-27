@@ -46,3 +46,14 @@ Source: [`v3_soup_v4final_v5m12_w50_50_benchmark_summary.json`](v3_soup_v4final_
 | `65/35 soup(v4_final, m12)` | `53.05%` (`87`) | `69.05%` (`261`) | **`56.88%` (`215`)** | `46.00%` (`138`) | `27.80%` (`27.47%`) | `29.86% / 33.87%` | `60.21% / 61.99%` | `13.17 / 12.91` |
 
 Selected **`50/50 soup(v4_final, m12)`** (wins 6/8 metrics, including HumanEval `53.66%`, GSM8K `46.33%`, MMLU `28.09%`, BoolQ `61.28% / 62.72%`, WikiText-2 `12.68 / 12.41`) as init for **CPT v5b Cooldown (`1.5B` tokens, `6e-6 -> 3e-7` cosine)**.
+
+
+---
+
+## 2026-12-28 Robust `pass@5` Re-Evaluation Addendum
+
+Under the unified 14-checkpoint Base/CPT audit ([2026-12-28-v3-cpt-pass5-audit/REPORT.md](../2026-12-28-v3-cpt-pass5-audit/REPORT.md), RTX 5070 Ti BF16, greedy `T=0, batch=16` + sampled `T=0.6, top_p=0.95, n=5, seed=42`), **`cpt_v5_rebalance_m12`'s greedy MBPP peak (`69.84%`) did not translate to sampled MBPP+ `pass@1` or HumanEval ceiling** — its HumanEval `pass@5` (`65.24%`) fell below `Stage 2 Decay 732k` (`67.68%`) and `-10.98 pp` behind `v4`/`v2 m30` (`76.22%`), confirming why souping with `v4` was essential:
+
+| Checkpoint (`sha256`) | HE Greedy | HE `T=0.6` `p@1` / `p@5` | MBPP Greedy | MBPP `T=0.6` `p@1` / `p@5` | MBPP+ Greedy | MBPP+ `T=0.6` `p@1` / `p@5` | Macro `p@1` / `p@5` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `cpt_v5_rebalance_m12` (`0d50166120`) | 47.56% | 41.95% / 65.24% | 69.84% | 62.96% / 81.48% | 56.35% | 51.22% / 69.58% | 46.58% / 67.41% |

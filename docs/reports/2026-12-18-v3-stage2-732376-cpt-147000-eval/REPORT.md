@@ -49,3 +49,14 @@ Reproduce from the repository root with Python, NumPy and Polars installed.
 python eval/v3_stage2_732376_cpt_147000_audit/paired_scores.py
 python eval/v3_stage2_732376_cpt_147000_audit/problem_overlap.py
 ```
+
+
+---
+
+## 2026-12-28 Robust `pass@5` Re-Evaluation Addendum
+
+Re-evaluated `stage2_decay_732k` under the unified 14-checkpoint Base/CPT audit ([2026-12-28-v3-cpt-pass5-audit/REPORT.md](../2026-12-28-v3-cpt-pass5-audit/REPORT.md), RTX 5070 Ti BF16, greedy `T=0, batch=16` + sampled `T=0.6, top_p=0.95, n=5, seed=42`):
+
+| Checkpoint (`sha256`) | HE Greedy | HE `T=0.6` `p@1` / `p@5` | MBPP Greedy | MBPP `T=0.6` `p@1` / `p@5` | MBPP+ Greedy | MBPP+ `T=0.6` `p@1` / `p@5` |
+|---|---:|---:|---:|---:|---:|---:|
+| `stage2_decay_732k` (`157c073589`) | 48.17% | 42.80% / 67.68% | 65.34% | 60.48% / 80.42% | 53.44% | 49.21% / 69.05% |
