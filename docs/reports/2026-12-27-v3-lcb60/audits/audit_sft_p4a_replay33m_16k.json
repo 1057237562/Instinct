@@ -1,0 +1,71 @@
+{
+  "dataset": "instinctv3_sft_p4a_replay35m_16k_packed",
+  "identity": {
+    "kind": "sft",
+    "source": "p4a_replay33m_16k_certified_0_0_0_0_v3",
+    "options": "bellcurve_le14k_clean_unique_replay_exact_template_windowed_ffd",
+    "format": 2,
+    "code": "v3_fixed_16k_p4a_replay_v3"
+  },
+  "provenance": {
+    "ultrahard_source": "/root/autodl-tmp/dataset/instinctv3_sft_ultrahard_32k_v1_packed (0/0/0/0 audited)",
+    "replay_sources": [
+      "/root/autodl-tmp/instinctv3_rlvr_fp32_s4c_out/verified_passing_traces.jsonl",
+      "/root/autodl-tmp/rlvr_fp32_p3_out/verified_passing_traces.jsonl",
+      "/root/autodl-tmp/opd_fp32_p2c_out/verified_passing_traces.jsonl",
+      "/root/autodl-tmp/opd_fp32_p2b_out/verified_passing_traces.jsonl",
+      "/root/autodl-tmp/instinctv3_rlvr_v4_m10_out/verified_passing_traces.jsonl",
+      "/root/autodl-tmp/muse_opd_p2c_out/verified_passing_traces.jsonl",
+      "/root/autodl-tmp/muse_opd_p2b_out/verified_passing_traces.jsonl"
+    ],
+    "replay_unique_pid_modes": 1747,
+    "replay_docs_used": 3199,
+    "replay_think_docs": 2774,
+    "replay_nothink_docs": 425,
+    "replay_tokens": 6286037,
+    "replay_share": 0.1916,
+    "uh_buckets_docs_toks": {
+      "le4k": [
+        9790,
+        11500354
+      ],
+      "4k_8k": [
+        1602,
+        9501681
+      ],
+      "8k_14k": [
+        504,
+        5511879
+      ]
+    },
+    "total_blocks": 2040,
+    "total_valid_tokens": 32799951,
+    "total_supervised_tokens": 25930770,
+    "fill_ratio": 0.9813,
+    "shard_sha256": {
+      "part-00000.arrow": "9b45ad23709796c51dfcdf6336fe1f71a4fb7bb72d8c3e669f0849cb8eded131",
+      "part-00001.arrow": "4bead82178fd355495a95af40eb6235ee46a62e414fe407fc5453b8284f5450a",
+      "part-00002.arrow": "ebd4a6c3564c9b4f63510b5d8136ffe0873b5a97584a20561b04ea3753a446f5",
+      "part-00003.arrow": "e7596d211fc9e758dfade9efcc71f01712d07f413f24cd907f1fdaed43b59a8f"
+    }
+  },
+  "manifest_sha256": "94fc6b43b56bf7dbdd56d5d023e1c05a189dfc6ce48d0d35a6aa55845c0f0050",
+  "lcbv6_reference": "/root/autodl-tmp/eval/livecodebench/native_sft_longrope128k_step1568_release_v6/prompts.jsonl",
+  "lcbv6_tasks": 1055,
+  "checked_docs": 15095,
+  "exact_hits": 0,
+  "prefix_220char_hits": 0,
+  "multi_16gram_hits_ge4": 1,
+  "shingle_examples": [
+    {
+      "doc": 3215,
+      "qid": "abc306_b",
+      "cnt": 7,
+      "head": "user there is a plane like figure 1 with 8 vertical and 8 horizontal squares. \u25a1 | \u25a1 | \u25a1 | \u25a1 | \u25a1 | \u25a1 | \u25a1 | \u25a1 --- | --- | --- | --- | --- | --",
+      "manual_inspection": "CONFIRMED_FALSE_POSITIVE: doc 3215 is an 8x8 tetromino (A-G shape) recognition problem whose sample grid contains >=16 consecutive '0' tokens, colliding with abc306_b ('Base 2') Sample Input 1 ('1 0 1 1 0 0 0 0 ... 0'). Zero problem overlap."
+    }
+  ],
+  "true_leakage_hits": 0,
+  "verdict": "PASS_ZERO_LEAKAGE",
+  "elapsed_s": 18.7
+}

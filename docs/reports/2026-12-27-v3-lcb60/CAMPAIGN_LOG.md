@@ -14,6 +14,7 @@ All primary comparisons follow the locked **greedy (`T=0, seed=42`)** Python-onl
 | `instinctv3_rlvr_v3/code_train_phase2_unseen_medhard.jsonl` | 15,117 rows | `827d3afedf04...` (`dataset/decontam_audit_20261227_rlvr_v3.json`) | `0 / 0 / 0` |
 | `instinctv3_sft_ultrahard_32k_v1_packed` | 20,308 × 32K blocks (642.68M valid tok) | `dataset/decontam_audit_20261227_sft_ultrahard_32k_v1*.json` | `0 / 0 / 0` |
 | `instinctv3_sft_pilot8m_16k_packed` | 515 × 16K blocks (8.34M valid / 7.25M sup tok) | Drawn verbatim from certified `sft_ultrahard_32k_v1` | `0 / 0 / 0` |
+| `instinctv3_sft_p4a_replay35m_16k_packed` | 2,040 × 16K blocks (32.80M valid / 25.93M sup tok; 19.2% unique verified replay) | `94fc6b43b56b...` ([audit_sft_p4a_replay33m_16k.json](audits/audit_sft_p4a_replay33m_16k.json)) | `0 / 0 / 0` *(1 FP grid-zeros shingle verified unrelated)* |
 
 ---
 
@@ -27,7 +28,23 @@ All primary comparisons follow the locked **greedy (`T=0, seed=42`)** Python-onl
 | **Phase 2A FP32-RLVR s15** *(15 FP32 AdamW RLVR steps)* | 1.038B | 32/175 (18.29%) | 41/175 (23.43%) | 32/43 · 8/52 · 1/80 | 28/112 · 13/63 | 73 · 60.3% · 107 loops | 45/175 (25.71%) |
 | **Phase 2A FP32-RLVR s19** *(New locked-greedy record!)* | 1.038B | 33/175 (18.86%) | **43/175 (24.57%, +7)** | **34/43 · 8/52 · 1/80** | **30/112 · 13/63** | **67 · 64.2% · 108 loops** | **45/175 (25.71%)** |
 | **Phase 2B Hybrid OPD+RLVR s25** *(pre-length-fix)* | 1.038B | 35/175 (20.00%) | 40/175 (22.86%) | 31/43 · 8/52 · 1/80 | 25/112 · **15/63** | 58 · **69.0%** · 117 loops | 44/175 (25.14%) |
+| **Phase 2C Hybrid OPD+RLVR s25** *(`length_norm_pos=1`)* | 1.038B | 36/175 (20.57%) | 36/175 (20.57%) | 28/43 · 8/52 · 0/80 | 24/112 · 12/63 | 52 · **69.2%** · 123 loops | 44/175 (25.14%) |
+| **Phase 3 FP32-RLVR MedHard s15** *(`val 36/100`)* | 1.038B | 31/175 (17.71%) | 42/175 (24.00%) | 32/43 · **9/52** · 1/80 | 30/112 · 12/63 | 74 · 59.2% · 104 loops | **46/175 (26.29%)** |
+| **Phase 3 FP32-RLVR MedHard s30** *(over-penalized)* | 1.038B | 32/175 (18.29%) | 39/175 (22.29%) | 31/43 · 7/52 · 1/80 | 28/112 · 11/63 | 81 · 49.4% · 96 loops | 42/175 (24.00%) |
+| **Phase 4A Replay-Protected SFT p0330** *(10.8M)* | 1.038B | 35/175 (20.00%) | 36/175 (20.57%) | 28/43 · 8/52 · 0/80 | 25/112 · 11/63 | 95 · 41.9% · 89 loops | 43/175 (24.57%) |
+| **Phase 4A Replay-Protected SFT p0670** *(22.0M)* | 1.038B | 34/175 (19.43%) | 36/175 (20.57%) | 30/43 · 6/52 · 0/80 | 24/112 · 12/63 | 105 · 39.6% · 84 loops | 42/175 (24.00%) |
+| **Phase 4A Replay-Protected SFT final** *(32.8M)* | 1.038B | 35/175 (20.00%) | 37/175 (21.14%) | 30/43 · 7/52 · 0/80 | 24/112 · 13/63 | **104** · 37.8% · **77 loops** | 41/175 (23.43%) |
 | *Reference Teacher: `MiniCPM5-2B`* *(locked `T=0`)* | *2.0B* | *56/175 (32.00%)* | *75/175 (42.86%)* | *40/43 · 26/52 · 9/80* | *44/112 · 31/63* | *91 · 84.3% · 53 loops* | *—* |
+
+---
+
+## 2B. Full 1,055-Task LiveCodeBench v6 (`full1055`) Official Comparison
+
+| Checkpoint | Protocol | `nothink@4K` (`T=0`) | `think@16K` (`T=0` Locked Greedy) | `think@16K` (`T=0.6`, Apples-to-Apples) | `think@16K` (`E / M / H`) | Platform (`AC / LC / CF`) | 2-Mode Union (Ref) |
+|---|---|---:|---:|---:|---|---|---:|
+| **Stage 4B s100** *(Prev all-time best)* | Historical `T=0.6` / `T=0` | 226/1,055 (21.42%) | 226/1,055 (21.42%) | 313/1,055 (29.67%) | `220 · 79 · 14` *(T=0.6)* | — | 356/1,055 (33.74%, T=0.6) |
+| **Phase 3 FP32-RLVR MedHard s15** | Locked Greedy `T=0` | 241/1,055 (22.84%) | 285/1,055 (27.01%) | — | `195 · 81 · 9` *(T=0)* | `164 · 118 · 3` | 354/1,055 (33.55%, T=0) |
+| **Phase 2A FP32-RLVR s19 (`abe0a708`)** | **NEW ALL-TIME RECORD** | **250/1,055 (23.70%)** | **293/1,055 (27.77%)** | **322/1,055 (30.52%, +9!)** | **`210 · 103 (+24!) · 9`** *(T=0.6)* | **`174 · 146 · 2`** *(T=0.6)* | 353/1,055 (33.46%, T=0) |
 
 ---
 
@@ -53,3 +70,10 @@ All primary comparisons follow the locked **greedy (`T=0, seed=42`)** Python-onl
 5. **Breakthrough #2 — Root-Cause Fix for OPD CoT Length Explosion (`opd_utils.py` / `train_opd.py`):**
    - Diagnosed why Stage 4B (`1.3K→7.2K`), OPD Cycle 2 (`8.0K→10.4K`), and Phase 2B (`5.5K→9.1K`, despite raising closed precision `64.2%→69.0%` and LeetCode `13→15`) all inflated CoT length: `combine_and_normalize_advantages` lacked positive length normalization (`--length_norm_pos 1`), legacy `--neg_ratio 0.50` forced `+0.05/tok` positive net advantage while suppressing `loop_tail_penalty`, and `--align_eos 1` allowed uncentered negative reverse-KL on EOS.
    - Added `--length_norm_pos 1` (verified `24/24` in `tests/test_opd_trainer.py`) and launched **Phase 2C (`instinctv3_opd_fp32_p2c`)** with `--length_norm_pos 1 --neg_ratio 0.85 --align_eos 0 --opd_weight 0.20 --rlvr_weight 1.0 --curriculum_mode mgpo`. Across Steps 1–10: `fin_m` dropped 6× (`+0.050 → +0.008`), `avg_gen_tok` **shrank** (`6,851 → 5,339`), `unclosed_think` dropped (`9.6 → 6.6/32`), and `pass_rate` climbed (`20.0% → 25.6%`) at `99.86%` alignment coverage.
+6. **Breakthrough #3 — First >30% Single-Mode `full1055` Record (`322/1,055 = 30.52%`) & Zero-Forgetting Verification on `s19`:**
+   - Verified `rlvr_fp32_s4c_step00019.pth` (`sha256=abe0a708607a...`) directly on `T=0.6 full1055` (`think@16K`, apples-to-apples vs `Stage 4B s100`): **`322/1,055 (30.52%)`**, beating the prior all-time record (`313/1,055 = 29.67%`) by **`+9` tasks (`+0.85 pp`)**, led by a **`+24` jump on Medium** (`103/383 = 26.89%` vs `79/383`), `647` closed thoughts, and `424` loops (down from `644`).
+   - Complete `eval_base_suite.py` verification on `s19` confirmed zero catastrophic forgetting: `0` NaN/Inf across 354 tensors, `HumanEval 56.10% (92/164)`, `MBPP 55.82% (211/378)` / `MBPP+ 47.88% (181/378)`, `GSM8K 4-shot 50.33% (151/300)`, `MMLU 0-shot 26.08%`, `ARC-C 32.68%/34.90%`, `BoolQ 61.22%/63.98%`, `WikiText-2 2K PPL 12.439 / 16K PPL 12.030` (`12k-16k` bucket `11.982`).
+7. **Phase 4A Replay-Protected Ultra-Hard SFT (`32.8M`) Diagnosis & Phase 4B Pivot (`s4c_v2`):**
+   - Built a spotless `0/0/0/0` 32.80M-token 16K bell-curve dataset (`98.1%` fill, `close_rate=1.000`, `19.2%` unique WASI-verified passing replay) and trained all 2,040 blocks in 22 min on native `train_cublas.py` (`~30K tok/s`).
+   - `sft_p4a_final` cut greedy loops sharply (`108 → 77`, `104` closed) and raised `nothink@4K` (`33 → 35`), **but its `pass@5` gate (`50/175 = 28.57%`) dropped `-8` tasks vs `s19` (`58/175`)**: paired analysis revealed it gained `+3` new AtCoder solves (including 1 Hard `abc388_e`) while losing `7` LeetCode `class Solution` tasks because `sft_ultrahard_32k_v1` is overwhelmingly stdio competitive programming.
+   - Added `--fp32_master_device cpu|cuda` to `trainer/train_packed_sft_pt.py` (`10/10` CPU tests passing) and launched **Phase 4B (`instinctv3_rlvr_fp32_s4c_v2`)** directly from `s19` on balanced `code_train.jsonl` (`25,321` rows: `35%` LeetCode / `30%` AtCoder / `35%` CF, `0/0/0/0`) with deeper `G=12` rollouts/problem, `T=0.90`, `entropy_floor=0.22`, and precision-first shaping (`lr=1.0e-6`, `neg_ratio=0.40`, `pass_len_bonus=0.15`, `overlong_penalty=0.12`).

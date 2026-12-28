@@ -190,7 +190,7 @@ def _set_optimizer_lrs(optimizer: Any, base_lr: float) -> None:
 
 
 class FP32MasterPolicyAdamW:
-    """CPU FP32 master weights + AdamW supporting train_policy, dynamic router activation, and versioned writes."""
+    """FP32 master weights (CPU or CUDA) + AdamW supporting train_policy, dynamic router activation, and versioned writes."""
 
     def __init__(
         self,
@@ -204,20 +204,25 @@ class FP32MasterPolicyAdamW:
         zero_decay_adapter_down: bool = True,
         cpu_threads: int = 32,
         include_param_names: set[str] | None = None,
+        master_device: str = "cpu",
     ) -> None:
         self._pairs: list[tuple[str, torch.nn.Parameter, torch.nn.Parameter]] = []
         master_named: list[tuple[str, torch.nn.Parameter]] = []
+        self.master_device = str(master_device)
+        use_cuda_master = (self.master_device == "cuda") and torch.cuda.is_available()
         for name, p in model.named_parameters():
             keep = (name in include_param_names) if include_param_names is not None else p.requires_grad
             if not keep:
                 continue
+            target_dev = p.device if use_cuda_master else torch.device("cpu")
             mp = torch.nn.Parameter(
-                p.detach().to(device="cpu", dtype=torch.float32).contiguous(),
+                p.detach().to(device=target_dev, dtype=torch.float32).contiguous(),
                 requires_grad=True,
             )
             self._pairs.append((name, p, mp))
             master_named.append((name, mp))
         self.cpu_threads = max(1, min(int(cpu_threads), os.cpu_count() or 1))
+        self._use_cuda_master = use_cuda_master
         groups = build_policy_param_groups(
             master_named,
             base_lr=lr,
@@ -226,7 +231,10 @@ class FP32MasterPolicyAdamW:
             routed_lr_scale=routed_lr_scale,
             zero_decay_adapter_down=zero_decay_adapter_down,
         )
-        self.inner_opt = torch.optim.AdamW(groups, lr=lr, betas=betas, eps=1e-8)
+        adam_kwargs: dict[str, Any] = {"lr": lr, "betas": betas, "eps": 1e-8}
+        if use_cuda_master:
+            adam_kwargs["fused"] = True
+        self.inner_opt = torch.optim.AdamW(groups, **adam_kwargs)
 
     @property
     def param_groups(self):
@@ -254,7 +262,7 @@ class FP32MasterPolicyAdamW:
         active_pairs = []
         for name, p, mp in self._pairs:
             if p.requires_grad and p.grad is not None:
-                mp.grad = p.grad.detach().to(device="cpu", dtype=torch.float32)
+                mp.grad = p.grad.detach().to(device=mp.device, dtype=torch.float32)
                 p.grad = None
                 has_grad = True
                 active_pairs.append((name, p, mp))
@@ -262,25 +270,41 @@ class FP32MasterPolicyAdamW:
                 mp.grad = None
         if not has_grad:
             return
-        prev = torch.get_num_threads()
-        if self.cpu_threads > prev:
-            torch.set_num_threads(self.cpu_threads)
-        try:
-            self.inner_opt.step()
-        finally:
+        if self._use_cuda_master:
+            try:
+                self.inner_opt.step()
+            finally:
+                for _, _, mp in self._pairs:
+                    mp.grad = None
+        else:
+            prev = torch.get_num_threads()
             if self.cpu_threads > prev:
-                torch.set_num_threads(prev)
-            for _, _, mp in self._pairs:
-                mp.grad = None
+                torch.set_num_threads(self.cpu_threads)
+            try:
+                self.inner_opt.step()
+            finally:
+                if self.cpu_threads > prev:
+                    torch.set_num_threads(prev)
+                for _, _, mp in self._pairs:
+                    mp.grad = None
         # Only sync trainable params so frozen params (e.g. warmup-frozen routers)
         # never receive even weight-decay drift.
         for _, p, mp in active_pairs:
             p.copy_(mp)
 
     def state_dict(self) -> dict[str, Any]:
+        inner_sd = self.inner_opt.state_dict()
+        # Move optimizer state tensors to CPU for portable, device-agnostic resume checkpoints.
+        cpu_state = {}
+        for k, v in inner_sd.get("state", {}).items():
+            cpu_state[k] = {
+                sk: (sv.detach().cpu().clone() if torch.is_tensor(sv) else sv)
+                for sk, sv in v.items()
+            }
+        inner_sd = {"state": cpu_state, "param_groups": inner_sd.get("param_groups", [])}
         return {
             "fp32_master_weights": True,
-            "inner_opt": self.inner_opt.state_dict(),
+            "inner_opt": inner_sd,
             "master_weights": {n: mp.detach().cpu().clone() for n, _, mp in self._pairs},
             "param_names": [n for n, _, _ in self._pairs],
         }
@@ -295,7 +319,7 @@ class FP32MasterPolicyAdamW:
         for n, _, mp in self._pairs:
             if n not in mw:
                 raise RuntimeError(f"Missing master weight {n!r} in resume checkpoint")
-            mp.copy_(mw[n].to(dtype=torch.float32))
+            mp.copy_(mw[n].to(device=mp.device, dtype=torch.float32))
         self.inner_opt.load_state_dict(state["inner_opt"])
         self.sync_model_from_master(only_trainable=False)
 
@@ -392,6 +416,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--use_grad_checkpoint", type=int, default=2)
     p.add_argument("--router_aux_loss_coef", type=float, default=None)
     p.add_argument("--fp32_master_weights", type=int, choices=(0, 1), default=1)
+    p.add_argument("--fp32_master_device", choices=("cpu", "cuda"), default="cpu")
     p.add_argument("--cpu_threads", type=int, default=48)
     p.add_argument("--milestone_fracs", default="")
     p.add_argument("--milestone_steps", default="", help="Comma-separated explicit opt steps to snapshot (e.g. 10,50)")
@@ -462,6 +487,7 @@ def main() -> None:
             zero_decay_adapter_down=bool(args.zero_decay_adapter_down),
             cpu_threads=args.cpu_threads,
             include_param_names=ever_trainable_names,
+            master_device=args.fp32_master_device,
         )
     else:
         # Build groups over ever-trainable parameters while keeping requires_grad gated by phase.
