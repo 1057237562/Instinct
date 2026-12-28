@@ -34,7 +34,20 @@ All primary comparisons follow the locked **greedy (`T=0, seed=42`)** Python-onl
 | **Phase 4A Replay-Protected SFT p0330** *(10.8M)* | 1.038B | 35/175 (20.00%) | 36/175 (20.57%) | 28/43 · 8/52 · 0/80 | 25/112 · 11/63 | 95 · 41.9% · 89 loops | 43/175 (24.57%) |
 | **Phase 4A Replay-Protected SFT p0670** *(22.0M)* | 1.038B | 34/175 (19.43%) | 36/175 (20.57%) | 30/43 · 6/52 · 0/80 | 24/112 · 12/63 | 105 · 39.6% · 84 loops | 42/175 (24.00%) |
 | **Phase 4A Replay-Protected SFT final** *(32.8M)* | 1.038B | 35/175 (20.00%) | 37/175 (21.14%) | 30/43 · 7/52 · 0/80 | 24/112 · 13/63 | **104** · 37.8% · **77 loops** | 41/175 (23.43%) |
+| **Phase 4B FP32-RLVR Balanced s08 (`fb91744b`)** ★ | 1.038B | 33/175 (18.86%) | 41/175 (23.43%) | 32/43 · **9/52** · 0/80 | 27/112 · **14/63** | 81 · 53.9% · 94 loops | **46/175 (26.29%)** |
+| **Phase 4B FP32-RLVR Balanced s16 (`3e1b00fe`)** | 1.038B | 33/175 (18.86%) | 39/175 (22.29%) | 31/43 · 8/52 · 0/80 | 26/112 · 13/63 | 74 · 54.9% · 101 loops | 44/175 (25.14%) |
+| **Phase 4B FP32-RLVR Balanced s24 (`fdf627b5`)** | 1.038B | 33/175 (18.86%) | **43/175 (24.57%)** | 33/43 · **10/52** · 0/80 | 29/112 · **14/63** | 71 · 65.2% · 109 loops | **46/175 (26.29%)** |
 | *Reference Teacher: `MiniCPM5-2B`* *(locked `T=0`)* | *2.0B* | *56/175 (32.00%)* | *75/175 (42.86%)* | *40/43 · 26/52 · 9/80* | *44/112 · 31/63* | *91 · 84.3% · 53 loops* | *—* |
+
+### 2A. Low-Variance `latest175 pass@5` (`T=0.6, top_p=0.95, n=5, seed=42`, 875 draws/ckpt)
+
+| Checkpoint | SHA-256 (8) | `pass@1` (Unbiased, `n=5`) | **`pass@5`** | `pass@5` (`E / M / H`) | Platform (`AC / LC`) | Closed / Loops (`u5<0.7`) |
+|---|---|---:|---:|---|---|---|
+| **Stage 4B s100** *(Prev all-time best)* | `952ad836` | 23.66% (207/875) | 55/175 (31.43%) | — | — | — |
+| **Phase 4A SFT final** *(32.8M stdio-heavy)* | `sft_p4a` | — | 50/175 (28.57%) | — | `+3 AC / -7 LC` vs `s19` | — |
+| **Phase 2A FP32-RLVR s19** | `abe0a708` | 24.11% (211/875) | 58/175 (33.14%) | 38/43 · 17/52 · 3/80 | 36/112 · 22/63 | 421 / 454 loops |
+| **Phase 4B FP32-RLVR Balanced s08** ★ | `fb91744b` | **24.80% (217/875)** | **59/175 (33.71%)** | 37/43 · **18/52** · **4/80** | **37/112 · 22/63** | **466 / 429 loops** |
+| **Phase 4B FP32-RLVR Balanced s24** *(late narrowing)* | `fdf627b5` | 22.17% (194/875) | 52/175 (29.71%) | 36/43 · 13/52 · 3/80 | 35/112 · 17/63 | 402 / 489 loops |
 
 ---
 
@@ -44,7 +57,8 @@ All primary comparisons follow the locked **greedy (`T=0, seed=42`)** Python-onl
 |---|---|---:|---:|---:|---|---|---:|
 | **Stage 4B s100** *(Prev all-time best)* | Historical `T=0.6` / `T=0` | 226/1,055 (21.42%) | 226/1,055 (21.42%) | 313/1,055 (29.67%) | `220 · 79 · 14` *(T=0.6)* | — | 356/1,055 (33.74%, T=0.6) |
 | **Phase 3 FP32-RLVR MedHard s15** | Locked Greedy `T=0` | 241/1,055 (22.84%) | 285/1,055 (27.01%) | — | `195 · 81 · 9` *(T=0)* | `164 · 118 · 3` | 354/1,055 (33.55%, T=0) |
-| **Phase 2A FP32-RLVR s19 (`abe0a708`)** | **NEW ALL-TIME RECORD** | **250/1,055 (23.70%)** | **293/1,055 (27.77%)** | **322/1,055 (30.52%, +9!)** | **`210 · 103 (+24!) · 9`** *(T=0.6)* | **`174 · 146 · 2`** *(T=0.6)* | 353/1,055 (33.46%, T=0) |
+| **Phase 2A FP32-RLVR s19 (`abe0a708`)** | **ALL-TIME `full1055` RECORD** | **250/1,055 (23.70%)** | **293/1,055 (27.77%)** | **322/1,055 (30.52%, +9!)** | **`210 · 103 (+24!) · 9`** *(T=0.6)* | **`174 · 146 · 2`** *(T=0.6)* | 353/1,055 (33.46%, T=0) |
+| **Phase 4B FP32-RLVR Balanced s08 (`fb91744b`)** | **ALL-TIME `pass@5` RECORD (`59/175`)** | — | — | **315/1,055 (29.86%, +2 vs 4B)** | **`216 · 89 · 10`** *(T=0.6)* | **`173 · 138 · 4`** *(T=0.6)* | — |
 
 ---
 
@@ -77,3 +91,7 @@ All primary comparisons follow the locked **greedy (`T=0, seed=42`)** Python-onl
    - Built a spotless `0/0/0/0` 32.80M-token 16K bell-curve dataset (`98.1%` fill, `close_rate=1.000`, `19.2%` unique WASI-verified passing replay) and trained all 2,040 blocks in 22 min on native `train_cublas.py` (`~30K tok/s`).
    - `sft_p4a_final` cut greedy loops sharply (`108 → 77`, `104` closed) and raised `nothink@4K` (`33 → 35`), **but its `pass@5` gate (`50/175 = 28.57%`) dropped `-8` tasks vs `s19` (`58/175`)**: paired analysis revealed it gained `+3` new AtCoder solves (including 1 Hard `abc388_e`) while losing `7` LeetCode `class Solution` tasks because `sft_ultrahard_32k_v1` is overwhelmingly stdio competitive programming.
    - Added `--fp32_master_device cpu|cuda` to `trainer/train_packed_sft_pt.py` (`10/10` CPU tests passing) and launched **Phase 4B (`instinctv3_rlvr_fp32_s4c_v2`)** directly from `s19` on balanced `code_train.jsonl` (`25,321` rows: `35%` LeetCode / `30%` AtCoder / `35%` CF, `0/0/0/0`) with deeper `G=12` rollouts/problem, `T=0.90`, `entropy_floor=0.22`, and precision-first shaping (`lr=1.0e-6`, `neg_ratio=0.40`, `pass_len_bonus=0.15`, `overlong_penalty=0.12`).
+8. **Breakthrough #4 — New All-Time `latest175 pass@5` (`59/175 = 33.71%`) & Unbiased `T=0.6 pass@1` (`24.80%`) Record on `s4c_v2_step00008`:**
+   - `instinctv3_rlvr_fp32_s4c_v2_step00008.pth` (`sha256=fb91744b79e1...`) lifted `latest175 pass@5` to **`59/175 (33.71%)`** (`Easy 37/43`, `Medium 18/52`, `Hard 4/80`, `AC 37/112`, `LC 22/63`) and unbiased `T=0.6 pass@1` to **`24.80%` (`217/875` = `43.4/175`, `+0.69 pp` vs `s19`)** while cutting `n=5` loops from `454 → 429` (`466/875 = 53.3%` closed).
+   - Step 24 (`fdf627b5`) tied greedy (`43/175`, union `46/175`) but dropped on `pass@5` (`52/175`, `LC 17/63`, `489` loops) after entropy dipped to `0.123` at step 19 — proving once again that `pass@5` catches late-RLVR exploration narrowing that greedy misses.
+   - **Pivot to 1-Week (`168h`) Fixed-`1.038B` Spectrum-to-Signal (SSP) Campaign from `CPT v6-L3CoT v2 m30` (`73.16%` Macro `pass@5`, #1 base):** Implemented 24-core Rust `sft_ssp_v6.rs` ingesting `rStar-Coder` + `Nemotron-Cascade-SFT2` + `AM-Thinking` + `UltraData-SFT-2605` + `SYNTHETIC-2-SFT-verified` + `codeforces_cots` + certified `0/0/0/0` WASI RLVR traces (`~4.4B` tok Stage 1 @ `16K`, `~1.5B` tok Stage 2 @ `32K`, `0/0/0/0` decontaminated, `100%` AST-verified) to widen `latest175 pass@5` to `42–48%` before multi-stage `16K → 32K` FP32 RLVR.
