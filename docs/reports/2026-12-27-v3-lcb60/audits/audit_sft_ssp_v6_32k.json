@@ -1,0 +1,196 @@
+{
+  "dataset": "instinctv3_sft_ssp_v6_32k/native_packed_32k",
+  "lcbv6_reference": "D:\\AI\\Instinct\\eval\\livecodebench\\native_sft_longrope128k_step1568_release_v6\\dataset_direct",
+  "lcbv6_tasks": 1055,
+  "checked_docs": 438483,
+  "exact_hits": 0,
+  "prefix_220char_hits": 0,
+  "multi_16gram_raw_hits_ge4": 130,
+  "multi_16gram_non_degenerate_prose_hits_ge2": 0,
+  "exact_examples": [],
+  "prefix_examples": [],
+  "prose_hit_examples": [],
+  "raw_shingle_examples": [
+    {
+      "file": "part-00.jsonl",
+      "row": 4207,
+      "qid": "3591",
+      "cnt": 4,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "problem description in a basketball game two teams are given 5 chances to shoot 3 pointers each the team that scores the most points from their 5 shots wins if both teams"
+    },
+    {
+      "file": "part-02.jsonl",
+      "row": 2979,
+      "qid": "3591",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "given a list of words list of single letters might be repeating and score of every character return the maximum score of any valid set of words formed by using the given"
+    },
+    {
+      "file": "part-03.jsonl",
+      "row": 4273,
+      "qid": "3591",
+      "cnt": 35,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "the kata your task is to transform an input nested list into an hypercube list which is a special kind of nested list where each level must have the very same size"
+    },
+    {
+      "file": "part-04.jsonl",
+      "row": 1816,
+      "qid": "3591",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "given a list of words list of single letters might be repeating and score of every character return the maximum score of any valid set of words formed by using the given"
+    },
+    {
+      "file": "part-05.jsonl",
+      "row": 2560,
+      "qid": "3591",
+      "cnt": 10,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "def max food collected grid list list int int calculates the maximum food collected in a grid starting from the top left corner to the bottom right corner moving only right or"
+    },
+    {
+      "file": "part-05.jsonl",
+      "row": 2914,
+      "qid": "3591",
+      "cnt": 4,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "from typing import list tuple def max path sum matrix list list int int find the maximum possible score achievable by moving from the top left to the bottom right of the"
+    },
+    {
+      "file": "part-06.jsonl",
+      "row": 2196,
+      "qid": "abc370_e",
+      "cnt": 15,
+      "prose_cnt": 0,
+      "gram": "1 2 3 4 5 1 2 3 4 5 1 2 3 4 5 1",
+      "head": "you are given an array a consisting of n integers a 1 a 2 dots a n you want to split it into exactly k non empty non intersecting subsegments such that"
+    },
+    {
+      "file": "part-07.jsonl",
+      "row": 3256,
+      "qid": "3591",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "given a list of words list of single letters might be repeating and score of every character return the maximum score of any valid set of words formed by using the given"
+    },
+    {
+      "file": "part-07.jsonl",
+      "row": 3281,
+      "qid": "3591",
+      "cnt": 94,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "your mission an octahedron https en wikipedia org wiki octahedron is an 8 sided polyhedron whose faces are triangles create a method that outputs a 3 dimensional array of an octahedron in"
+    },
+    {
+      "file": "part-09.jsonl",
+      "row": 1855,
+      "qid": "3591",
+      "cnt": 11,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "from typing import list def count islands grid list list int int count the number of distinct islands in the given grid an island is formed by a group of connected 1s"
+    },
+    {
+      "file": "part-09.jsonl",
+      "row": 3675,
+      "qid": "3591",
+      "cnt": 4,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "from typing import list def num islands grid list list int int returns the number of distinct islands in the given 2d grid num islands 1 1 0 0 0 1 1"
+    },
+    {
+      "file": "part-09.jsonl",
+      "row": 4209,
+      "qid": "3591",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "given a list of words list of single letters might be repeating and score of every character return the maximum score of any valid set of words formed by using the given"
+    },
+    {
+      "file": "part-10.jsonl",
+      "row": 1019,
+      "qid": "3591",
+      "cnt": 7,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "problem description given an integer m find how many structurally unique full binary trees fbts can be formed with exactly m internal nodes a full binary tree is a tree where every"
+    },
+    {
+      "file": "part-10.jsonl",
+      "row": 1475,
+      "qid": "abc370_e",
+      "cnt": 15,
+      "prose_cnt": 0,
+      "gram": "1 2 3 4 5 1 2 3 4 5 1 2 3 4 5 1",
+      "head": "you are given an array a consisting of n integers a 1 a 2 dots a n you want to split it into exactly k non empty non intersecting subsegments such that"
+    },
+    {
+      "file": "part-13.jsonl",
+      "row": 14,
+      "qid": "3591",
+      "cnt": 4,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "def largest square subgrid size test cases determine the size of the largest square sub grid filled with 1s for multiple grids parameters test cases list of tuples where each tuple contains"
+    }
+  ],
+  "manifest_sha256": "55efb6d75dada4fd67cb44c59756b5ae6b25555b00cce8c60ba7011b0e349820",
+  "build_report_sha256": "96130d6132624d25e5a91d9f717a8c1b121b31f04344eb0cc7709e1fd571e4c8",
+  "packing_audit": {
+    "total_blocks": 46577,
+    "total_valid_tokens": 1479711116,
+    "total_supervised_tokens": 1291364086,
+    "supervised_ratio": 0.8727136479793803,
+    "min_block_width": 32768,
+    "max_block_width": 32768,
+    "max_docs_per_block_seen": 48,
+    "supervised_empty_thinking_blocks": 0,
+    "unsupervised_empty_thinking_blocks": 259849,
+    "answer_supervised_after_empty_think": 259849,
+    "nonempty_thinking_blocks": 204179
+  },
+  "packed_sample_decode_audit": {
+    "checked_docs": 117,
+    "think_docs": 114,
+    "nothink_docs": 3,
+    "fn_docs": 25,
+    "stdio_docs": 84,
+    "double_eos_docs": 0,
+    "double_think_docs": 0,
+    "bad_tail_docs": 0
+  },
+  "shard_count": 16,
+  "shard_sha256": {
+    "part-00000.arrow": "24e4bd8afc02c0fe13d8a5bc88ef2560f9274df78b135a44d7d94a615d1507d4",
+    "part-00001.arrow": "1df0cafc969d3755758b1f9468a682190df75fc2d7d6f9788d7b13872debd9a9",
+    "part-00002.arrow": "52b467b9b732aa322967dccd0a0490cf9fe83160617b782fd71537e50e544b92",
+    "part-00003.arrow": "afa704b3ddc95348a37dddeffeae16a43ae29e22a04a79a1667a00bd99466e79",
+    "part-00004.arrow": "fe14c8e2ab43ecc3708e610c0fe9682ee9c712c21331431175131944dc0465af",
+    "part-00005.arrow": "3b5a8945d2813bb3fc7dc7fff8498dbd1cb96bdd973417bb21d83284939325de",
+    "part-00006.arrow": "21969bf7f4632da9e62d87fcfcbbbcf51a3ed0721070d1494f824d02b7d16954",
+    "part-00007.arrow": "ee05e170def464119e00aac43d4bc52f040e48b06cd72e45fa808af7597808b6",
+    "part-00008.arrow": "bae034fe43579086d14b1593a82eb912477dc28f100fb225b72ef1e7e4e3d967",
+    "part-00009.arrow": "811b069f07ed1db050505035d8e659fbdd4f9980d0ee77956739d4cab350c37e",
+    "part-00010.arrow": "aab549cd2467a32c2b2d682dcb82ec581477b6ca85353c219e0c0c95925ebe3a",
+    "part-00011.arrow": "d4ed3d1e4147cc0337fcb4a74672a314a8e32f67148d83b5a0cb630695dea638",
+    "part-00012.arrow": "39b63afc60c52e92b501a3139b551b7498f22fd024bfed82d038a5b7be79e36a",
+    "part-00013.arrow": "e8af5869304da49fb0264aebb11a946eae6d93b36e6f2e07ce182e8663177edb",
+    "part-00014.arrow": "06415556b066cbed2bb3981a40b8a43915854d55a7cb71d5a0a10faf415b90ad",
+    "part-00015.arrow": "e2ce53ae8bd5134d1d1f23f5b3e1a5cdc8341fc987d37b80e1763cc657791e29"
+  },
+  "elapsed_s": 88.47,
+  "verdict": "PASS_ZERO_LEAKAGE"
+}
