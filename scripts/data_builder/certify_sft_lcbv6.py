@@ -81,10 +81,16 @@ def _load_lcbv6_tasks(lcb_dir: Path) -> list[tuple[str, str]]:
 # Globals initialized in worker processes
 _G_EXACT: dict[str, str] = {}
 _G_PREF: dict[str, str] = {}
-_G_SHINGLE16: dict[bytes, str] = {}
+_G_SHINGLE16: dict[bytes, tuple[str, str, bool]] = {}
 
 
-def _init_worker(exact: dict[str, str], pref: dict[str, str], shingle16: dict[bytes, str]) -> None:
+def _is_degenerate_gram(g: str) -> bool:
+    toks = g.split()
+    alpha_long = [t for t in toks if any(c.isalpha() for c in t) and len(t) >= 3]
+    return len(alpha_long) < 5
+
+
+def _init_worker(exact: dict[str, str], pref: dict[str, str], shingle16: dict[bytes, tuple[str, str, bool]]) -> None:
     global _G_EXACT, _G_PREF, _G_SHINGLE16
     _G_EXACT = exact
     _G_PREF = pref
@@ -96,6 +102,7 @@ def _scan_jsonl_shard(path_str: str) -> dict:
     exact_hits = []
     pref_hits = []
     shingle_hits = []
+    prose_hits = []
     with open(path_str, "r", encoding="utf-8") as fh:
         for row_i, line in enumerate(fh):
             if not line.strip():
@@ -128,26 +135,47 @@ def _scan_jsonl_shard(path_str: str) -> dict:
             words = _norm_words(core)
             if len(words) >= 16:
                 counts: dict[str, int] = {}
+                prose_counts: dict[str, int] = {}
+                sample_g: dict[str, str] = {}
                 for i in range(0, len(words) - 15):
                     key = hashlib.blake2b(" ".join(words[i : i + 16]).encode("utf-8"), digest_size=8).digest()
-                    qid = _G_SHINGLE16.get(key)
-                    if qid is not None:
-                        c = counts.get(qid, 0) + 1
-                        counts[qid] = c
+                    hit = _G_SHINGLE16.get(key)
+                    if hit is not None:
+                        qid, g_str, is_deg = hit
+                        counts[qid] = counts.get(qid, 0) + 1
+                        if not is_deg:
+                            prose_counts[qid] = prose_counts.get(qid, 0) + 1
+                            sample_g[qid] = g_str
+                        elif qid not in sample_g:
+                            sample_g[qid] = g_str
                 for qid, cnt in counts.items():
-                    if cnt >= 4 and len(shingle_hits) < 20:
+                    if cnt >= 4 and len(shingle_hits) < 30:
                         shingle_hits.append({
                             "file": os.path.basename(path_str),
                             "row": row_i,
                             "qid": qid,
                             "cnt": cnt,
+                            "prose_cnt": prose_counts.get(qid, 0),
+                            "gram": sample_g[qid],
                             "head": " ".join(words[:32]),
+                        })
+                for qid, pcnt in prose_counts.items():
+                    if pcnt >= 2:
+                        prose_hits.append({
+                            "file": os.path.basename(path_str),
+                            "row": row_i,
+                            "qid": qid,
+                            "raw_cnt": counts.get(qid, 0),
+                            "prose_cnt": pcnt,
+                            "gram": sample_g[qid],
+                            "head": " ".join(words[:36]),
                         })
     return {
         "docs": docs,
         "exact_hits": exact_hits,
         "pref_hits": pref_hits,
         "shingle_hits": shingle_hits,
+        "prose_hits": prose_hits,
     }
 
 
@@ -237,9 +265,11 @@ def main() -> None:
 
     t0 = time.time()
     tasks = _load_lcbv6_tasks(args.lcb_dir)
+    tasks_map = dict(tasks)
     exact: dict[str, str] = {}
     pref: dict[str, str] = {}
     shingle_df: dict[bytes, list[str]] = {}
+    shingle_txt: dict[bytes, str] = {}
     for qid, body in tasks:
         norm = " ".join(_norm_words(body))
         if len(norm) >= 40:
@@ -251,11 +281,17 @@ def main() -> None:
         if len(words) >= 16:
             seen_local: set[bytes] = set()
             for i in range(0, len(words) - 15):
-                k = hashlib.blake2b(" ".join(words[i : i + 16]).encode("utf-8"), digest_size=8).digest()
+                g_str = " ".join(words[i : i + 16])
+                k = hashlib.blake2b(g_str.encode("utf-8"), digest_size=8).digest()
                 if k not in seen_local:
                     seen_local.add(k)
                     shingle_df.setdefault(k, []).append(qid)
-    shingle16 = {k: v[0] for k, v in shingle_df.items() if len(v) == 1}
+                    shingle_txt[k] = g_str
+    shingle16 = {
+        k: (v[0], shingle_txt[k], _is_degenerate_gram(shingle_txt[k]))
+        for k, v in shingle_df.items()
+        if len(v) == 1
+    }
 
     shards = sorted(glob.glob(str(args.sft_dir / "train_jsonl" / "*.jsonl")))
     assert shards, f"No train_jsonl shards in {args.sft_dir}"
@@ -263,6 +299,7 @@ def main() -> None:
     exact_hits = []
     pref_hits = []
     shingle_hits = []
+    prose_hits = []
 
     with ProcessPoolExecutor(
         max_workers=args.workers,
@@ -274,6 +311,10 @@ def main() -> None:
             exact_hits.extend(res["exact_hits"])
             pref_hits.extend(res["pref_hits"])
             shingle_hits.extend(res["shingle_hits"])
+            prose_hits.extend(res["prose_hits"])
+
+    for ph in prose_hits:
+        ph["lcb_head"] = " ".join(_norm_words(tasks_map.get(ph["qid"], ""))[:36])
 
     manifest_path = args.packed_dir / "manifest.json"
     pack_rep_path = args.packed_dir / "packing.report.json"
@@ -291,10 +332,12 @@ def main() -> None:
         "checked_docs": total_docs,
         "exact_hits": len(exact_hits),
         "prefix_220char_hits": len(pref_hits),
-        "multi_16gram_hits_ge4": len(shingle_hits),
+        "multi_16gram_raw_hits_ge4": len(shingle_hits),
+        "multi_16gram_non_degenerate_prose_hits_ge2": len(prose_hits),
         "exact_examples": exact_hits[:10],
         "prefix_examples": pref_hits[:10],
-        "shingle_examples": shingle_hits[:20],
+        "prose_hit_examples": prose_hits[:40],
+        "raw_shingle_examples": shingle_hits[:15],
         "manifest_sha256": _sha256_file(manifest_path) if manifest_path.is_file() else None,
         "build_report_sha256": _sha256_file(build_rep_path) if build_rep_path.is_file() else None,
         "packing_audit": pack_rep.get("audit"),
@@ -304,7 +347,7 @@ def main() -> None:
         "elapsed_s": round(time.time() - t0, 2),
         "verdict": (
             "PASS_ZERO_LEAKAGE"
-            if len(exact_hits) == 0 and len(pref_hits) == 0 and len(shingle_hits) == 0
+            if len(exact_hits) == 0 and len(pref_hits) == 0 and len(prose_hits) == 0
             and sample_audit["double_eos_docs"] == 0
             and sample_audit["double_think_docs"] == 0
             and sample_audit["bad_tail_docs"] == 0

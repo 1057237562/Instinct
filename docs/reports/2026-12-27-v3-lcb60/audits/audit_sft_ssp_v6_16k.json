@@ -1,0 +1,212 @@
+{
+  "dataset": "instinctv3_sft_ssp_v6_16k/native_packed_16k",
+  "lcbv6_reference": "D:\\AI\\Instinct\\eval\\livecodebench\\native_sft_longrope128k_step1568_release_v6\\dataset_direct",
+  "lcbv6_tasks": 1055,
+  "checked_docs": 1246616,
+  "exact_hits": 0,
+  "prefix_220char_hits": 0,
+  "multi_16gram_raw_hits_ge4": 311,
+  "multi_16gram_non_degenerate_prose_hits_ge2": 0,
+  "exact_examples": [],
+  "prefix_examples": [],
+  "prose_hit_examples": [],
+  "raw_shingle_examples": [
+    {
+      "file": "part-00.jsonl",
+      "row": 10434,
+      "qid": "3591",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "from typing import list def numislands grid list list str int return the number of distinct islands in the grid where 1 represent land and 0 represent water an island is surrounded"
+    },
+    {
+      "file": "part-00.jsonl",
+      "row": 12830,
+      "qid": "3199",
+      "cnt": 12,
+      "prose_cnt": 0,
+      "gram": "0 0 3 0 1 2 0 2 1 0 3 0 1 0 2 1",
+      "head": "problem description you are given an equation of the form x1 x2 xn k where k is a positive integer and you need to find the total number of non negative integral"
+    },
+    {
+      "file": "part-01.jsonl",
+      "row": 2233,
+      "qid": "3591",
+      "cnt": 210,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "problem description a resort has 5 resorts each with 4 floors and each floor has 8 suites write a program to manage the occupancy status of these suites for each occupancy update"
+    },
+    {
+      "file": "part-01.jsonl",
+      "row": 3751,
+      "qid": "3591",
+      "cnt": 52,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "problem description you are given a list of integers representing the ages of people in a community write a function to count the number of people in each age group where ages"
+    },
+    {
+      "file": "part-01.jsonl",
+      "row": 5833,
+      "qid": "3591",
+      "cnt": 6,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "given a 6 times6 2d array textbf arr 1 1 1 0 0 0 0 1 0 0 0 0 1 1 1 0 0 0 0 0 0 0 0 0"
+    },
+    {
+      "file": "part-01.jsonl",
+      "row": 6879,
+      "qid": "3591",
+      "cnt": 85,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "you are given a 2d list matrix of integers your task is to determine if the matrix is empty according to the following criteria all elements in the matrix must be zero"
+    },
+    {
+      "file": "part-01.jsonl",
+      "row": 7724,
+      "qid": "3591",
+      "cnt": 12,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "problem description in the mystical land of alphania two friends alex and jamie are playing a game with their unique strings each of their strings has a point value associated with its"
+    },
+    {
+      "file": "part-01.jsonl",
+      "row": 11659,
+      "qid": "3591",
+      "cnt": 4,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "we define the unfairness of a list array as the minimal difference between max x1 x2 xk and min x1 x2 xk for all possible combinations of k elements you can take"
+    },
+    {
+      "file": "part-02.jsonl",
+      "row": 3370,
+      "qid": "3591",
+      "cnt": 10,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "def count islands grid returns the number of islands in a 2d grid using depth first search dfs an island is surrounded by water and is formed by connecting adjacent lands horizontally"
+    },
+    {
+      "file": "part-02.jsonl",
+      "row": 7317,
+      "qid": "3591",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "given a list of words list of single letters might be repeating and score of every character return the maximum score of any valid set of words formed by using the given"
+    },
+    {
+      "file": "part-02.jsonl",
+      "row": 7477,
+      "qid": "3558",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "1 1 0 0 0 1 0 1 0 0 0 0 1 1 1 0",
+      "head": "task given a grid representing a map of 0 s and 1 s where 0 represents water and 1 represents land the goal is to find the size of the largest connected"
+    },
+    {
+      "file": "part-02.jsonl",
+      "row": 8045,
+      "qid": "3591",
+      "cnt": 17,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "problem description a number is called quasibinary if its decimal representation contains only the digits 0 or 1 for example numbers 0 1 101 and 110011 are quasibinary while numbers like 2"
+    },
+    {
+      "file": "part-03.jsonl",
+      "row": 374,
+      "qid": "3591",
+      "cnt": 4,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "we define the unfairness of a list array as the minimal difference between max x1 x2 xk and min x1 x2 xk for all possible combinations of k elements you can take"
+    },
+    {
+      "file": "part-03.jsonl",
+      "row": 496,
+      "qid": "abc370_e",
+      "cnt": 15,
+      "prose_cnt": 0,
+      "gram": "1 2 3 4 5 1 2 3 4 5 1 2 3 4 5 1",
+      "head": "you are given an array a consisting of n integers a 1 a 2 dots a n you want to split it into exactly k non empty non intersecting subsegments such that"
+    },
+    {
+      "file": "part-03.jsonl",
+      "row": 3988,
+      "qid": "abc370_e",
+      "cnt": 20,
+      "prose_cnt": 0,
+      "gram": "1 2 3 4 5 1 2 3 4 5 1 2 3 4 5 1",
+      "head": "i have a list of 5 items where each item is a list of integers the list looks like this 1 2 3 4 5 1 2 3 4 5 1 2"
+    }
+  ],
+  "manifest_sha256": "d6e75ca7694632391cd6148ea64c0249b562ac6e72c190447ed4b9200955c8a0",
+  "build_report_sha256": "66a9a4eef79c2d7d435eb2c738766d3ae67ff6423993261c53c8cd5e9db5bf79",
+  "packing_audit": {
+    "total_blocks": 190975,
+    "total_valid_tokens": 3108355996,
+    "total_supervised_tokens": 2664602642,
+    "supervised_ratio": 0.8572,
+    "min_block_width": 16384,
+    "max_block_width": 16384,
+    "max_docs_per_block_seen": 48,
+    "supervised_empty_thinking_blocks": 0,
+    "unsupervised_empty_thinking_blocks": 614168,
+    "nonempty_thinking_blocks": 683324,
+    "packed_sft_fingerprint": "abd7640cda89a72da3e0aeaa7f4f8f08f9bce6320a6782f74905b6a58ae63a2e"
+  },
+  "packed_sample_decode_audit": {
+    "checked_docs": 96,
+    "think_docs": 87,
+    "nothink_docs": 9,
+    "fn_docs": 30,
+    "stdio_docs": 53,
+    "double_eos_docs": 0,
+    "double_think_docs": 0,
+    "bad_tail_docs": 0
+  },
+  "shard_count": 32,
+  "shard_sha256": {
+    "part-00000.arrow": "0898365935d0a2370b62d47463bff335cd4fdb5302814051d34baf97d65bdde6",
+    "part-00001.arrow": "73646e41a25c68bbd534ded58bfc33faca58d8db40b10265964377ed261299d3",
+    "part-00002.arrow": "fe6caefac8c7b99f787afcdd1e71f1a9d77cd41ed020ae08791894687bb9a229",
+    "part-00003.arrow": "1a6dede4a6674e0a0053b337f7dc13f1f4537058ff2b2c2df2f287d426c1194b",
+    "part-00004.arrow": "030183296c6daea12c19b3f15a4c4c929c8aa74d54ba6382226b5b7b49d17747",
+    "part-00005.arrow": "c6548ffd22022a14c5c51bbb072d2a121558336a41ffce30312d7f7a30f39559",
+    "part-00006.arrow": "b45e30a3ae4346b9b0c17583e4270f490dcf65bedde83214a5c593d96512b1af",
+    "part-00007.arrow": "290f4ecbe2010081d105b456efb4b50a396f8cbc1317f96e0204684dc42bd4d2",
+    "part-00008.arrow": "8e98746a4683b9f46558f65d71e9365806c2b31e59f2128f43ed4aac6576ddc8",
+    "part-00009.arrow": "5332123e0dcb44a0d8543585f1c5f8bd1cb1cac42e6efcb587235b2db8e1595b",
+    "part-00010.arrow": "b695640928d83d6a0587d833954737f6442477075f2d6c5ef347c2f9cd624fd8",
+    "part-00011.arrow": "3c7adaf6f7e0de5aa3b0d9884b294e0657a4086da7c9f8a31f2f9292deb28faf",
+    "part-00012.arrow": "5ecfb3b5140356169f08abc42ac3f4d9edeb99c51e72afb12ecbfe8a45eacf5e",
+    "part-00013.arrow": "bf9e907822eb3cf6c34adb582a92b5be32cd5847c314028ea7aaed08aadb000a",
+    "part-00014.arrow": "c89d30743d9f5c231384d69e48ec5452c7028c5cb9fb0a7d12ee4a98060711a7",
+    "part-00015.arrow": "94f2c6aceccdbaff879ef7e1dd637547341e24fc121c85970a83fad10918edea",
+    "part-00016.arrow": "6f4b43211d68b92fea2f532efe15b23e697adcaea241637fb4a3ce9f1d862c86",
+    "part-00017.arrow": "fdce24ec61c0627c06f5653a5fa990312887f417cde0c2465f0b6b321bc323b6",
+    "part-00018.arrow": "58cc82e13848eb906f286be1162ec2bd8ec35fde90cff722a6c00f1bddc98bcc",
+    "part-00019.arrow": "a53807e59e34cb3c7151fed12e8d629faa5b89d80b332c765db5989f967d40ba",
+    "part-00020.arrow": "318f924e746fcee681ae3227cf7137056959a1e16d280673963956c55f8fa800",
+    "part-00021.arrow": "b9cbffcd1066b6c50347cea80e923e303f08c27f644ecc727c90c89fd053951f",
+    "part-00022.arrow": "536d7a6a838b180f16a680ef61de665cf0ce4d97220e2cff22d72f3fec85a6c5",
+    "part-00023.arrow": "539ed59d803aef30150ca1e7480e4dc9f153a8ce22e20bbc162c14ade20bb342",
+    "part-00024.arrow": "3119b4b592dcbcce50db0c49c499bf3d31d4dee47fdf960287a99ff1591c4072",
+    "part-00025.arrow": "ad29ef3dd3582a6d7bcd9f26016b1963e363b9a605da211397424bbdf395b02f",
+    "part-00026.arrow": "2176e2e46e84aff4bfab9f91d935be0527aa4333939f5a6da0620eca828f89ff",
+    "part-00027.arrow": "eaf4f9c3b8be898fd0fdff7396afda673c40df9fbcb6b5d78b8a9ba4f92f1409",
+    "part-00028.arrow": "b0429ec8a2c42a3392df8e4c35861c2f22f8fcaac4a8d0ce952ebf0b94f6db07",
+    "part-00029.arrow": "a7b13d91d4992f3117938509e8b3d6d7880ea8a877e8e2b35f445b8101d77fc0",
+    "part-00030.arrow": "c7cbee5ca7752a3511f8849f5e913c27bb7d09874386d7dcd95f5f68bb80818a",
+    "part-00031.arrow": "3a2764e399d0ad89dec16bbef24f7c284d50150041d7099991e00dfb6260904d"
+  },
+  "elapsed_s": 106.02,
+  "verdict": "PASS_ZERO_LEAKAGE"
+}
