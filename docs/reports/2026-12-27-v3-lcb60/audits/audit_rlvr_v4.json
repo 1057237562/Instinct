@@ -1,0 +1,36 @@
+{
+  "dataset": "instinctv3_rlvr_v4",
+  "lcbv6_tasks": 1055,
+  "code_train": {
+    "docs": 24316,
+    "exact_hits": 0,
+    "prefix_220char_hits": 0,
+    "prose_16gram_hits_ge2": 0,
+    "exact_ex": [],
+    "prefix_ex": [],
+    "prose_ex": [],
+    "sha256": "142c9ea9a925b1b22dd78ef6f67ed4a0435596f479eb76add13a950c6c8e988e"
+  },
+  "code_val_v4_hard": {
+    "docs": 200,
+    "exact_hits": 0,
+    "prefix_220char_hits": 0,
+    "prose_16gram_hits_ge2": 0,
+    "exact_ex": [],
+    "prefix_ex": [],
+    "prose_ex": [],
+    "sha256": "b1e187e21be19bea2f1f4d19a3988efc496ead08ea6bb802a5cde73aa9ce467c"
+  },
+  "code_val_verified": {
+    "docs": 103,
+    "exact_hits": 0,
+    "prefix_220char_hits": 0,
+    "prose_16gram_hits_ge2": 0,
+    "exact_ex": [],
+    "prefix_ex": [],
+    "prose_ex": [],
+    "sha256": "c9806f5820f03bbe4b2f84537bf8cdb652b0afac609d00e0a947d80b12b1808a"
+  },
+  "elapsed_s": 27.16,
+  "verdict": "PASS_ZERO_LEAKAGE"
+}
