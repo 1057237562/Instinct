@@ -1,0 +1,1002 @@
+{
+  "runs": {
+    "parent.direct": {
+      "solved": 36,
+      "hits": 36,
+      "code": 156,
+      "no_code": 19,
+      "all_empty": 19,
+      "batch": 64,
+      "closed": null,
+      "tokens": 120341,
+      "response_hash": "cdb8b88cae2d7784ba1fb5a034db64aeca93899de1060aa7311669361bacbedf",
+      "generation_hash": "5c8d078855071f24483e5f01546290b8a4218d13cd603ef3332e559661bc80fc",
+      "config_hash": "6d6f0aed08fe4ba22ded8bde82fb651c357e86fb31c771ef0ee01fb747e2cb0d",
+      "weights_hash": "ef705417867da50f623ab5be85353b4046e2ac8dcc89e9c72fd1d77b051b5a5e",
+      "seconds": 51.1951790000312,
+      "groups": {
+        "easy": {
+          "solved": 29,
+          "hits": 29,
+          "code": 43,
+          "no_code": 0,
+          "all_empty": 0
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "code": 64,
+          "no_code": 16,
+          "all_empty": 16
+        },
+        "medium": {
+          "solved": 7,
+          "hits": 7,
+          "code": 49,
+          "no_code": 3,
+          "all_empty": 3
+        },
+        "atcoder": {
+          "solved": 25,
+          "hits": 25,
+          "code": 96,
+          "no_code": 16,
+          "all_empty": 16
+        },
+        "leetcode": {
+          "solved": 11,
+          "hits": 11,
+          "code": 60,
+          "no_code": 3,
+          "all_empty": 3
+        }
+      },
+      "diagnostics": {
+        "mh_hits_over4096": 0,
+        "empty_tokens": 62909
+      },
+      "beyond16k_code": [],
+      "longest_pass": 343,
+      "median_pass": 149.5
+    },
+    "parent.g16": {
+      "solved": 35,
+      "hits": 35,
+      "code": 46,
+      "no_code": 129,
+      "all_empty": 129,
+      "batch": 48,
+      "closed": 46,
+      "tokens": 2156213,
+      "response_hash": "49e5a8b6c866761d8420fd0e3c3729d7568cbe114803c49750bbe954cecfeae8",
+      "generation_hash": "6011a9e7029c8c02db2cb7994ce7b145a4df938ed84bef719eed029aada93e81",
+      "config_hash": "6d6f0aed08fe4ba22ded8bde82fb651c357e86fb31c771ef0ee01fb747e2cb0d",
+      "weights_hash": "ef705417867da50f623ab5be85353b4046e2ac8dcc89e9c72fd1d77b051b5a5e",
+      "seconds": 1236.4448343999684,
+      "groups": {
+        "easy": {
+          "solved": 27,
+          "hits": 27,
+          "code": 32,
+          "no_code": 11,
+          "all_empty": 11
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 1,
+          "code": 3,
+          "no_code": 77,
+          "all_empty": 77
+        },
+        "medium": {
+          "solved": 7,
+          "hits": 7,
+          "code": 11,
+          "no_code": 41,
+          "all_empty": 41
+        },
+        "atcoder": {
+          "solved": 23,
+          "hits": 23,
+          "code": 27,
+          "no_code": 85,
+          "all_empty": 85
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "code": 19,
+          "no_code": 44,
+          "all_empty": 44
+        }
+      },
+      "diagnostics": {
+        "mh_hits_over4096": 5,
+        "empty_tokens": 2023773
+      },
+      "beyond16k_code": [],
+      "longest_pass": 9121,
+      "median_pass": 1153
+    },
+    "parent.g32": {
+      "solved": 29,
+      "hits": 29,
+      "code": 43,
+      "no_code": 132,
+      "all_empty": 132,
+      "batch": 16,
+      "closed": 43,
+      "tokens": 4377617,
+      "response_hash": "6af5c021b6229632c89713776db1913e9ec6b6067516d9b55ff546ebcf9d87be",
+      "generation_hash": "d5fe9689166aebbfbaadb141fc016af7a444b33ca932759ed1201081e88000e4",
+      "config_hash": "3b0d4d98fe8bdcb7d71f00fa63858113aa5e65fc9841e8ef1b0a7797b8b88351",
+      "weights_hash": "ef705417867da50f623ab5be85353b4046e2ac8dcc89e9c72fd1d77b051b5a5e",
+      "seconds": 4470.949086699984,
+      "groups": {
+        "easy": {
+          "solved": 26,
+          "hits": 26,
+          "code": 33,
+          "no_code": 10,
+          "all_empty": 10
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "code": 2,
+          "no_code": 78,
+          "all_empty": 78
+        },
+        "medium": {
+          "solved": 3,
+          "hits": 3,
+          "code": 8,
+          "no_code": 44,
+          "all_empty": 44
+        },
+        "atcoder": {
+          "solved": 18,
+          "hits": 18,
+          "code": 26,
+          "no_code": 86,
+          "all_empty": 86
+        },
+        "leetcode": {
+          "solved": 11,
+          "hits": 11,
+          "code": 17,
+          "no_code": 46,
+          "all_empty": 46
+        }
+      },
+      "diagnostics": {
+        "beyond16k": 133,
+        "empty_tokens": 4233705,
+        "mh_hits_over4096": 1
+      },
+      "beyond16k_code": [
+        [
+          "3784",
+          0,
+          30010,
+          "failed"
+        ]
+      ],
+      "longest_pass": 10951,
+      "median_pass": 971
+    },
+    "parent.s16": {
+      "solved": 50,
+      "hits": 179,
+      "code": 293,
+      "no_code": 582,
+      "all_empty": 85,
+      "batch": 32,
+      "closed": 297,
+      "tokens": 10516863,
+      "response_hash": "5f516c42452bd771ea4aef494186f5cd9ee9c9d070322a7c49c41f8eea7b1ae9",
+      "generation_hash": "4ed7a3fa82df187f8be215282becb3d2adfb02aecfc7c41b8cdfb58160ad8d3f",
+      "config_hash": "6d6f0aed08fe4ba22ded8bde82fb651c357e86fb31c771ef0ee01fb747e2cb0d",
+      "weights_hash": "ef705417867da50f623ab5be85353b4046e2ac8dcc89e9c72fd1d77b051b5a5e",
+      "seconds": 4971.189869099995,
+      "groups": {
+        "easy": {
+          "solved": 37,
+          "hits": 144,
+          "code": 185,
+          "no_code": 30,
+          "all_empty": 0
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 4,
+          "code": 29,
+          "no_code": 371,
+          "all_empty": 61
+        },
+        "medium": {
+          "solved": 12,
+          "hits": 31,
+          "code": 79,
+          "no_code": 181,
+          "all_empty": 24
+        },
+        "atcoder": {
+          "solved": 32,
+          "hits": 120,
+          "code": 180,
+          "no_code": 380,
+          "all_empty": 61
+        },
+        "leetcode": {
+          "solved": 18,
+          "hits": 59,
+          "code": 113,
+          "no_code": 202,
+          "all_empty": 24
+        }
+      },
+      "diagnostics": {
+        "empty_tokens": 9124103,
+        "caps_ratio_ge70": 54,
+        "closed_ge70": 0,
+        "tail512_below50": 4,
+        "tail512_below70": 7,
+        "mh_hits_over4096": 24,
+        "distinct_ge70": 38,
+        "ge70_tasks_no_code_all": 26
+      },
+      "beyond16k_code": [],
+      "longest_pass": 15573,
+      "median_pass": 1383,
+      "replay": {
+        "n": 875,
+        "changes": []
+      }
+    },
+    "p0330.direct": {
+      "solved": 33,
+      "hits": 33,
+      "code": 149,
+      "no_code": 26,
+      "all_empty": 26,
+      "batch": 64,
+      "closed": null,
+      "tokens": 136787,
+      "response_hash": "a9b6e406adf2e0451304c3e66398ea17a6d1b608d434f51995e4ed3b0e035ed2",
+      "generation_hash": "d2af01a17cca832898347a4e5949481d0bae92cb77749394c07e2e69b3208d4c",
+      "config_hash": "12ae8ae8304812bfbeeb0d86cc2d7d4c0d06dcb49bc809759fc99b47f16936d9",
+      "weights_hash": "a6eeac8c78130b20be764900bf6db1145c40c4625b0f2c3673dfd735254099f2",
+      "seconds": 48.7878483000095,
+      "groups": {
+        "easy": {
+          "solved": 28,
+          "hits": 28,
+          "code": 43,
+          "no_code": 0,
+          "all_empty": 0
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "code": 60,
+          "no_code": 20,
+          "all_empty": 20
+        },
+        "medium": {
+          "solved": 5,
+          "hits": 5,
+          "code": 46,
+          "no_code": 6,
+          "all_empty": 6
+        },
+        "atcoder": {
+          "solved": 19,
+          "hits": 19,
+          "code": 90,
+          "no_code": 22,
+          "all_empty": 22
+        },
+        "leetcode": {
+          "solved": 14,
+          "hits": 14,
+          "code": 59,
+          "no_code": 4,
+          "all_empty": 4
+        }
+      },
+      "diagnostics": {
+        "mh_hits_over4096": 0,
+        "empty_tokens": 85762
+      },
+      "beyond16k_code": [],
+      "longest_pass": 337,
+      "median_pass": 141,
+      "replay": {
+        "n": 175,
+        "changes": []
+      }
+    },
+    "p0330.g16": {
+      "solved": 32,
+      "hits": 32,
+      "code": 38,
+      "no_code": 137,
+      "all_empty": 137,
+      "batch": 32,
+      "closed": 38,
+      "tokens": 2230260,
+      "response_hash": "ac9078413843d897962ea257fd6070519535b6259cdeb717ba3b5cda71f2ce09",
+      "generation_hash": "3c305771a4c1c4ff7bf6b5fa4ca2c9299b956673a414d04b4032e83047f0b702",
+      "config_hash": "12ae8ae8304812bfbeeb0d86cc2d7d4c0d06dcb49bc809759fc99b47f16936d9",
+      "weights_hash": "a6eeac8c78130b20be764900bf6db1145c40c4625b0f2c3673dfd735254099f2",
+      "seconds": 1121.1359675999847,
+      "groups": {
+        "easy": {
+          "solved": 29,
+          "hits": 29,
+          "code": 33,
+          "no_code": 10,
+          "all_empty": 10
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "code": 0,
+          "no_code": 80,
+          "all_empty": 80
+        },
+        "medium": {
+          "solved": 3,
+          "hits": 3,
+          "code": 5,
+          "no_code": 47,
+          "all_empty": 47
+        },
+        "atcoder": {
+          "solved": 20,
+          "hits": 20,
+          "code": 24,
+          "no_code": 88,
+          "all_empty": 88
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "code": 14,
+          "no_code": 49,
+          "all_empty": 49
+        }
+      },
+      "diagnostics": {
+        "empty_tokens": 2149782,
+        "mh_hits_over4096": 2,
+        "caps_ratio_ge70": 2,
+        "closed_ge70": 0,
+        "tail512_below50": 0,
+        "tail512_below70": 1,
+        "distinct_ge70": 2,
+        "ge70_tasks_no_code_all": 2
+      },
+      "beyond16k_code": [],
+      "longest_pass": 8062,
+      "median_pass": 1070.0,
+      "replay": {
+        "n": 175,
+        "changes": []
+      }
+    },
+    "p0330.g32": {
+      "solved": 28,
+      "hits": 28,
+      "code": 38,
+      "no_code": 137,
+      "all_empty": 137,
+      "batch": 14,
+      "closed": 38,
+      "tokens": 4489841,
+      "response_hash": "8bfc8d646db88ada5ced0faa7559f10177c6e2fa63d0cd9c99b82e8bf2e032ae",
+      "generation_hash": "2eecf61d1bd5f19d371c990c20713e81ebc3bc32b9ed9ea7cb49dfe9e7937440",
+      "config_hash": "12ae8ae8304812bfbeeb0d86cc2d7d4c0d06dcb49bc809759fc99b47f16936d9",
+      "weights_hash": "a6eeac8c78130b20be764900bf6db1145c40c4625b0f2c3673dfd735254099f2",
+      "seconds": 4511.573071699997,
+      "groups": {
+        "easy": {
+          "solved": 27,
+          "hits": 27,
+          "code": 32,
+          "no_code": 11,
+          "all_empty": 11
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "code": 0,
+          "no_code": 80,
+          "all_empty": 80
+        },
+        "medium": {
+          "solved": 1,
+          "hits": 1,
+          "code": 6,
+          "no_code": 46,
+          "all_empty": 46
+        },
+        "atcoder": {
+          "solved": 16,
+          "hits": 16,
+          "code": 22,
+          "no_code": 90,
+          "all_empty": 90
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "code": 16,
+          "no_code": 47,
+          "all_empty": 47
+        }
+      },
+      "diagnostics": {
+        "beyond16k": 137,
+        "empty_tokens": 4393744,
+        "mh_hits_over4096": 1,
+        "distinct_ge70": 0,
+        "ge70_tasks_no_code_all": 0,
+        "caps_ratio_ge70": 0,
+        "tail512_below50": 0,
+        "tail512_below70": 0,
+        "closed_ge70": 0
+      },
+      "beyond16k_code": [],
+      "longest_pass": 5308,
+      "median_pass": 791.0,
+      "replay": {
+        "n": 175,
+        "changes": []
+      }
+    },
+    "p0330.s16": {
+      "solved": 49,
+      "hits": 180,
+      "code": 236,
+      "no_code": 639,
+      "all_empty": 108,
+      "batch": 32,
+      "closed": 240,
+      "tokens": 10889971,
+      "response_hash": "19d0362fb7fa7468073ee7c7b9fbed80d2b0af2a40df4134be3f4354fc3181ab",
+      "generation_hash": "0da9bb1f8e055d55b0d7f94971e64b7bdf37a82f0f070383b19a1f5ba1208e82",
+      "config_hash": "12ae8ae8304812bfbeeb0d86cc2d7d4c0d06dcb49bc809759fc99b47f16936d9",
+      "weights_hash": "a6eeac8c78130b20be764900bf6db1145c40c4625b0f2c3673dfd735254099f2",
+      "seconds": 5290.452069399995,
+      "groups": {
+        "easy": {
+          "solved": 35,
+          "hits": 142,
+          "code": 179,
+          "no_code": 36,
+          "all_empty": 1
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 1,
+          "code": 7,
+          "no_code": 393,
+          "all_empty": 74
+        },
+        "medium": {
+          "solved": 13,
+          "hits": 37,
+          "code": 50,
+          "no_code": 210,
+          "all_empty": 33
+        },
+        "atcoder": {
+          "solved": 32,
+          "hits": 119,
+          "code": 153,
+          "no_code": 407,
+          "all_empty": 72
+        },
+        "leetcode": {
+          "solved": 17,
+          "hits": 61,
+          "code": 83,
+          "no_code": 232,
+          "all_empty": 36
+        }
+      },
+      "diagnostics": {
+        "empty_tokens": 10022292,
+        "caps_ratio_ge70": 70,
+        "closed_ge70": 0,
+        "tail512_below50": 1,
+        "tail512_below70": 7,
+        "mh_hits_over4096": 27,
+        "distinct_ge70": 48,
+        "ge70_tasks_no_code_all": 43
+      },
+      "beyond16k_code": [],
+      "longest_pass": 14528,
+      "median_pass": 1571.0,
+      "replay": {
+        "n": 875,
+        "changes": []
+      }
+    },
+    "rlvr32.s16": {
+      "solved": 59,
+      "hits": 195,
+      "code": 515,
+      "no_code": 360,
+      "all_empty": 24,
+      "batch": 32,
+      "closed": 518,
+      "tokens": 7938969,
+      "response_hash": "2f8dcbf84c33118acf24974cb31f5ab7a527f0cac3fe4097e355b5a5fae1a5a4",
+      "generation_hash": "b1d7f0aa63a6ce4144cb0b1657073a5e209f800227fb9ec7199f6f7526e33a15",
+      "config_hash": "de3448ad75c9d93e6c0257e7155eaff8873109dec6dc08b7b8531f3ec4608b1a",
+      "weights_hash": "d263499a00111b4f8325a5c5559caf8eb951335ed524364588257f5e5a7af483",
+      "seconds": 3590.326890199969,
+      "groups": {
+        "easy": {
+          "solved": 40,
+          "hits": 149,
+          "code": 202,
+          "no_code": 13,
+          "all_empty": 0
+        },
+        "hard": {
+          "solved": 6,
+          "hits": 7,
+          "code": 146,
+          "no_code": 254,
+          "all_empty": 20
+        },
+        "medium": {
+          "solved": 13,
+          "hits": 39,
+          "code": 167,
+          "no_code": 93,
+          "all_empty": 4
+        },
+        "atcoder": {
+          "solved": 40,
+          "hits": 133,
+          "code": 293,
+          "no_code": 267,
+          "all_empty": 22
+        },
+        "leetcode": {
+          "solved": 19,
+          "hits": 62,
+          "code": 222,
+          "no_code": 93,
+          "all_empty": 2
+        }
+      },
+      "diagnostics": {
+        "mh_hits_over4096": 12,
+        "empty_tokens": 5635332
+      },
+      "beyond16k_code": [],
+      "longest_pass": 13211,
+      "median_pass": 606
+    }
+  },
+  "comparisons": {
+    "parent.direct to p0330.direct": {
+      "kept": 30,
+      "gains": [
+        "3705",
+        "3811",
+        "3832"
+      ],
+      "losses": [
+        "abc387_a",
+        "abc388_c",
+        "abc389_b",
+        "abc391_b",
+        "abc394_c",
+        "abc399_b"
+      ],
+      "exact_p": 0.5078125,
+      "new_from_empty": 0,
+      "lost_to_empty": 0,
+      "shared_hit_delta": 0
+    },
+    "parent.g16 to p0330.g16": {
+      "kept": 28,
+      "gains": [
+        "3709",
+        "3731",
+        "abc390_b",
+        "abc396_b"
+      ],
+      "losses": [
+        "3750",
+        "3773",
+        "abc388_b",
+        "abc388_c",
+        "abc393_d",
+        "abc395_c",
+        "abc398_c"
+      ],
+      "exact_p": 0.548828125,
+      "new_from_empty": 2,
+      "lost_to_empty": 6,
+      "shared_hit_delta": 0
+    },
+    "parent.g32 to p0330.g32": {
+      "kept": 23,
+      "gains": [
+        "3705",
+        "3709",
+        "abc392_a",
+        "abc396_b",
+        "abc399_b"
+      ],
+      "losses": [
+        "3768",
+        "abc387_b",
+        "abc390_b",
+        "abc398_c",
+        "abc399_c",
+        "abc400_b"
+      ],
+      "exact_p": 1,
+      "new_from_empty": 2,
+      "lost_to_empty": 2,
+      "shared_hit_delta": 0
+    },
+    "parent.s16 to p0330.s16": {
+      "kept": 46,
+      "gains": [
+        "3714",
+        "abc390_c",
+        "abc394_c"
+      ],
+      "losses": [
+        "3708",
+        "3773",
+        "abc396_c",
+        "abc396_d"
+      ],
+      "exact_p": 1,
+      "new_from_empty": 3,
+      "lost_to_empty": 1,
+      "shared_hit_delta": 3,
+      "ci95_pp_pass5_pass1_empty": [
+        [
+          -3.429,
+          2.286
+        ],
+        [
+          -1.6,
+          1.714
+        ],
+        [
+          3.886,
+          9.371
+        ]
+      ],
+      "changed": {
+        "3704": [
+          "easy",
+          2,
+          3,
+          1,
+          2
+        ],
+        "3705": [
+          "easy",
+          1,
+          3,
+          0,
+          0
+        ],
+        "3708": [
+          "easy",
+          1,
+          0,
+          3,
+          4
+        ],
+        "3714": [
+          "medium",
+          0,
+          1,
+          5,
+          4
+        ],
+        "3723": [
+          "easy",
+          1,
+          2,
+          1,
+          1
+        ],
+        "3753": [
+          "easy",
+          5,
+          4,
+          0,
+          0
+        ],
+        "3773": [
+          "easy",
+          1,
+          0,
+          1,
+          4
+        ],
+        "3785": [
+          "medium",
+          3,
+          2,
+          0,
+          2
+        ],
+        "3809": [
+          "medium",
+          4,
+          5,
+          0,
+          0
+        ],
+        "abc388_a": [
+          "easy",
+          5,
+          3,
+          0,
+          0
+        ],
+        "abc388_b": [
+          "easy",
+          4,
+          3,
+          1,
+          1
+        ],
+        "abc388_c": [
+          "medium",
+          3,
+          5,
+          2,
+          0
+        ],
+        "abc390_a": [
+          "easy",
+          4,
+          5,
+          0,
+          0
+        ],
+        "abc390_b": [
+          "easy",
+          2,
+          4,
+          2,
+          0
+        ],
+        "abc390_c": [
+          "medium",
+          0,
+          1,
+          5,
+          4
+        ],
+        "abc391_b": [
+          "easy",
+          4,
+          2,
+          0,
+          1
+        ],
+        "abc393_b": [
+          "easy",
+          2,
+          1,
+          2,
+          2
+        ],
+        "abc393_d": [
+          "hard",
+          4,
+          1,
+          1,
+          4
+        ],
+        "abc394_c": [
+          "medium",
+          0,
+          1,
+          5,
+          4
+        ],
+        "abc394_d": [
+          "medium",
+          1,
+          2,
+          2,
+          3
+        ],
+        "abc395_c": [
+          "medium",
+          3,
+          4,
+          1,
+          1
+        ],
+        "abc396_b": [
+          "easy",
+          2,
+          1,
+          0,
+          1
+        ],
+        "abc396_c": [
+          "medium",
+          2,
+          0,
+          1,
+          5
+        ],
+        "abc396_d": [
+          "medium",
+          1,
+          0,
+          1,
+          1
+        ],
+        "abc398_b": [
+          "medium",
+          2,
+          3,
+          1,
+          1
+        ],
+        "abc398_c": [
+          "medium",
+          3,
+          4,
+          0,
+          0
+        ],
+        "abc399_a": [
+          "easy",
+          4,
+          5,
+          1,
+          0
+        ],
+        "abc399_b": [
+          "easy",
+          4,
+          3,
+          0,
+          1
+        ],
+        "abc400_b": [
+          "easy",
+          3,
+          4,
+          2,
+          1
+        ]
+      }
+    },
+    "p0330.g16 to p0330.g32": {
+      "kept": 25,
+      "gains": [
+        "3736",
+        "abc392_a",
+        "abc399_b"
+      ],
+      "losses": [
+        "3768",
+        "abc387_b",
+        "abc390_a",
+        "abc390_b",
+        "abc397_c",
+        "abc399_c",
+        "abc400_b"
+      ],
+      "exact_p": 0.34375,
+      "new_from_empty": 2,
+      "lost_to_empty": 2,
+      "shared_hit_delta": 0
+    },
+    "rlvr32.s16 to p0330.s16": {
+      "kept": 46,
+      "gains": [
+        "3714",
+        "abc394_c",
+        "abc398_b"
+      ],
+      "losses": [
+        "3708",
+        "3760",
+        "3799",
+        "abc389_f",
+        "abc391_f",
+        "abc393_a",
+        "abc393_e",
+        "abc395_b",
+        "abc395_e",
+        "abc396_d",
+        "abc398_a",
+        "arc194_e",
+        "arc195_a"
+      ],
+      "exact_p": 0.021270751953125,
+      "new_from_empty": 0,
+      "lost_to_empty": 7,
+      "shared_hit_delta": -3
+    }
+  },
+  "method": "Paired percentile intervals over 175 task IDs with 5 draws kept together, 50000 resamples numpy default_rng seed 42, p0330 minus Stage 1 final. Changes give difficulty, parent hits, candidate hits, parent no-code, candidate no-code. Tail metric uses the last 512 normalized words of capped outputs with whole-output unique 5-gram ratio >=0.70.",
+  "checkpoint": {
+    "step": 15168,
+    "steps": 45963,
+    "processed_tokens": 481145241,
+    "supervised_tokens": 431226359,
+    "npz_sha256": "5022fee48a19c2c12b61247de900863edc89c7a335ff6e08159e8659e4fdca36",
+    "matched_tensors": 355
+  },
+  "sampled16k_any_code_cohorts": {
+    "both": {
+      "tasks": 60,
+      "parent": {
+        "code": 244,
+        "hits": 177,
+        "solved": 49
+      },
+      "p0330": {
+        "code": 229,
+        "hits": 177,
+        "solved": 46
+      }
+    },
+    "parent_only": {
+      "tasks": 30,
+      "parent": {
+        "code": 49,
+        "hits": 2,
+        "solved": 1
+      },
+      "p0330": {
+        "code": 0,
+        "hits": 0,
+        "solved": 0
+      }
+    },
+    "p0330_only": {
+      "tasks": 7,
+      "parent": {
+        "code": 0,
+        "hits": 0,
+        "solved": 0
+      },
+      "p0330": {
+        "code": 7,
+        "hits": 3,
+        "solved": 3
+      }
+    },
+    "neither": {
+      "tasks": 78,
+      "parent": {
+        "code": 0,
+        "hits": 0,
+        "solved": 0
+      },
+      "p0330": {
+        "code": 0,
+        "hits": 0,
+        "solved": 0
+      }
+    }
+  }
+}

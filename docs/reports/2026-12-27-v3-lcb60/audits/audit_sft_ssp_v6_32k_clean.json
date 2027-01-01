@@ -1,0 +1,196 @@
+{
+  "dataset": "instinctv3_sft_ssp_v6_32k_clean/native_packed_32k",
+  "lcbv6_reference": "D:\\AI\\Instinct\\eval\\livecodebench\\native_sft_longrope128k_step1568_release_v6\\dataset_direct",
+  "lcbv6_tasks": 1055,
+  "checked_docs": 436666,
+  "exact_hits": 0,
+  "prefix_220char_hits": 0,
+  "multi_16gram_raw_hits_ge4": 105,
+  "multi_16gram_non_degenerate_prose_hits_ge2": 0,
+  "exact_examples": [],
+  "prefix_examples": [],
+  "prose_hit_examples": [],
+  "raw_shingle_examples": [
+    {
+      "file": "part-00.jsonl",
+      "row": 184,
+      "qid": "abc370_e",
+      "cnt": 20,
+      "prose_cnt": 0,
+      "gram": "1 2 3 4 5 1 2 3 4 5 1 2 3 4 5 1",
+      "head": "i have a list of 5 items where each item is a list of integers the list looks like this 1 2 3 4 5 1 2 3 4 5 1 2"
+    },
+    {
+      "file": "part-00.jsonl",
+      "row": 3054,
+      "qid": "3591",
+      "cnt": 10,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "from typing import list def count unique safe paths n int m int grid list list int int determine the number of unique safe paths from the top left corner to the"
+    },
+    {
+      "file": "part-00.jsonl",
+      "row": 3263,
+      "qid": "3591",
+      "cnt": 117,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "problem description consider a language where words are constructed using lowercase english letters you are given a matrix of size 26x26 where the value at the ith row and jth column indicates"
+    },
+    {
+      "file": "part-00.jsonl",
+      "row": 4348,
+      "qid": "3591",
+      "cnt": 11,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "problem description prof m has now moved to a new world where the weight of each letter is not uniform but given as an input prof m will provide a word and"
+    },
+    {
+      "file": "part-01.jsonl",
+      "row": 1077,
+      "qid": "3591",
+      "cnt": 11,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "def draw rectangle m n top left bottom right draw a rectangle on the canvas parameters m int the number of rows in the canvas n int the number of columns in"
+    },
+    {
+      "file": "part-02.jsonl",
+      "row": 3882,
+      "qid": "3591",
+      "cnt": 102,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "problem description you are given an array of integers where each integer represents the age of a person in a group your task is to determine the frequency of each age in"
+    },
+    {
+      "file": "part-03.jsonl",
+      "row": 251,
+      "qid": "3591",
+      "cnt": 13,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "problem description given an integer n determine the number of unique full binary trees that can be formed with n leaf nodes in a full binary tree every node has either 0"
+    },
+    {
+      "file": "part-04.jsonl",
+      "row": 2934,
+      "qid": "3591",
+      "cnt": 6,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "from typing import list def sparse matrix multiply a list list int b list list int list list int multiply two given sparse matrices a and b and return the resultant matrix"
+    },
+    {
+      "file": "part-05.jsonl",
+      "row": 3758,
+      "qid": "3591",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "problem description you are given a 5 5 grid your task is to place a given number of ships and a single treasure such that the following conditions are satisfied the treasure"
+    },
+    {
+      "file": "part-06.jsonl",
+      "row": 3988,
+      "qid": "3591",
+      "cnt": 6,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "from typing import list def num islands grid list list str int returns the number of distinct islands in the given grid an island is defined as a maximal set of connected"
+    },
+    {
+      "file": "part-08.jsonl",
+      "row": 2059,
+      "qid": "3616",
+      "cnt": 4,
+      "prose_cnt": 0,
+      "gram": "0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0",
+      "head": "from typing import list def max area of island grid list list int int identify the maximum area of an island in the grid grid 0 0 1 0 0 0 0"
+    },
+    {
+      "file": "part-10.jsonl",
+      "row": 282,
+      "qid": "3591",
+      "cnt": 9,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "problem description given an integer m find the minimum number of cubes of any number that sums to m for example if m 8 m can be expressed as 2 2 2"
+    },
+    {
+      "file": "part-10.jsonl",
+      "row": 851,
+      "qid": "3591",
+      "cnt": 35,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "the kata your task is to transform an input nested list into an hypercube list which is a special kind of nested list where each level must have the very same size"
+    },
+    {
+      "file": "part-10.jsonl",
+      "row": 1270,
+      "qid": "3591",
+      "cnt": 4,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "problem description consider a rectangular grid where each cell has a positive integer value you need to find the sum of values in a specific sub grid defined by its top left"
+    },
+    {
+      "file": "part-10.jsonl",
+      "row": 3547,
+      "qid": "3591",
+      "cnt": 6,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "def count islands grid list list str int returns the number of islands in the given grid an island is surrounded by water and is formed by connecting adjacent land horizontally or"
+    }
+  ],
+  "manifest_sha256": "71fdbab3e9cbe6d02f05553593359cbb51b0a343e0fd21585bbf46a5a800e219",
+  "build_report_sha256": "408ca854ad605e4ea604587138738e42b4158f108455c6b7c449978ef0db2ffe",
+  "packing_audit": {
+    "total_blocks": 45963,
+    "total_valid_tokens": 1458741566,
+    "total_supervised_tokens": 1307752103,
+    "supervised_ratio": 0.8964933429476294,
+    "min_block_width": 32768,
+    "max_block_width": 32768,
+    "max_docs_per_block_seen": 48,
+    "supervised_empty_thinking_blocks": 0,
+    "unsupervised_empty_thinking_blocks": 245890,
+    "answer_supervised_after_empty_think": 245890,
+    "nonempty_thinking_blocks": 216321
+  },
+  "packed_sample_decode_audit": {
+    "checked_docs": 253,
+    "think_docs": 179,
+    "nothink_docs": 74,
+    "fn_docs": 61,
+    "stdio_docs": 120,
+    "double_eos_docs": 0,
+    "double_think_docs": 0,
+    "bad_tail_docs": 0
+  },
+  "shard_count": 16,
+  "shard_sha256": {
+    "part-00000.arrow": "666581363bf383f6e77f741383b9ec974cfa379fed5464d7d29559a320c288c4",
+    "part-00001.arrow": "f6baadcdaa47496b53dbc4679ead2cb5e722b1d952ee3fd018806de8a50d0f5b",
+    "part-00002.arrow": "6c83c567c4d5d9e5cf43f33c5bb0756f532814c7d65a0441d15ff48f978f30d7",
+    "part-00003.arrow": "34ffa12d6a1a483456f5c065b0bbcf0726c2e3f67fa8ae3145fdb129eb2ee4fd",
+    "part-00004.arrow": "9bf36964d69d97026509d355e2d28485240e9c0caae2be2c6aa3d97ce4347fe9",
+    "part-00005.arrow": "ae290a5fb9460c0e6ac19cf98f3bda2e9b3f2a2c6b70da86e84ea9a6327333d2",
+    "part-00006.arrow": "ced41012458fd948931cd25be5c6eaec77d062884ab8196beb29c12a31b28c1f",
+    "part-00007.arrow": "e4c8736aa1a165b3c6b591b39cce174a357ac06b9448924194de2142c02ea332",
+    "part-00008.arrow": "21bae6b7a1b1deb7748c4318fc1a3ab6a203c5ade61623f46230c3c33e66191e",
+    "part-00009.arrow": "ff6ecad3dfb459e8068d72363f24aa022dd821e002d6bc4e21e128534f5cfdef",
+    "part-00010.arrow": "4f998e700c1c86a4f1f6b247e4bd4ba29aee9cb4583c4b2db6c7337ee0e622b7",
+    "part-00011.arrow": "4566dfcd0f059a01304259dc3b25dc5e3d028a99915660c9e3aaf6fec52beb27",
+    "part-00012.arrow": "987f4bb18d89a25bd151905fd86ae3ee8729fe10d4d2a147ce630cb8dbf05353",
+    "part-00013.arrow": "b261a184ddc20b4ac548a847b1bedcb31762fd57ceafa58d3eaba22a12ea369b",
+    "part-00014.arrow": "67847a0e129cd6d77907d7b4fb372ffbf286cd6458babcaa06ff05f9eb84ec2b",
+    "part-00015.arrow": "98abcdc7de0d06713debde3ffa0ff5350e8e008b1d90621710e5c3624ac49f73"
+  },
+  "elapsed_s": 130.97,
+  "verdict": "PASS_ZERO_LEAKAGE"
+}

@@ -1,0 +1,47 @@
+# Does SSP RLVR shorten useful reasoning?
+
+30 December 2026 · Instinct V3 dense 1.038B · [Measurements and CPU reward examples](diagnostics.json) · [Campaign SOP](../2026-12-29-ssp-stage1-to-rlvr/SOP.md)
+
+**Keep s32 as the coverage reference and s16 as the single-draw reference for this branch.** Shortening is measurable even on the same problems. The first 32 steps gained nine solved tasks over Stage 1 final. From s32 to s48, the model emitted more code but solved fewer tasks. This is the point where the data supports concern about overcompression. The checkpoint series cannot isolate one cause or establish that restoring longer text will improve scores.
+
+## Matched measurement
+
+All rows use local RTX 5070 Ti, BF16, paged MXFP8 KV, batch 32, latest175, thinking at 16K, T=0.6, top-p 0.95, seed 42, five draws. All 875 sample slots per run were present. Response and generation digests matched. Retokenized the text preceding the first closing think tag and the extracted program separately using model_v3. Lengths below are medians among verified passes. The older completion length also counted final code and markup.
+
+| Run | Thought | Code | Medium/Hard thought | M/H passes with >4,096 thought tokens | Pass@1 hits | Pass@5 | Hard | No code | Timeout |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Stage 1 final | 1,238 | 108 | 6,477 | 24/35 | 179 | 50 | 1 | 582 | 2 |
+| s16 | 1,217 | 122 | 3,306 | 14/45 | 203 | 54 | 1 | 485 | 3 |
+| s32 | 469 | 119 | 2,200 | 11/46 | 195 | 59 | 6 | 360 | 10 |
+| s48 | 296 | 115 | 1,390 | 8/44 | 190 | 55 | 4 | 302 | 20 |
+| Medium/Hard branch s16 from s32 | 356 | 125 | 2,043 | 5/37 | 192 | 53 | 2 | 354 | 15 |
+| Stage 2 p0330 from Stage 1 | 1,434 | 117 | 6,347 | 26/38 | 180 | 49 | 1 | 639 | 0 |
+
+For each shared solve, compare the median thought length of its successful draws. From Stage 1 to s32, 44/47 shortened, including 11/11 Medium or Hard. From s32 to s48, 40/50 shortened, including 12/13 Medium or Hard. The median paired Medium/Hard ratio was 0.581 in that last comparison. Four of s32's six Hard wins disappeared and two new ones appeared. Three of the nine total lost tasks had only long passing thoughts at s32. Two losses had a timeout at s48. Timeout and length correlations cannot establish why an individual answer failed.
+
+In the training logs, mean per-step entropy was 0.380, 0.262 and 0.186 over steps 1–16, 17–32 and 33–48. The low-entropy temperature override was active on 0, 4 and 13 steps respectively. Across the same windows, the median reasoning length of saved thinking passes fell from 1,487 to 965 to 276. These records include all-pass groups and exclude failures. They are a biased sample of the optimizer inputs.
+
+## Mechanisms and fixes
+
+1. **The original recipe actively prefers shorter passes.** The archived launcher sets `pass_len_bonus=0.15`, `length_norm_pos=1`, `overlong_penalty=0.12` and `overlong_buffer_frac=0.15`. With a 12,288-token generation budget the soft penalty starts above 10,445. Only 44/2,753 saved thinking passes in the proxy groups below were in this zone. In contrast, length ranking was eligible in roughly 334/472 groups. Test the bonus and normalization first.
+2. **Local fix for bonus extrapolation.** [The reward builder](../../../trainer/train_code_rlvr.py#L472) set its min and max using passes with unique five-gram ratio ≥0.68, then used that range for passes down to 0.50. With eligible lengths 800 and 1,100, an 8,000-token pass scoring 0.63 received a length adjustment of −3.525 instead of zero. The strict correctness gate removed the negative-advantage pass from the update. The local fix restricts the bonus to the population defining the range. A CPU reproduction restores the long pass and preserves ranking for eligible passes.
+3. **Local fix for masking.** When all remaining attempts passed after masking a capped failure, the original skip check had already run. The short pass could receive a positive update based on length alone. [The second check](../../../trainer/train_code_rlvr.py#L525) honors `skip_all_pass` after masking. It retains raw pass-rate reporting and preserves explicit opt-out. The sampler still counts mixed groups before masking. Track the number that actually contribute updates separately.
+4. **An intentional preference remains even after both fixes.** In a synthetic group with ten 1,000-token passes, one 8,000-token pass and one failure, the old bonus still excludes the long pass under strict gating. With both positive length settings off and the soft penalty at zero, all 11 passes receive the same per-token advantage. A separate 1,000 vs 8,000 pair with ten failures gives 2.369 vs 0.725 per token under the original recipe. The longer sequence still has more total weighted tokens. These are pre-minibatch coefficients, not measured gradient norms.
+5. **Length and difficulty are entangled.** [The trainer](../../../trainer/train_code_rlvr.py#L463) skips all-fail groups. Rare successes therefore matter. Training could generate at most 12,288 tokens inside 14,336 total, while seven matched Stage 1 passes exceeded that budget. Repeated long failures can also penalize the full prefix. Negative length normalization was already enabled on both runs. Keep it explicit. The negative mass cap applies before four [minibatch updates](../../../trainer/train_code_rlvr.py#L1028), so it does not guarantee the same balance within each update.
+6. **Check what is logged.** The [judge reward](../../../scripts/wasi_lcb_judge.py#L295) feeds the logged mean reward. DAPO rebuilds the optimization reward from the verdict and repetition score. Rising logged reward is insufficient evidence that correct long strategies are being reinforced.
+
+Historical bonus estimates group saved passes by step, problem ID and thinking mode, exclude groups with ≥12 saved passes, and retokenize stored reasoning and fenced answers without template overhead. There were 89 apparent out-of-range adjustments, including five below −1. These are estimates. The log omits rejected attempts, exact completion IDs, some low-diversity passes and wave IDs. It cannot reveal the exact historical count of suppressed gradients. The local and remote reward-builder and optimizer-loop functions matched structurally before the local fixes. The complete source trees differ.
+
+## Next experiment
+
+Do not extend s48 or try to recover depth from the already compressed MH branch as the primary experiment. Keep Stage 2 SFT and its promotion criteria unchanged. Before any new RLVR run, review and deploy the two fixes separately from unrelated local optimizer changes. Confirm the remote trainer version and fresh output paths.
+
+- Start a controlled comparison from the **same pre-RLVR weights**. For a 16K diagnosis use Stage 1 final. For a qualified 32K pilot use the selected Stage 2 winner under [§3.3](../2026-12-29-ssp-stage1-to-rlvr/SOP.md#33-stage-2-evaluation--promotion-gate). Keep the same initialization, optimizer, rollout limits, problem order, group size, seeds, data, LR schedule and update budget. Use a fixed manifest of training problems or disable adaptive selection for both arms. A seed alone cannot guarantee identical problems with outcome-dependent sampling.
+- **A** uses the corrected implementation with the original shaping flags. **B** uses `--pass_len_bonus 0 --length_norm_pos 0 --overlong_penalty 0`. Keep `--strict_pass_gate 1 --skip_all_pass 1 --per_problem_norm 1 --mask_truncated_nonloop 1 --length_norm_neg 1` in both. Fix the same negative ratio in both arms. This tests the length settings as a bundle. If GPU time allows only one arm, start B and label any historical comparison observational.
+- Save at steps 8 and 16, then review before extending. Preserve the learning-rate horizon in both arms. Use the same latest175 direct and thinking greedy probes and matched pass@5. Log median successful thought and code lengths separately, paired M/H length ratios, M/H task coverage, per-task gains and losses, no-code, timeouts, entropy, and the number of mixed groups surviving masks. Use independent training or development data for sampling. Never replay benchmark answers into training.
+- Flag possible overcompression if shared M/H median thought ratio drops below 0.70 versus the prior accepted checkpoint **and** M/H coverage or pass@5 declines. Inspect lost tasks, repeat marginal comparisons at seed 43, and use the SOP's save-and-pause safeguards. Keep efficient short solutions when coverage is stable or improving. Avoid a minimum token reward, which would reward looping.
+- If B still compresses with task loss, next isolate the update itself. Compare four shuffled minibatches against a single accumulated update at matched rollout and optimizer budgets. Separately test masking the repeated tail's prefix from negative loss while retaining the penalty on the loop. Do not change the data mixture and objective simultaneously.
+
+## Verification
+
+[Three new CPU regression cases](../../../tests/test_rlvr_eval_optimizations.py#L641) failed before the patch and passed after. The complete focused test file finished with 32 passes and one CUDA skip. A Windows workspace lock prevented normal root discovery, so pytest ran from the tests directory with an explicit repository import finder. No GPU experiment or remote code change was made. The fixes remove two known biases. Their benchmark impact remains unmeasured.

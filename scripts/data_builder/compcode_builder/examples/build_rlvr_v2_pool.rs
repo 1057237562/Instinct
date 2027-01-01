@@ -46,6 +46,9 @@ const LCB_FMT_STDIO: &str = "Read the inputs from stdin solve the problem and wr
 
 #[derive(Parser, Debug)]
 struct Args {
+    /// Extract only APPS evaluation candidates. No training outputs are written.
+    #[arg(long)]
+    apps_eval_source: Option<PathBuf>,
     #[arg(long, default_value = "D:/AI/Instinct")]
     root: PathBuf,
     #[arg(long, default_value = "D:/AI/Instinct/dataset/instinctv3_rlvr_v2")]
@@ -1256,6 +1259,19 @@ fn main() -> Result<()> {
     println!("[rlvr-v2] holdout self-test PASSED: {}/{} ({:.2}s)", passed, total, t0.elapsed().as_secs_f64());
 
     let val_idx = ValIndex::from_file(&args.rlvr_val)?;
+    if let Some(path) = args.apps_eval_source.as_deref() {
+        let (rows, stats) = collect_apps(path, &decontam, &val_idx, args.max_tests, args.max_test_bytes)?;
+        fs::create_dir_all(&args.out_dir)?;
+        let mut writer = BufWriter::new(File::create_new(args.out_dir.join("apps_candidates.jsonl"))?);
+        for mut row in rows {
+            row.id = format!("apps_eval_{}", row.id);
+            serde_json::to_writer(&mut writer, &row)?;
+            writeln!(writer)?;
+        }
+        writer.flush()?;
+        println!("APPS evaluation candidates: {stats:?}");
+        return Ok(());
+    }
     println!("[rlvr-v2] loaded RLVR val index ({} exact, {} 13-grams)", val_idx.exact.len(), val_idx.gram13.len());
 
     let (lc_rows, lc_st) = collect_leetcode(&args.root.join("dataset/v3_rlvr_sources/leetcode_dataset/LeetCodeDataset-train.jsonl"), &decontam, &val_idx)?;

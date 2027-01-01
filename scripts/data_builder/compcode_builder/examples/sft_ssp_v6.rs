@@ -105,6 +105,15 @@ struct Args {
     /// Optional comma-separated hex payload-hash files to deprioritize (seen_tier=1; e.g. Stage 1 hashes during Stage 2)
     #[arg(long, default_value = "")]
     prefer_unseen_hashes: String,
+    /// Optional prior stage provenance directory (part-*.jsonl with problem_hash) to enforce a cross-stage per-problem cap
+    #[arg(long, default_value = "")]
+    prior_provenance_dir: String,
+    /// Global per-problem cap across lanes (and across prior stages when --prior-provenance-dir is set)
+    #[arg(long, default_value_t = 10)]
+    global_max_per_prob: usize,
+    /// Optional comma-separated extra validation/holdout JSONL paths to exclude alongside --rlvr-val
+    #[arg(long, default_value = "")]
+    extra_val_files: String,
     #[arg(long, default_value_t = 24)]
     threads: usize,
     #[arg(long, default_value_t = 20261228)]
@@ -118,6 +127,9 @@ struct Args {
     skip_ast: bool,
     #[arg(long, default_value_t = false)]
     dry_run: bool,
+    /// Export source-attested candidates for sft_ssp_v7, without lane sampling.
+    #[arg(long)]
+    repair_pool: bool,
 }
 
 static TOKENIZER_BYTES: OnceLock<Vec<u8>> = OnceLock::new();
@@ -681,34 +693,37 @@ fn strip_io_boilerplate(text: &str) -> &str {
 }
 
 impl RlvrValIndex {
-    fn from_file(path: &Path) -> Result<Self> {
+    fn from_files(paths: &[PathBuf]) -> Result<Self> {
         let mut exact = HashSet::new();
+        let mut seen_cores = HashSet::new();
         let mut df: HashMap<u64, usize> = HashMap::new();
-        if !path.is_file() {
-            return Ok(Self { exact, ng13: HashSet::new() });
-        }
-        for line in BufReader::new(File::open(path)?).lines() {
-            let line = line?;
-            if line.trim().is_empty() {
+        for path in paths {
+            if !path.is_file() {
                 continue;
             }
-            if let Ok(v) = serde_json::from_str::<Value>(&line) {
-                for key in ["prompt", "user_prompt", "question", "question_content", "text"] {
-                    if let Some(raw_s) = v.get(key).and_then(|x| x.as_str()) {
-                        let s = strip_lcb_wrapper(raw_s);
-                        let fw_full = FlatWords::from_text(s);
-                        if fw_full.len() >= 6 {
-                            exact.insert(fw_full.hash_range(0, fw_full.len()));
-                        }
-                        let core = strip_io_boilerplate(s);
-                        let fw = FlatWords::from_text(core);
-                        if fw.len() >= 13 {
-                            let mut doc_grams: HashSet<u64> = HashSet::new();
-                            for i in 0..=fw.len() - 13 {
-                                doc_grams.insert(fw.hash_range(i, i + 13));
+            for line in BufReader::new(File::open(path)?).lines() {
+                let line = line?;
+                if line.trim().is_empty() {
+                    continue;
+                }
+                if let Ok(v) = serde_json::from_str::<Value>(&line) {
+                    for key in ["prompt", "user_prompt", "question", "question_content", "text"] {
+                        if let Some(raw_s) = v.get(key).and_then(|x| x.as_str()) {
+                            let s = strip_lcb_wrapper(raw_s);
+                            let fw_full = FlatWords::from_text(s);
+                            if fw_full.len() >= 6 {
+                                exact.insert(fw_full.hash_range(0, fw_full.len()));
                             }
-                            for g in doc_grams {
-                                *df.entry(g).or_insert(0) += 1;
+                            let core = strip_io_boilerplate(s);
+                            let fw = FlatWords::from_text(core);
+                            if fw.len() >= 13 && seen_cores.insert(fw.hash_range(0, fw.len())) {
+                                let mut doc_grams: HashSet<u64> = HashSet::new();
+                                for i in 0..=fw.len() - 13 {
+                                    doc_grams.insert(fw.hash_range(i, i + 13));
+                                }
+                                for g in doc_grams {
+                                    *df.entry(g).or_insert(0) += 1;
+                                }
                             }
                         }
                     }
@@ -976,6 +991,10 @@ fn process_think_compcode_candidate(
         bump("heavy_indent_bloat");
         return None;
     }
+    if rc.chars().filter(|&c| ('\u{0400}'..='\u{04FF}').contains(&c)).count() >= 20 {
+        bump("cyrillic_cot");
+        return None;
+    }
     let hx = hesit_x100(&rc);
     if hx > max_hesit {
         bump("hesit_gt_cap");
@@ -1070,6 +1089,7 @@ fn process_think_compcode_candidate(
 /// - `synthetic_sft`: execution-verified by rStar-Coder suite; decontaminates BOTH `question` AND `seed_question`!
 fn scan_rstar_coder(
     dir: &Path,
+    repair_pool: bool,
     stage_is_32k: bool,
     seed: u64,
     decontam: &V3DecontamIndex,
@@ -1086,10 +1106,12 @@ fn scan_rstar_coder(
         files.push((true, p));
     }
     for p in list_files_with_ext(&dir.join("synthetic_sft"), "parquet") {
-        files.push((false, p));
+        if !repair_pool {
+            files.push((false, p));
+        }
     }
     eprintln!(
-        "[ssp-v6] scanning rStar-Coder ({} parquet shards: seed_sft is_passed==true + synthetic_sft)...",
+        "[ssp-v6] scanning rStar-Coder ({} parquet shards, repair={repair_pool})...",
         files.len()
     );
     let scanned = AtomicUsize::new(0);
@@ -1169,6 +1191,19 @@ fn scan_rstar_coder(
                         let raw_rc = raw_rc.strip_prefix("<think>").unwrap_or(raw_rc);
                         let raw_ans = strip_answer_tags(&raw_a[close_idx + "</think>".len()..]);
                         let starter = sc_col.and_then(|c| str_val(c.as_ref(), row)).filter(|s| !s.trim().is_empty());
+                        if repair_pool {
+                            let verified = batch.column_by_name("verified")
+                                .and_then(|a| a.as_any().downcast_ref::<BooleanArray>())
+                                .is_some_and(|a| !a.is_null(row) && a.value(row));
+                            let expected = batch.column_by_name("code")
+                                .and_then(|a| str_val(a.as_ref(), row)).unwrap_or("").trim();
+                            let (blocks, _) = extract_fenced_blocks_with_lang(&raw_ans);
+                            if !verified || expected.is_empty() ||
+                                !blocks.last().is_some_and(|(_, code)| code.trim() == expected) {
+                                bump("missing_attestation_or_code_mismatch");
+                                continue;
+                            }
+                        }
 
                         if let Some(it) = process_think_compcode_candidate(
                             raw_u,
@@ -1179,8 +1214,8 @@ fn scan_rstar_coder(
                             "rstar:seed_passed".into(),
                             5,
                             0,
-                            215,
-                            18,
+                            if repair_pool { u32::MAX } else { 215 },
+                            if repair_pool { usize::MAX } else { 18 },
                             stage_is_32k,
                             seed ^ 0x57a4_5eed,
                             decontam,
@@ -2767,8 +2802,9 @@ fn select_all(
     by_lane: &HashMap<String, Vec<&Item>>,
     rules: &[Rule],
     global_max_per_prob: usize,
+    prior_global_pc: &HashMap<u64, usize>,
 ) -> (Vec<Item>, serde_json::Map<String, Value>) {
-    let mut global_pc: HashMap<u64, usize> = HashMap::new();
+    let mut global_pc: HashMap<u64, usize> = prior_global_pc.clone();
     let mut used_pay: HashSet<u64> = HashSet::new();
     let mut selected: Vec<Item> = Vec::new();
     let mut report = serde_json::Map::new();
@@ -2875,6 +2911,37 @@ fn select_all(
     (selected, report)
 }
 
+fn load_prior_problem_counts(prov_dir: &str) -> Result<HashMap<u64, usize>> {
+    let mut counts: HashMap<u64, usize> = HashMap::new();
+    let trimmed = prov_dir.trim();
+    if trimmed.is_empty() {
+        return Ok(counts);
+    }
+    let dir = Path::new(trimmed);
+    anyhow::ensure!(dir.is_dir(), "prior provenance dir not found: {}", dir.display());
+    let files = list_files_with_ext(dir, "jsonl");
+    for p in files {
+        for line in BufReader::new(File::open(&p)?).lines() {
+            let line = line?;
+            if line.trim().is_empty() {
+                continue;
+            }
+            if let Ok(v) = serde_json::from_str::<Value>(&line) {
+                let lane = v.get("lane").and_then(|x| x.as_str()).unwrap_or("");
+                if !lane.starts_with("compcode_") && lane != "onpolicy_verified_rlvr_sdpo" {
+                    continue;
+                }
+                if let Some(ph_str) = v.get("problem_hash").and_then(|x| x.as_str()) {
+                    if let Ok(ph) = u64::from_str_radix(ph_str.trim(), 16) {
+                        *counts.entry(ph).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+    }
+    Ok(counts)
+}
+
 fn load_hash_files(csv_paths: &str) -> Result<HashSet<u64>> {
     let mut set = HashSet::new();
     for raw in csv_paths.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
@@ -2897,6 +2964,11 @@ fn main() -> Result<()> {
     let stage = args.stage.to_lowercase();
     anyhow::ensure!(stage == "16k" || stage == "32k", "--stage must be '16k' or '32k', got {}", stage);
     let stage_is_32k = stage == "32k";
+    if args.repair_pool {
+        anyhow::ensure!(stage_is_32k && !args.skip_ast && args.out_dir.is_some(),
+            "repair pool needs --stage 32k, AST checks and a new --out-dir");
+        fs::create_dir(args.out_dir.as_ref().unwrap())?;
+    }
     let out_dir = args.out_dir.unwrap_or_else(|| {
         args.root.join(format!("dataset/instinctv3_sft_ssp_v6_{stage}"))
     });
@@ -2911,13 +2983,32 @@ fn main() -> Result<()> {
     let (h_tot, h_det, _) = decontam.self_test(&args.holdouts)?;
     eprintln!("[ssp-v6:{stage}] holdouts self-test: {}/{}", h_det, h_tot);
     anyhow::ensure!(h_tot > 0 && h_det == h_tot, "holdout self-test failed");
-    let rlvr_val = RlvrValIndex::from_file(&args.rlvr_val)?;
+    let mut val_paths: Vec<PathBuf> = vec![args.rlvr_val.clone()];
+    for extra in args.extra_val_files.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        val_paths.push(PathBuf::from(extra));
+    }
+    let rlvr_val = RlvrValIndex::from_files(&val_paths)?;
+    eprintln!(
+        "[ssp-v6:{stage}] loaded {} val exclusion file(s) ({} exact, {} unique 13-grams)",
+        val_paths.len(),
+        rlvr_val.exact.len(),
+        rlvr_val.ng13.len()
+    );
+    let prior_global_pc = load_prior_problem_counts(&args.prior_provenance_dir)?;
+    if !prior_global_pc.is_empty() {
+        eprintln!(
+            "[ssp-v6:{stage}] loaded prior stage problem counts: {} unique problems (cross-stage global cap={})",
+            prior_global_pc.len(),
+            args.global_max_per_prob
+        );
+    }
     let id_filter = IdentityFilter::new();
 
     let tmp_dir = args.root.join("tmp");
     fs::create_dir_all(&tmp_dir)?;
-    let pay_spill_path = tmp_dir.join(format!("ssp_v6_{stage}_payloads.bin"));
-    let ast_spill_path = tmp_dir.join(format!("ssp_v6_{stage}_ast_in.jsonl"));
+    let scratch = if args.repair_pool { format!("pool_{}", std::process::id()) } else { stage.clone() };
+    let pay_spill_path = tmp_dir.join(format!("ssp_v6_{scratch}_payloads.bin"));
+    let ast_spill_path = tmp_dir.join(format!("ssp_v6_{scratch}_ast_in.jsonl"));
     let spill = SpillStore::new(&pay_spill_path, &ast_spill_path)?;
 
     let mut all_items: Vec<Item> = Vec::new();
@@ -2925,7 +3016,8 @@ fn main() -> Result<()> {
 
     // 1. rStar-Coder (seed_sft is_passed==true + synthetic_sft)
     let (rs_items, rs_drops) = scan_rstar_coder(
-        &args.rstar_coder_dir, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
+        &args.rstar_coder_dir, args.repair_pool,
+        stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
     )?;
     all_items.extend(rs_items);
     drop_report.insert("rstar_coder".into(), json!(rs_drops));
@@ -2937,67 +3029,69 @@ fn main() -> Result<()> {
     all_items.extend(s2_items);
     drop_report.insert("synthetic_2_sft_verified".into(), json!(s2_drops));
 
-    // 3. OpenCodeReasoning-2 Python raw parquet has redacted '-' questions (joined OCR2 rows already enter via UltraData & Nemotron-Cascade)
-    let _ = &args.ocr2_dir;
-    let _ = scan_ocr2_python;
+    if !args.repair_pool {
+        // 3. OpenCodeReasoning-2 Python raw parquet has redacted '-' questions (joined OCR2 rows already enter via UltraData & Nemotron-Cascade)
+        let _ = &args.ocr2_dir;
+        let _ = scan_ocr2_python;
 
-    // 4. Nemotron-Cascade-SFT-Stage-2/code (DeepSeek-R1-0528)
-    let (r1_items, r1_drops) = scan_nemotron_cascade_sft2(
-        &args.nemotron_sft2_dir, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
-    )?;
-    all_items.extend(r1_items);
-    drop_report.insert("nemotron_r1_0528_code".into(), json!(r1_drops));
+        // 4. Nemotron-Cascade-SFT-Stage-2/code (DeepSeek-R1-0528)
+        let (r1_items, r1_drops) = scan_nemotron_cascade_sft2(
+            &args.nemotron_sft2_dir, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
+        )?;
+        all_items.extend(r1_items);
+        drop_report.insert("nemotron_r1_0528_code".into(), json!(r1_drops));
 
-    // 5. open-r1/codeforces-cots
-    let (cf_items, cf_drops) = scan_codeforces_cots(
-        &args.codeforces_cots_dir, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
-    )?;
-    all_items.extend(cf_items);
-    drop_report.insert("codeforces_cots".into(), json!(cf_drops));
+        // 5. open-r1/codeforces-cots
+        let (cf_items, cf_drops) = scan_codeforces_cots(
+            &args.codeforces_cots_dir, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
+        )?;
+        all_items.extend(cf_items);
+        drop_report.insert("codeforces_cots".into(), json!(cf_drops));
 
-    // 6. AM-Thinking-v1-Distilled/code.jsonl
-    let (am_items, am_drops) = scan_am_thinking_code(
-        &args.am_thinking, 48, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
-    )?;
-    all_items.extend(am_items);
-    drop_report.insert("am_thinking_code".into(), json!(am_drops));
+        // 6. AM-Thinking-v1-Distilled/code.jsonl
+        let (am_items, am_drops) = scan_am_thinking_code(
+            &args.am_thinking, 48, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
+        )?;
+        all_items.extend(am_items);
+        drop_report.insert("am_thinking_code".into(), json!(am_drops));
 
-    // 7a. UltraData-SFT-2605 think/Code
-    let ud_th_dir = args.root.join("dataset/v3_sft_sources/ultradata_sft_2605/data/think/Code");
-    let (ud_th_items, ud_th_drops) = scan_ultradata_think_code(
-        &ud_th_dir, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
-    )?;
-    all_items.extend(ud_th_items);
-    drop_report.insert("ultradata_think_code".into(), json!(ud_th_drops));
+        // 7a. UltraData-SFT-2605 think/Code
+        let ud_th_dir = args.root.join("dataset/v3_sft_sources/ultradata_sft_2605/data/think/Code");
+        let (ud_th_items, ud_th_drops) = scan_ultradata_think_code(
+            &ud_th_dir, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
+        )?;
+        all_items.extend(ud_th_items);
+        drop_report.insert("ultradata_think_code".into(), json!(ud_th_drops));
 
-    // 7b. UltraData-SFT-2605 no_think/Code
-    let ud_nt_dir = args.root.join("dataset/v3_sft_sources/ultradata_sft_2605/data/no_think/Code");
-    let (ud_nt_items, ud_nt_drops) = scan_ultradata_nothink_code(
-        &ud_nt_dir, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
-    )?;
-    all_items.extend(ud_nt_items);
-    drop_report.insert("ultradata_nothink_code".into(), json!(ud_nt_drops));
+        // 7b. UltraData-SFT-2605 no_think/Code
+        let ud_nt_dir = args.root.join("dataset/v3_sft_sources/ultradata_sft_2605/data/no_think/Code");
+        let (ud_nt_items, ud_nt_drops) = scan_ultradata_nothink_code(
+            &ud_nt_dir, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
+        )?;
+        all_items.extend(ud_nt_items);
+        drop_report.insert("ultradata_nothink_code".into(), json!(ud_nt_drops));
 
-    // 8. Certified 0/0/0/0 WASI-verified RLVR + audited SDPO
-    let op_paths: Vec<PathBuf> = args
-        .onpolicy_files
-        .split(',')
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .collect();
-    let (op_items, op_drops) = scan_onpolicy_verified(
-        &op_paths, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
-    )?;
-    all_items.extend(op_items);
-    drop_report.insert("onpolicy_verified".into(), json!(op_drops));
+        // 8. Certified 0/0/0/0 WASI-verified RLVR + audited SDPO
+        let op_paths: Vec<PathBuf> = args
+            .onpolicy_files
+            .split(',')
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .collect();
+        let (op_items, op_drops) = scan_onpolicy_verified(
+            &op_paths, stage_is_32k, args.seed, &decontam, &rlvr_val, &id_filter, &spill,
+        )?;
+        all_items.extend(op_items);
+        drop_report.insert("onpolicy_verified".into(), json!(op_drops));
 
-    // 9. Lean general/math/tool/ZH/EN/debug/identity anchors from s1
-    let (s1_items, s1_drops) = scan_s1_anchors(
-        &args.root.join("dataset/instinctv3_sft_s1"), args.seed, &decontam, &rlvr_val, &id_filter, &spill,
-    )?;
-    all_items.extend(s1_items);
-    drop_report.insert("s1_anchors".into(), json!(s1_drops));
+        // 9. Lean general/math/tool/ZH/EN/debug/identity anchors from s1
+        let (s1_items, s1_drops) = scan_s1_anchors(
+            &args.root.join("dataset/instinctv3_sft_s1"), args.seed, &decontam, &rlvr_val, &id_filter, &spill,
+        )?;
+        all_items.extend(s1_items);
+        drop_report.insert("s1_anchors".into(), json!(s1_drops));
+    }
 
     spill.flush()?;
     drop(spill);
@@ -3019,7 +3113,7 @@ fn main() -> Result<()> {
         let _ = fs::remove_file(&ast_spill_path);
         (deduped, 0, 0)
     } else {
-        run_ast_batch_filter(&args.root, &stage, &ast_spill_path, deduped, args.threads)?
+        run_ast_batch_filter(&args.root, &scratch, &ast_spill_path, deduped, args.threads)?
     };
     let ast_report = json!({
         "skipped": args.skip_ast,
@@ -3133,7 +3227,12 @@ fn main() -> Result<()> {
         ]
     };
 
-    let (mut selected, sel_report) = select_all(&by_lane, &rules, 10);
+    let (mut selected, sel_report) = if args.repair_pool {
+        anyhow::ensure!(!deduped.is_empty(), "no candidates");
+        (deduped, serde_json::Map::from_iter([("purpose".into(), json!("v7 candidate pool only"))]))
+    } else {
+        select_all(&by_lane, &rules, args.global_max_per_prob, &prior_global_pc)
+    };
     let tot_toks: usize = selected.iter().map(|x| x.tokens).sum();
     let unseen_tot: usize = selected.iter().filter(|x| x.seen_tier == 0).map(|x| x.tokens).sum();
     let fn_tot: usize = selected.iter().filter(|x| x.is_fn).map(|x| x.tokens).sum();

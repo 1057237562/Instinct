@@ -11,8 +11,35 @@ import ast
 from concurrent.futures import ProcessPoolExecutor
 import json
 from pathlib import Path
+import sys
 import time
 import warnings
+
+
+def _check_stdlib_only(code: str) -> bool:
+    try:
+        tree = ast.parse(code)
+        compile(tree, "<check>", "exec")
+    except Exception:
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                return False
+            names = [node.module or ""]
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "__import__"
+        ):
+            return False
+        else:
+            continue
+        if any(name.split(".")[0] not in sys.stdlib_module_names for name in names):
+            return False
+    return True
 
 
 def _extract_fenced_blocks(text: str) -> list[tuple[str, str]]:
@@ -37,7 +64,8 @@ def _extract_fenced_blocks(text: str) -> list[tuple[str, str]]:
     return blocks
 
 
-def _check_chunk(lines: list[str]) -> list[int]:
+def _check_chunk(task: tuple[list[str], bool]) -> list[int]:
+    lines, stdlib_only = task
     warnings.filterwarnings("ignore", category=SyntaxWarning)
     bad: list[int] = []
     for raw in lines:
@@ -71,11 +99,16 @@ def _check_chunk(lines: list[str]) -> list[int]:
             if not last_code.strip():
                 bad.append(idx)
                 continue
-            try:
-                ast.parse(last_code)
-            except Exception:
-                bad.append(idx)
-                continue
+            if stdlib_only:
+                if not _check_stdlib_only(last_code):
+                    bad.append(idx)
+                    continue
+            else:
+                try:
+                    ast.parse(last_code)
+                except Exception:
+                    bad.append(idx)
+                    continue
         else:
             # General Python lane: require at least one valid explicit/untagged Python block,
             # and every explicit python/py/python3 block must parse cleanly.
@@ -92,12 +125,18 @@ def _check_chunk(lines: list[str]) -> list[int]:
                 if not cd.strip():
                     ok_all = False
                     break
-                try:
-                    ast.parse(cd)
+                if stdlib_only:
+                    if not _check_stdlib_only(cd):
+                        ok_all = False
+                        break
                     ok_any = True
-                except Exception:
-                    ok_all = False
-                    break
+                else:
+                    try:
+                        ast.parse(cd)
+                        ok_any = True
+                    except Exception:
+                        ok_all = False
+                        break
             if not (ok_any and ok_all):
                 bad.append(idx)
                 continue
@@ -110,6 +149,7 @@ def main() -> None:
     p.add_argument("output_bad_txt", type=Path)
     p.add_argument("--workers", type=int, default=24)
     p.add_argument("--chunk-size", type=int, default=4000)
+    p.add_argument("--stdlib-only", action="store_true", help="Also reject non-stdlib, relative, or dynamic imports")
     args = p.parse_args()
 
     t0 = time.time()
@@ -131,7 +171,7 @@ def main() -> None:
     if chunks:
         workers = max(1, min(args.workers, len(chunks)))
         with ProcessPoolExecutor(max_workers=workers) as ex:
-            for b in ex.map(_check_chunk, chunks):
+            for b in ex.map(_check_chunk, [(c, args.stdlib_only) for c in chunks]):
                 bad_all.extend(b)
 
     bad_all.sort()

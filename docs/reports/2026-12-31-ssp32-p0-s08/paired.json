@@ -1,0 +1,3479 @@
+{
+  "runs": {
+    "S1.d": {
+      "solved": 36,
+      "hits": 36,
+      "empty": 19,
+      "all_empty": 19,
+      "singletons": 36,
+      "groups": {
+        "easy": {
+          "solved": 29,
+          "hits": 29,
+          "empty": 0,
+          "all_empty": 0,
+          "singletons": 29
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 16,
+          "all_empty": 16,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 7,
+          "hits": 7,
+          "empty": 3,
+          "all_empty": 3,
+          "singletons": 7
+        },
+        "atcoder": {
+          "solved": 25,
+          "hits": 25,
+          "empty": 16,
+          "all_empty": 16,
+          "singletons": 25
+        },
+        "leetcode": {
+          "solved": 11,
+          "hits": 11,
+          "empty": 3,
+          "all_empty": 3,
+          "singletons": 11
+        }
+      },
+      "tokens": 120341,
+      "empty_tokens": 62909,
+      "closed": null,
+      "loop": 18,
+      "outcomes": {
+        "failed": 116,
+        "passed": 36,
+        "no_code": 19,
+        "timeout": 4
+      },
+      "run": "sft_ssp_v6_16k_final_greedy_nothink_ctx4096_latest175",
+      "sha": "ef705417867da50f623ab5be85353b4046e2ac8dcc89e9c72fd1d77b051b5a5e",
+      "response_sha": "cdb8b88cae2d7784ba1fb5a034db64aeca93899de1060aa7311669361bacbedf",
+      "generation_sha": "5c8d078855071f24483e5f01546290b8a4218d13cd603ef3332e559661bc80fc"
+    },
+    "S1R.s16": {
+      "solved": 56,
+      "hits": 194,
+      "empty": 585,
+      "all_empty": 87,
+      "singletons": 10,
+      "groups": {
+        "easy": {
+          "solved": 40,
+          "hits": 152,
+          "empty": 25,
+          "all_empty": 0,
+          "singletons": 5
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 2,
+          "empty": 380,
+          "all_empty": 63,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 15,
+          "hits": 40,
+          "empty": 180,
+          "all_empty": 24,
+          "singletons": 5
+        },
+        "atcoder": {
+          "solved": 34,
+          "hits": 123,
+          "empty": 385,
+          "all_empty": 62,
+          "singletons": 5
+        },
+        "leetcode": {
+          "solved": 22,
+          "hits": 71,
+          "empty": 200,
+          "all_empty": 25,
+          "singletons": 5
+        }
+      },
+      "tokens": 10475676,
+      "empty_tokens": 9171088,
+      "closed": 293,
+      "loop": 519,
+      "outcomes": {
+        "no_code": 585,
+        "failed": 96,
+        "passed": 194
+      },
+      "median_thought": 1252.0,
+      "mh_median_thought": 6567.0,
+      "mh_gt4k": 28,
+      "longest_pass": 15165,
+      "longpass": [],
+      "run": "sft_ssp_v6_16k_final_pass5_5090_think_ctx16384_latest175",
+      "sha": "95dc0399b3e4c56ccc644117a96a1cf6209a60fad042abe06e694bb90521a402",
+      "response_sha": "0efeec26a0b7a1691e5ed4eb7e2447cbdd91cbcb2e0f206e47c158b6ac1b7c5c",
+      "generation_sha": "027c523a4260a821907cbcffd5c15e13d0be22ab72907e0a500f1f733b71e3f7"
+    },
+    "s32.d": {
+      "solved": 36,
+      "hits": 36,
+      "empty": 11,
+      "all_empty": 11,
+      "singletons": 36,
+      "groups": {
+        "easy": {
+          "solved": 28,
+          "hits": 28,
+          "empty": 0,
+          "all_empty": 0,
+          "singletons": 28
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 10,
+          "all_empty": 10,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 8,
+          "hits": 8,
+          "empty": 1,
+          "all_empty": 1,
+          "singletons": 8
+        },
+        "atcoder": {
+          "solved": 23,
+          "hits": 23,
+          "empty": 9,
+          "all_empty": 9,
+          "singletons": 23
+        },
+        "leetcode": {
+          "solved": 13,
+          "hits": 13,
+          "empty": 2,
+          "all_empty": 2,
+          "singletons": 13
+        }
+      },
+      "tokens": 104141,
+      "empty_tokens": 34455,
+      "closed": null,
+      "loop": 10,
+      "outcomes": {
+        "failed": 124,
+        "no_code": 11,
+        "passed": 36,
+        "timeout": 4
+      },
+      "run": "rlvr_ssp_v6_16k_s32_b32_greedy_nothink_ctx4096_latest175",
+      "sha": "d263499a00111b4f8325a5c5559caf8eb951335ed524364588257f5e5a7af483",
+      "response_sha": "52eb602b20aca5347782797d41e5ba3287047d121cefba28d4f5c4f41b819d26",
+      "generation_sha": "64e85b112af923578093a76fafd527a6b9f9db8f90a8f589d9d093d5e8eb6a59"
+    },
+    "s32.g16": {
+      "solved": 39,
+      "hits": 39,
+      "empty": 86,
+      "all_empty": 86,
+      "singletons": 39,
+      "groups": {
+        "easy": {
+          "solved": 30,
+          "hits": 30,
+          "empty": 2,
+          "all_empty": 2,
+          "singletons": 30
+        },
+        "hard": {
+          "solved": 2,
+          "hits": 2,
+          "empty": 58,
+          "all_empty": 58,
+          "singletons": 2
+        },
+        "medium": {
+          "solved": 7,
+          "hits": 7,
+          "empty": 26,
+          "all_empty": 26,
+          "singletons": 7
+        },
+        "atcoder": {
+          "solved": 27,
+          "hits": 27,
+          "empty": 64,
+          "all_empty": 64,
+          "singletons": 27
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "empty": 22,
+          "all_empty": 22,
+          "singletons": 12
+        }
+      },
+      "tokens": 1637256,
+      "empty_tokens": 1347113,
+      "closed": 89,
+      "loop": 86,
+      "outcomes": {
+        "failed": 48,
+        "no_code": 86,
+        "passed": 39,
+        "timeout": 2
+      },
+      "median_thought": 469,
+      "mh_median_thought": 1873,
+      "mh_gt4k": 3,
+      "longest_pass": 9974,
+      "longpass": [],
+      "run": "rlvr_ssp_v6_16k_s32_b32_greedy_think_ctx16384_latest175",
+      "sha": "d263499a00111b4f8325a5c5559caf8eb951335ed524364588257f5e5a7af483",
+      "response_sha": "f055c1998cff9585211b1717d500ddd71f9488d25343007720266da76dcddd4a",
+      "generation_sha": "f35c66ca91e72f21b8560cf47837368e4a7aac368c1bd2dff412b64efea106a1"
+    },
+    "s32.s16": {
+      "solved": 59,
+      "hits": 195,
+      "empty": 360,
+      "all_empty": 24,
+      "singletons": 15,
+      "groups": {
+        "easy": {
+          "solved": 40,
+          "hits": 149,
+          "empty": 13,
+          "all_empty": 0,
+          "singletons": 8
+        },
+        "hard": {
+          "solved": 6,
+          "hits": 7,
+          "empty": 254,
+          "all_empty": 20,
+          "singletons": 5
+        },
+        "medium": {
+          "solved": 13,
+          "hits": 39,
+          "empty": 93,
+          "all_empty": 4,
+          "singletons": 2
+        },
+        "atcoder": {
+          "solved": 40,
+          "hits": 133,
+          "empty": 267,
+          "all_empty": 22,
+          "singletons": 11
+        },
+        "leetcode": {
+          "solved": 19,
+          "hits": 62,
+          "empty": 93,
+          "all_empty": 2,
+          "singletons": 4
+        }
+      },
+      "tokens": 7938969,
+      "empty_tokens": 5635332,
+      "closed": 518,
+      "loop": 360,
+      "outcomes": {
+        "failed": 310,
+        "no_code": 360,
+        "passed": 195,
+        "timeout": 10
+      },
+      "median_thought": 469,
+      "mh_median_thought": 2199.5,
+      "mh_gt4k": 11,
+      "longest_pass": 13211,
+      "longpass": [],
+      "run": "rlvr_ssp_v6_16k_s32_b32_pass5_think_ctx16384_latest175",
+      "sha": "d263499a00111b4f8325a5c5559caf8eb951335ed524364588257f5e5a7af483",
+      "response_sha": "2f8dcbf84c33118acf24974cb31f5ab7a527f0cac3fe4097e355b5a5fae1a5a4",
+      "generation_sha": "b1d7f0aa63a6ce4144cb0b1657073a5e209f800227fb9ec7199f6f7526e33a15"
+    },
+    "S1.s16": {
+      "solved": 50,
+      "hits": 179,
+      "empty": 582,
+      "all_empty": 85,
+      "singletons": 8,
+      "groups": {
+        "easy": {
+          "solved": 37,
+          "hits": 144,
+          "empty": 30,
+          "all_empty": 0,
+          "singletons": 5
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 4,
+          "empty": 371,
+          "all_empty": 61,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 12,
+          "hits": 31,
+          "empty": 181,
+          "all_empty": 24,
+          "singletons": 3
+        },
+        "atcoder": {
+          "solved": 32,
+          "hits": 120,
+          "empty": 380,
+          "all_empty": 61,
+          "singletons": 2
+        },
+        "leetcode": {
+          "solved": 18,
+          "hits": 59,
+          "empty": 202,
+          "all_empty": 24,
+          "singletons": 6
+        }
+      },
+      "tokens": 10516863,
+      "empty_tokens": 9124103,
+      "closed": 297,
+      "loop": 528,
+      "outcomes": {
+        "no_code": 582,
+        "failed": 112,
+        "passed": 179,
+        "timeout": 2
+      },
+      "median_thought": 1238,
+      "mh_median_thought": 6477,
+      "mh_gt4k": 24,
+      "longest_pass": 15573,
+      "longpass": [],
+      "run": "sft_ssp_v6_16k_final_b32_pass5_think_ctx16384_latest175",
+      "sha": "ef705417867da50f623ab5be85353b4046e2ac8dcc89e9c72fd1d77b051b5a5e",
+      "response_sha": "5f516c42452bd771ea4aef494186f5cd9ee9c9d070322a7c49c41f8eea7b1ae9",
+      "generation_sha": "4ed7a3fa82df187f8be215282becb3d2adfb02aecfc7c41b8cdfb58160ad8d3f"
+    },
+    "S1.g16": {
+      "solved": 35,
+      "hits": 35,
+      "empty": 129,
+      "all_empty": 129,
+      "singletons": 35,
+      "groups": {
+        "easy": {
+          "solved": 27,
+          "hits": 27,
+          "empty": 11,
+          "all_empty": 11,
+          "singletons": 27
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 1,
+          "empty": 77,
+          "all_empty": 77,
+          "singletons": 1
+        },
+        "medium": {
+          "solved": 7,
+          "hits": 7,
+          "empty": 41,
+          "all_empty": 41,
+          "singletons": 7
+        },
+        "atcoder": {
+          "solved": 23,
+          "hits": 23,
+          "empty": 85,
+          "all_empty": 85,
+          "singletons": 23
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "empty": 44,
+          "all_empty": 44,
+          "singletons": 12
+        }
+      },
+      "tokens": 2156213,
+      "empty_tokens": 2023773,
+      "closed": 46,
+      "loop": 129,
+      "outcomes": {
+        "no_code": 129,
+        "passed": 35,
+        "failed": 10,
+        "timeout": 1
+      },
+      "median_thought": 1005,
+      "mh_median_thought": 4681.0,
+      "mh_gt4k": 4,
+      "longest_pass": 9121,
+      "longpass": [],
+      "run": "sft_ssp_v6_16k_final_ctx16384_b32_greedy_s42_think_ctx16384_latest175",
+      "sha": "ef705417867da50f623ab5be85353b4046e2ac8dcc89e9c72fd1d77b051b5a5e",
+      "response_sha": "dd96357fdd345cf2c8d067881aef25a730bc1b8672507ea590e5d3d489919439",
+      "generation_sha": "6011a9e7029c8c02db2cb7994ce7b145a4df938ed84bef719eed029aada93e81"
+    },
+    "S1.g32": {
+      "solved": 29,
+      "hits": 29,
+      "empty": 132,
+      "all_empty": 132,
+      "singletons": 29,
+      "groups": {
+        "easy": {
+          "solved": 26,
+          "hits": 26,
+          "empty": 10,
+          "all_empty": 10,
+          "singletons": 26
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 78,
+          "all_empty": 78,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 3,
+          "hits": 3,
+          "empty": 44,
+          "all_empty": 44,
+          "singletons": 3
+        },
+        "atcoder": {
+          "solved": 18,
+          "hits": 18,
+          "empty": 86,
+          "all_empty": 86,
+          "singletons": 18
+        },
+        "leetcode": {
+          "solved": 11,
+          "hits": 11,
+          "empty": 46,
+          "all_empty": 46,
+          "singletons": 11
+        }
+      },
+      "tokens": 4377617,
+      "empty_tokens": 4233705,
+      "closed": 43,
+      "loop": 131,
+      "outcomes": {
+        "no_code": 132,
+        "passed": 29,
+        "failed": 14
+      },
+      "median_thought": 832,
+      "mh_median_thought": 2557,
+      "mh_gt4k": 1,
+      "longest_pass": 10951,
+      "longpass": [],
+      "run": "sft_ssp_v6_16k_final_zeroshot32k_ctx32768_b14_greedy_s42_think_ctx32768_latest175",
+      "sha": "ef705417867da50f623ab5be85353b4046e2ac8dcc89e9c72fd1d77b051b5a5e",
+      "response_sha": "127fb11fedf7d0e54ebbfdf8b8b3358bb550ca2d4a18ac40a3b9c6b00fe5540c",
+      "generation_sha": "d5fe9689166aebbfbaadb141fc016af7a444b33ca932759ed1201081e88000e4"
+    },
+    "S2.d": {
+      "solved": 37,
+      "hits": 37,
+      "empty": 18,
+      "all_empty": 18,
+      "singletons": 37,
+      "groups": {
+        "easy": {
+          "solved": 30,
+          "hits": 30,
+          "empty": 0,
+          "all_empty": 0,
+          "singletons": 30
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 13,
+          "all_empty": 13,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 7,
+          "hits": 7,
+          "empty": 5,
+          "all_empty": 5,
+          "singletons": 7
+        },
+        "atcoder": {
+          "solved": 25,
+          "hits": 25,
+          "empty": 16,
+          "all_empty": 16,
+          "singletons": 25
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "empty": 2,
+          "all_empty": 2,
+          "singletons": 12
+        }
+      },
+      "tokens": 117405,
+      "empty_tokens": 57894,
+      "closed": null,
+      "loop": 14,
+      "outcomes": {
+        "failed": 117,
+        "passed": 37,
+        "no_code": 18,
+        "timeout": 3
+      },
+      "replay": {
+        "n": 175,
+        "changes": []
+      },
+      "run": "sft_ssp_v6_32k_final_ctx4k16k_b64_b32_greedy_s42_nothink_ctx4096_latest175",
+      "sha": "9959826c80e81ef682b5965d7ce17c4e03ffcb2c6ab00364051ab273ee12e51e",
+      "response_sha": "a31e66eaa0e489d831b084c7d5e4960dafefd9cce7059d52e3e1059ff0af9b56",
+      "generation_sha": "1a0f86f7a969f08fffe47e15c1e0b57e7f7356e47e5387503e59b74aed2482c4"
+    },
+    "S2.g16": {
+      "solved": 31,
+      "hits": 31,
+      "empty": 135,
+      "all_empty": 135,
+      "singletons": 31,
+      "groups": {
+        "easy": {
+          "solved": 27,
+          "hits": 27,
+          "empty": 10,
+          "all_empty": 10,
+          "singletons": 27
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 80,
+          "all_empty": 80,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 4,
+          "hits": 4,
+          "empty": 45,
+          "all_empty": 45,
+          "singletons": 4
+        },
+        "atcoder": {
+          "solved": 20,
+          "hits": 20,
+          "empty": 88,
+          "all_empty": 88,
+          "singletons": 20
+        },
+        "leetcode": {
+          "solved": 11,
+          "hits": 11,
+          "empty": 47,
+          "all_empty": 47,
+          "singletons": 11
+        }
+      },
+      "tokens": 2239985,
+      "empty_tokens": 2117650,
+      "closed": 40,
+      "loop": 135,
+      "outcomes": {
+        "no_code": 135,
+        "passed": 31,
+        "failed": 9
+      },
+      "median_thought": 931,
+      "mh_median_thought": 6576.0,
+      "mh_gt4k": 3,
+      "longest_pass": 13581,
+      "longpass": [],
+      "replay": {
+        "n": 175,
+        "changes": []
+      },
+      "run": "sft_ssp_v6_32k_final_ctx4k16k_b64_b32_greedy_s42_think_ctx16384_latest175",
+      "sha": "9959826c80e81ef682b5965d7ce17c4e03ffcb2c6ab00364051ab273ee12e51e",
+      "response_sha": "b8f1d4275a74d2c4d9b13f0aafb42976be5a495e02b180d549983ce279fd80fe",
+      "generation_sha": "de96b3a1bd538b241e5c4fe0001fa25ebe1cb79c1d526ac27e1b48ab79f24498"
+    },
+    "S2.s16": {
+      "solved": 58,
+      "hits": 192,
+      "empty": 607,
+      "all_empty": 98,
+      "singletons": 12,
+      "groups": {
+        "easy": {
+          "solved": 40,
+          "hits": 156,
+          "empty": 25,
+          "all_empty": 1,
+          "singletons": 4
+        },
+        "hard": {
+          "solved": 2,
+          "hits": 2,
+          "empty": 394,
+          "all_empty": 75,
+          "singletons": 2
+        },
+        "medium": {
+          "solved": 16,
+          "hits": 34,
+          "empty": 188,
+          "all_empty": 22,
+          "singletons": 6
+        },
+        "atcoder": {
+          "solved": 37,
+          "hits": 121,
+          "empty": 401,
+          "all_empty": 67,
+          "singletons": 8
+        },
+        "leetcode": {
+          "solved": 21,
+          "hits": 71,
+          "empty": 206,
+          "all_empty": 31,
+          "singletons": 4
+        }
+      },
+      "tokens": 10754360,
+      "empty_tokens": 9514142,
+      "closed": 269,
+      "loop": 511,
+      "outcomes": {
+        "no_code": 607,
+        "passed": 192,
+        "failed": 74,
+        "timeout": 2
+      },
+      "median_thought": 1486.5,
+      "mh_median_thought": 6465.5,
+      "mh_gt4k": 30,
+      "longest_pass": 16076,
+      "longpass": [],
+      "replay": {
+        "n": 875,
+        "changes": []
+      },
+      "run": "sft_ssp_v6_32k_final_ctx16384_b32_pass5_s42_think_ctx16384_latest175",
+      "sha": "9959826c80e81ef682b5965d7ce17c4e03ffcb2c6ab00364051ab273ee12e51e",
+      "response_sha": "5b756c33916fe03dbbc9ccb294b8e78100da799d8d0a463b39d74b6ba1727ecd",
+      "generation_sha": "f8adc1c8ddaafa7811f9c4e098fc919ed482c648af4d1553e9e2344be16fd563"
+    },
+    "S2.g32": {
+      "solved": 25,
+      "hits": 25,
+      "empty": 138,
+      "all_empty": 138,
+      "singletons": 25,
+      "groups": {
+        "easy": {
+          "solved": 24,
+          "hits": 24,
+          "empty": 11,
+          "all_empty": 11,
+          "singletons": 24
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 79,
+          "all_empty": 79,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 1,
+          "hits": 1,
+          "empty": 48,
+          "all_empty": 48,
+          "singletons": 1
+        },
+        "atcoder": {
+          "solved": 17,
+          "hits": 17,
+          "empty": 91,
+          "all_empty": 91,
+          "singletons": 17
+        },
+        "leetcode": {
+          "solved": 8,
+          "hits": 8,
+          "empty": 47,
+          "all_empty": 47,
+          "singletons": 8
+        }
+      },
+      "tokens": 4552373,
+      "empty_tokens": 4426684,
+      "closed": 37,
+      "loop": 138,
+      "outcomes": {
+        "no_code": 138,
+        "failed": 12,
+        "passed": 25
+      },
+      "median_thought": 703,
+      "mh_median_thought": 2212,
+      "mh_gt4k": 0,
+      "longest_pass": 5069,
+      "longpass": [],
+      "run": "sft_ssp_v6_32k_final_ctx32768_b14_greedy_s42_think_ctx32768_latest175",
+      "sha": "9959826c80e81ef682b5965d7ce17c4e03ffcb2c6ab00364051ab273ee12e51e",
+      "response_sha": "f6321e9b592ce4215fa0badabd6d12936195758243ff8c995e9875d6a455653e",
+      "generation_sha": "8f00423b5be7a324267985dcbea0205857414cc0ce41411b362b042815a2fdf4"
+    },
+    "S2.s32": {
+      "solved": 55,
+      "hits": 192,
+      "empty": 535,
+      "all_empty": 72,
+      "singletons": 7,
+      "groups": {
+        "easy": {
+          "solved": 39,
+          "hits": 151,
+          "empty": 20,
+          "all_empty": 0,
+          "singletons": 4
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 5,
+          "empty": 362,
+          "all_empty": 59,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 15,
+          "hits": 36,
+          "empty": 153,
+          "all_empty": 13,
+          "singletons": 3
+        },
+        "atcoder": {
+          "solved": 35,
+          "hits": 129,
+          "empty": 371,
+          "all_empty": 55,
+          "singletons": 3
+        },
+        "leetcode": {
+          "solved": 20,
+          "hits": 63,
+          "empty": 164,
+          "all_empty": 17,
+          "singletons": 4
+        }
+      },
+      "tokens": 20511477,
+      "empty_tokens": 17146280,
+      "closed": 342,
+      "loop": 533,
+      "outcomes": {
+        "no_code": 535,
+        "failed": 147,
+        "passed": 192,
+        "timeout": 1
+      },
+      "median_thought": 1329.0,
+      "mh_median_thought": 9742,
+      "mh_gt4k": 35,
+      "longest_pass": 29999,
+      "longpass": [
+        {
+          "qid": "abc388_c",
+          "diff": "medium",
+          "sample": 1,
+          "prompt": 742,
+          "gen": 21959,
+          "tests": 43
+        },
+        {
+          "qid": "abc394_d",
+          "diff": "medium",
+          "sample": 2,
+          "prompt": 681,
+          "gen": 18630,
+          "tests": 43
+        },
+        {
+          "qid": "abc397_c",
+          "diff": "medium",
+          "sample": 2,
+          "prompt": 607,
+          "gen": 21065,
+          "tests": 42
+        },
+        {
+          "qid": "abc393_d",
+          "diff": "hard",
+          "sample": 4,
+          "prompt": 594,
+          "gen": 17212,
+          "tests": 43
+        },
+        {
+          "qid": "abc393_d",
+          "diff": "hard",
+          "sample": 0,
+          "prompt": 594,
+          "gen": 22178,
+          "tests": 43
+        },
+        {
+          "qid": "abc396_c",
+          "diff": "medium",
+          "sample": 0,
+          "prompt": 574,
+          "gen": 27798,
+          "tests": 43
+        },
+        {
+          "qid": "abc396_c",
+          "diff": "medium",
+          "sample": 2,
+          "prompt": 574,
+          "gen": 27840,
+          "tests": 43
+        },
+        {
+          "qid": "3750",
+          "diff": "medium",
+          "sample": 0,
+          "prompt": 554,
+          "gen": 16345,
+          "tests": 42
+        },
+        {
+          "qid": "arc195_a",
+          "diff": "medium",
+          "sample": 0,
+          "prompt": 514,
+          "gen": 29999,
+          "tests": 43
+        },
+        {
+          "qid": "3704",
+          "diff": "easy",
+          "sample": 0,
+          "prompt": 507,
+          "gen": 25288,
+          "tests": 34
+        },
+        {
+          "qid": "abc387_b",
+          "diff": "easy",
+          "sample": 2,
+          "prompt": 472,
+          "gen": 19676,
+          "tests": 43
+        },
+        {
+          "qid": "3709",
+          "diff": "easy",
+          "sample": 1,
+          "prompt": 408,
+          "gen": 16832,
+          "tests": 33
+        }
+      ],
+      "replay": {
+        "n": 875,
+        "changes": [
+          [
+            [
+              "3714",
+              2
+            ],
+            [
+              "failed",
+              38,
+              43
+            ],
+            [
+              "timeout",
+              null,
+              43
+            ]
+          ]
+        ]
+      },
+      "run": "sft_ssp_v6_32k_final_ctx32768_b14_pass5_s42_think_ctx32768_latest175",
+      "sha": "9959826c80e81ef682b5965d7ce17c4e03ffcb2c6ab00364051ab273ee12e51e",
+      "response_sha": "4d3aeee52894cfe834e6439db03f9b5d742d448bf77ee84fcc73ccd99fd959f3",
+      "generation_sha": "ca6e2aae5c5e6913216d52e1b7199be594d8d2e8aa2956b821741856c19376de",
+      "qualifying": [
+        {
+          "qid": "arc195_a",
+          "diff": "medium",
+          "sample": 0,
+          "prompt": 514,
+          "gen": 29999,
+          "tests": 43
+        }
+      ]
+    },
+    "S2R.s32": {
+      "solved": 50,
+      "hits": 185,
+      "empty": 530,
+      "all_empty": 67,
+      "singletons": 8,
+      "groups": {
+        "easy": {
+          "solved": 38,
+          "hits": 154,
+          "empty": 14,
+          "all_empty": 0,
+          "singletons": 3
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 2,
+          "empty": 353,
+          "all_empty": 50,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 11,
+          "hits": 29,
+          "empty": 163,
+          "all_empty": 17,
+          "singletons": 5
+        },
+        "atcoder": {
+          "solved": 31,
+          "hits": 121,
+          "empty": 364,
+          "all_empty": 52,
+          "singletons": 4
+        },
+        "leetcode": {
+          "solved": 19,
+          "hits": 64,
+          "empty": 166,
+          "all_empty": 15,
+          "singletons": 4
+        }
+      },
+      "tokens": 20185406,
+      "empty_tokens": 16987578,
+      "closed": 347,
+      "loop": 529,
+      "outcomes": {
+        "no_code": 530,
+        "failed": 159,
+        "passed": 185,
+        "timeout": 1
+      },
+      "median_thought": 1197,
+      "mh_median_thought": 6606,
+      "mh_gt4k": 21,
+      "longest_pass": 23082,
+      "longpass": [
+        {
+          "qid": "abc399_b",
+          "diff": "easy",
+          "sample": 0,
+          "prompt": 825,
+          "gen": 22338,
+          "tests": 44
+        },
+        {
+          "qid": "abc388_c",
+          "diff": "medium",
+          "sample": 4,
+          "prompt": 742,
+          "gen": 23082,
+          "tests": 43
+        },
+        {
+          "qid": "3708",
+          "diff": "easy",
+          "sample": 1,
+          "prompt": 461,
+          "gen": 17064,
+          "tests": 34
+        },
+        {
+          "qid": "3788",
+          "diff": "easy",
+          "sample": 4,
+          "prompt": 434,
+          "gen": 20494,
+          "tests": 34
+        }
+      ],
+      "run": "sft_ssp_v6_32k_final_5090_ctx32768_b32_pass5_s42_think_ctx32768_latest175",
+      "sha": "361d0eb824a2c3b49b0e639694aabddcd63c5cd118a8b62a61fb20341ba91fdb",
+      "response_sha": "1056b86fa2fe1b04982005b0a65eda0f07ac039f15ac9d915194cb28ad66d56c",
+      "generation_sha": "b5c7b4c912cc7c764856c82c225c00b34a60581e0ec4316d28fd8f1af4e09dc2",
+      "qualifying": []
+    },
+    "S1R.s32": {
+      "solved": 54,
+      "hits": 191,
+      "empty": 438,
+      "all_empty": 39,
+      "singletons": 8,
+      "groups": {
+        "easy": {
+          "solved": 39,
+          "hits": 155,
+          "empty": 10,
+          "all_empty": 0,
+          "singletons": 4
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 3,
+          "empty": 298,
+          "all_empty": 35,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 14,
+          "hits": 33,
+          "empty": 130,
+          "all_empty": 4,
+          "singletons": 4
+        },
+        "atcoder": {
+          "solved": 34,
+          "hits": 122,
+          "empty": 307,
+          "all_empty": 35,
+          "singletons": 4
+        },
+        "leetcode": {
+          "solved": 20,
+          "hits": 69,
+          "empty": 131,
+          "all_empty": 4,
+          "singletons": 4
+        }
+      },
+      "tokens": 18673428,
+      "empty_tokens": 14037634,
+      "closed": 439,
+      "loop": 437,
+      "outcomes": {
+        "no_code": 438,
+        "failed": 243,
+        "passed": 191,
+        "timeout": 3
+      },
+      "median_thought": 1411,
+      "mh_median_thought": 7966.5,
+      "mh_gt4k": 24,
+      "longest_pass": 23653,
+      "longpass": [
+        {
+          "qid": "abc393_d",
+          "diff": "hard",
+          "sample": 0,
+          "prompt": 594,
+          "gen": 21666,
+          "tests": 43
+        },
+        {
+          "qid": "abc393_d",
+          "diff": "hard",
+          "sample": 1,
+          "prompt": 594,
+          "gen": 23653,
+          "tests": 43
+        },
+        {
+          "qid": "3748",
+          "diff": "medium",
+          "sample": 3,
+          "prompt": 520,
+          "gen": 20684,
+          "tests": 43
+        },
+        {
+          "qid": "abc397_b",
+          "diff": "medium",
+          "sample": 2,
+          "prompt": 498,
+          "gen": 15920,
+          "tests": 43
+        },
+        {
+          "qid": "abc399_c",
+          "diff": "medium",
+          "sample": 2,
+          "prompt": 510,
+          "gen": 21244,
+          "tests": 43
+        },
+        {
+          "qid": "abc395_c",
+          "diff": "medium",
+          "sample": 3,
+          "prompt": 491,
+          "gen": 16102,
+          "tests": 43
+        },
+        {
+          "qid": "3708",
+          "diff": "easy",
+          "sample": 4,
+          "prompt": 461,
+          "gen": 19496,
+          "tests": 34
+        }
+      ],
+      "run": "sft_ssp_v6_16k_final_zeroshot32k_5090_ctx32768_b32_pass5_s42_think_ctx32768_latest175",
+      "sha": "95dc0399b3e4c56ccc644117a96a1cf6209a60fad042abe06e694bb90521a402",
+      "response_sha": "0dac58de6dc0dbf5a033452d30c766e943eeaccfeedc5558b2d439fcfd7df589",
+      "generation_sha": "3695fb4b3829ede596d9f7128a21df521183853d7bc8202e483fd6cf980e7a1b"
+    },
+    "S2R.s16": {
+      "solved": 47,
+      "hits": 171,
+      "empty": 618,
+      "all_empty": 101,
+      "singletons": 6,
+      "groups": {
+        "easy": {
+          "solved": 37,
+          "hits": 146,
+          "empty": 31,
+          "all_empty": 2,
+          "singletons": 4
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 390,
+          "all_empty": 74,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 10,
+          "hits": 25,
+          "empty": 197,
+          "all_empty": 25,
+          "singletons": 2
+        },
+        "atcoder": {
+          "solved": 31,
+          "hits": 112,
+          "empty": 404,
+          "all_empty": 72,
+          "singletons": 4
+        },
+        "leetcode": {
+          "solved": 16,
+          "hits": 59,
+          "empty": 214,
+          "all_empty": 29,
+          "singletons": 2
+        }
+      },
+      "tokens": 10793041,
+      "empty_tokens": 9689771,
+      "closed": 260,
+      "loop": 528,
+      "outcomes": {
+        "no_code": 618,
+        "failed": 84,
+        "passed": 171,
+        "timeout": 2
+      },
+      "median_thought": 1163,
+      "mh_median_thought": 4833,
+      "mh_gt4k": 14,
+      "longest_pass": 11822,
+      "longpass": [],
+      "run": "sft_ssp_v6_32k_final_5090_ctx16384_b48_pass5_s42_think_ctx16384_latest175",
+      "sha": "361d0eb824a2c3b49b0e639694aabddcd63c5cd118a8b62a61fb20341ba91fdb",
+      "response_sha": "db1c53b5e0bc285df1740e4371b87a5a833a25d56ca725873f53e0c246eb23e0",
+      "generation_sha": "4041517e09d379e4ca7700eed0e1b5d01f3c797efde3d2b264f2651127f9216e"
+    },
+    "S1.s32": {
+      "solved": 52,
+      "hits": 188,
+      "empty": 459,
+      "all_empty": 43,
+      "singletons": 7,
+      "groups": {
+        "easy": {
+          "solved": 37,
+          "hits": 151,
+          "empty": 11,
+          "all_empty": 0,
+          "singletons": 4
+        },
+        "hard": {
+          "solved": 2,
+          "hits": 3,
+          "empty": 315,
+          "all_empty": 34,
+          "singletons": 1
+        },
+        "medium": {
+          "solved": 13,
+          "hits": 34,
+          "empty": 133,
+          "all_empty": 9,
+          "singletons": 2
+        },
+        "atcoder": {
+          "solved": 34,
+          "hits": 128,
+          "empty": 323,
+          "all_empty": 36,
+          "singletons": 3
+        },
+        "leetcode": {
+          "solved": 18,
+          "hits": 60,
+          "empty": 136,
+          "all_empty": 7,
+          "singletons": 4
+        }
+      },
+      "tokens": 18993848,
+      "empty_tokens": 14703207,
+      "closed": 421,
+      "loop": 458,
+      "outcomes": {
+        "no_code": 459,
+        "failed": 225,
+        "passed": 188,
+        "timeout": 2,
+        "wasi_trap": 1
+      },
+      "median_thought": 1327.0,
+      "mh_median_thought": 5708,
+      "mh_gt4k": 26,
+      "longest_pass": 31320,
+      "longpass": [
+        {
+          "qid": "abc390_c",
+          "diff": "medium",
+          "sample": 3,
+          "prompt": 785,
+          "gen": 16224,
+          "tests": 43
+        },
+        {
+          "qid": "abc393_e",
+          "diff": "hard",
+          "sample": 1,
+          "prompt": 750,
+          "gen": 31320,
+          "tests": 43
+        },
+        {
+          "qid": "abc393_d",
+          "diff": "hard",
+          "sample": 0,
+          "prompt": 594,
+          "gen": 19184,
+          "tests": 43
+        },
+        {
+          "qid": "abc396_c",
+          "diff": "medium",
+          "sample": 0,
+          "prompt": 574,
+          "gen": 17937,
+          "tests": 43
+        },
+        {
+          "qid": "abc396_c",
+          "diff": "medium",
+          "sample": 1,
+          "prompt": 574,
+          "gen": 18057,
+          "tests": 43
+        },
+        {
+          "qid": "arc195_a",
+          "diff": "medium",
+          "sample": 0,
+          "prompt": 514,
+          "gen": 22927,
+          "tests": 43
+        },
+        {
+          "qid": "3764",
+          "diff": "medium",
+          "sample": 2,
+          "prompt": 484,
+          "gen": 22001,
+          "tests": 42
+        },
+        {
+          "qid": "abc387_b",
+          "diff": "easy",
+          "sample": 2,
+          "prompt": 472,
+          "gen": 18975,
+          "tests": 43
+        }
+      ],
+      "replay": {
+        "n": 875,
+        "changes": []
+      },
+      "run": "sft_ssp_v6_16k_final_zeroshot32k_ctx32768_b14_pass5_s42_think_ctx32768_latest175",
+      "sha": "ef705417867da50f623ab5be85353b4046e2ac8dcc89e9c72fd1d77b051b5a5e",
+      "response_sha": "93deb66985062a8b49798f4fcaec772610f7618834842e79860c62b3288dc16f",
+      "generation_sha": "cdce99aa3a290a491acada08cbc1c72429092c958cfc0aab3efee8258a46f0d9"
+    },
+    "P0s8.d": {
+      "solved": 36,
+      "hits": 36,
+      "empty": 24,
+      "all_empty": 24,
+      "singletons": 36,
+      "groups": {
+        "easy": {
+          "solved": 29,
+          "hits": 29,
+          "empty": 0,
+          "all_empty": 0,
+          "singletons": 29
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 18,
+          "all_empty": 18,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 7,
+          "hits": 7,
+          "empty": 6,
+          "all_empty": 6,
+          "singletons": 7
+        },
+        "atcoder": {
+          "solved": 24,
+          "hits": 24,
+          "empty": 20,
+          "all_empty": 20,
+          "singletons": 24
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "empty": 4,
+          "all_empty": 4,
+          "singletons": 12
+        }
+      },
+      "tokens": 129868,
+      "empty_tokens": 78091,
+      "closed": null,
+      "loop": 22,
+      "outcomes": {
+        "failed": 113,
+        "passed": 36,
+        "no_code": 24,
+        "timeout": 2
+      },
+      "replay": {
+        "n": 175,
+        "changes": []
+      },
+      "run": "rlvr_s2final_v2_P0_s08_ctx4k16k_b64b32_greedy_s42_nothink_ctx4096_latest175",
+      "sha": "de3a1194cd0196bf05e184b22d32f240aba70eeafbc2a1321f4cda262e18e3c8",
+      "response_sha": "5eeeefa3603599d754cdc6cf0c2bb1a37be95edfff1093cd83a9868de6021ea0",
+      "generation_sha": "117732a80feb73f6f7abf42ae36b34b5fb6cc658ee177bb891ec4c8932142b11"
+    },
+    "P0s8.g16": {
+      "solved": 30,
+      "hits": 30,
+      "empty": 135,
+      "all_empty": 135,
+      "singletons": 30,
+      "groups": {
+        "easy": {
+          "solved": 28,
+          "hits": 28,
+          "empty": 11,
+          "all_empty": 11,
+          "singletons": 28
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 80,
+          "all_empty": 80,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 2,
+          "hits": 2,
+          "empty": 44,
+          "all_empty": 44,
+          "singletons": 2
+        },
+        "atcoder": {
+          "solved": 18,
+          "hits": 18,
+          "empty": 91,
+          "all_empty": 91,
+          "singletons": 18
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "empty": 44,
+          "all_empty": 44,
+          "singletons": 12
+        }
+      },
+      "tokens": 2219792,
+      "empty_tokens": 2118085,
+      "closed": 40,
+      "loop": 134,
+      "outcomes": {
+        "no_code": 135,
+        "failed": 10,
+        "passed": 30
+      },
+      "median_thought": 864.5,
+      "mh_median_thought": 2006.0,
+      "mh_gt4k": 0,
+      "longest_pass": 3707,
+      "longpass": [],
+      "replay": {
+        "n": 175,
+        "changes": []
+      },
+      "run": "rlvr_s2final_v2_P0_s08_ctx4k16k_b64b32_greedy_s42_think_ctx16384_latest175",
+      "sha": "de3a1194cd0196bf05e184b22d32f240aba70eeafbc2a1321f4cda262e18e3c8",
+      "response_sha": "a871627498f7adfbbf31da79a21e577f8d7b39f64326d7d168428acefd943956",
+      "generation_sha": "9b17df3bff6aa29dc8b51f0e9ac76ea2141cdef7ee7bb84d8ae79b4f9652138a"
+    },
+    "P0s8.s16": {
+      "solved": 51,
+      "hits": 191,
+      "empty": 618,
+      "all_empty": 100,
+      "singletons": 7,
+      "groups": {
+        "easy": {
+          "solved": 37,
+          "hits": 156,
+          "empty": 30,
+          "all_empty": 2,
+          "singletons": 3
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 3,
+          "empty": 388,
+          "all_empty": 72,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 13,
+          "hits": 32,
+          "empty": 200,
+          "all_empty": 26,
+          "singletons": 4
+        },
+        "atcoder": {
+          "solved": 32,
+          "hits": 124,
+          "empty": 402,
+          "all_empty": 69,
+          "singletons": 3
+        },
+        "leetcode": {
+          "solved": 19,
+          "hits": 67,
+          "empty": 216,
+          "all_empty": 31,
+          "singletons": 4
+        }
+      },
+      "tokens": 10862334,
+      "empty_tokens": 9689828,
+      "closed": 259,
+      "loop": 549,
+      "outcomes": {
+        "no_code": 618,
+        "passed": 191,
+        "failed": 66
+      },
+      "median_thought": 1435,
+      "mh_median_thought": 8045,
+      "mh_gt4k": 27,
+      "longest_pass": 15603,
+      "longpass": [],
+      "run": "rlvr_s2final_v2_P0_s08_ctx16384_b32_pass5_s42_think_ctx16384_latest175",
+      "sha": "de3a1194cd0196bf05e184b22d32f240aba70eeafbc2a1321f4cda262e18e3c8",
+      "response_sha": "0c720c12f971869a5564ec8f030b7fd2823bf759699b54923b9cbe489e0c6f23",
+      "generation_sha": "2894df5ddf7860e69531580db800f54e9ce3b4a8830550357a0bb786252a3e63",
+      "direct_only_recovery": {
+        "ids": [
+          "abc390_a",
+          "abc391_b",
+          "abc392_a",
+          "abc394_c",
+          "abc394_d",
+          "abc395_c",
+          "abc397_c",
+          "abc398_c",
+          "abc400_b"
+        ],
+        "solved": 7,
+        "hits": 28
+      }
+    },
+    "P0s8.g32": {
+      "solved": 35,
+      "hits": 35,
+      "empty": 133,
+      "all_empty": 133,
+      "singletons": 35,
+      "groups": {
+        "easy": {
+          "solved": 32,
+          "hits": 32,
+          "empty": 8,
+          "all_empty": 8,
+          "singletons": 32
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 80,
+          "all_empty": 80,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 3,
+          "hits": 3,
+          "empty": 45,
+          "all_empty": 45,
+          "singletons": 3
+        },
+        "atcoder": {
+          "solved": 21,
+          "hits": 21,
+          "empty": 86,
+          "all_empty": 86,
+          "singletons": 21
+        },
+        "leetcode": {
+          "solved": 14,
+          "hits": 14,
+          "empty": 47,
+          "all_empty": 47,
+          "singletons": 14
+        }
+      },
+      "tokens": 4388135,
+      "empty_tokens": 4265904,
+      "closed": 42,
+      "loop": 133,
+      "outcomes": {
+        "no_code": 133,
+        "passed": 35,
+        "failed": 7
+      },
+      "median_thought": 1073,
+      "mh_median_thought": 2930,
+      "mh_gt4k": 1,
+      "longest_pass": 9603,
+      "longpass": [],
+      "run": "rlvr_s2final_v2_P0_s08_ctx32768_b14_greedy_s42_think_ctx32768_latest175",
+      "sha": "de3a1194cd0196bf05e184b22d32f240aba70eeafbc2a1321f4cda262e18e3c8",
+      "response_sha": "f72599cfb8f03716ad6f590ca9cdaf3dca0baa0520449723f14ee2b37b90a77a",
+      "generation_sha": "e09e185204ae2454612cbddbdc9e5af599e20eafe11567d9ed32f74f93efc05d"
+    },
+    "P0s16R.d": {
+      "solved": 34,
+      "hits": 34,
+      "empty": 23,
+      "all_empty": 23,
+      "singletons": 34,
+      "groups": {
+        "easy": {
+          "solved": 28,
+          "hits": 28,
+          "empty": 0,
+          "all_empty": 0,
+          "singletons": 28
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 18,
+          "all_empty": 18,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 6,
+          "hits": 6,
+          "empty": 5,
+          "all_empty": 5,
+          "singletons": 6
+        },
+        "atcoder": {
+          "solved": 22,
+          "hits": 22,
+          "empty": 20,
+          "all_empty": 20,
+          "singletons": 22
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "empty": 3,
+          "all_empty": 3,
+          "singletons": 12
+        }
+      },
+      "tokens": 125220,
+      "empty_tokens": 73693,
+      "closed": null,
+      "loop": 18,
+      "outcomes": {
+        "failed": 115,
+        "passed": 34,
+        "no_code": 23,
+        "timeout": 3
+      },
+      "run": "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175",
+      "sha": "ee4b9e0d074973c02918ad64600ddd591cfef8620e11eeba49c0967fad468fc1",
+      "response_sha": "c3732fa05fb244585da5de906c560781cb8f78e59dbff727cd83adb2e3c351a6",
+      "generation_sha": "9ebe0cc591d2b70c46c2d17d4ca79f63d9a0f51741d309b87b42112db0a09b08",
+      "config_sha": "bc6f96c2e070472ce9f9b2b5b70a9039d0657b576b4830481fd28d232ba3bcf4"
+    },
+    "P0s16R.g16": {
+      "solved": 31,
+      "hits": 31,
+      "empty": 137,
+      "all_empty": 137,
+      "singletons": 31,
+      "groups": {
+        "easy": {
+          "solved": 27,
+          "hits": 27,
+          "empty": 13,
+          "all_empty": 13,
+          "singletons": 27
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 80,
+          "all_empty": 80,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 4,
+          "hits": 4,
+          "empty": 44,
+          "all_empty": 44,
+          "singletons": 4
+        },
+        "atcoder": {
+          "solved": 20,
+          "hits": 20,
+          "empty": 88,
+          "all_empty": 88,
+          "singletons": 20
+        },
+        "leetcode": {
+          "solved": 11,
+          "hits": 11,
+          "empty": 49,
+          "all_empty": 49,
+          "singletons": 11
+        }
+      },
+      "tokens": 2243797,
+      "empty_tokens": 2149947,
+      "closed": 38,
+      "loop": 137,
+      "outcomes": {
+        "no_code": 137,
+        "passed": 31,
+        "failed": 7
+      },
+      "median_thought": 884,
+      "mh_median_thought": 2816.0,
+      "mh_gt4k": 1,
+      "longest_pass": 8061,
+      "longpass": [],
+      "run": "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175",
+      "sha": "ee4b9e0d074973c02918ad64600ddd591cfef8620e11eeba49c0967fad468fc1",
+      "response_sha": "0b12278b786348e58d04b40ce337622b81ebc9a81c0dfb8da051c7aa43892ab9",
+      "generation_sha": "158dbeef6c66409e368e270fcca3af6d0dd7d6be36d5354d513b60833f03edd0",
+      "config_sha": "bc6f96c2e070472ce9f9b2b5b70a9039d0657b576b4830481fd28d232ba3bcf4"
+    },
+    "P1s16R.s16": {
+      "solved": 48,
+      "hits": 171,
+      "empty": 627,
+      "all_empty": 105,
+      "singletons": 7,
+      "groups": {
+        "easy": {
+          "solved": 37,
+          "hits": 144,
+          "empty": 31,
+          "all_empty": 2,
+          "singletons": 4
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 1,
+          "empty": 390,
+          "all_empty": 72,
+          "singletons": 1
+        },
+        "medium": {
+          "solved": 10,
+          "hits": 26,
+          "empty": 206,
+          "all_empty": 31,
+          "singletons": 2
+        },
+        "atcoder": {
+          "solved": 29,
+          "hits": 110,
+          "empty": 408,
+          "all_empty": 72,
+          "singletons": 3
+        },
+        "leetcode": {
+          "solved": 19,
+          "hits": 61,
+          "empty": 219,
+          "all_empty": 33,
+          "singletons": 4
+        }
+      },
+      "tokens": 10843702,
+      "empty_tokens": 9831492,
+      "closed": 249,
+      "loop": 545,
+      "outcomes": {
+        "no_code": 627,
+        "failed": 76,
+        "passed": 171,
+        "timeout": 1
+      },
+      "median_thought": 1470,
+      "mh_median_thought": 5798,
+      "mh_gt4k": 19,
+      "longest_pass": 15477,
+      "longpass": [],
+      "run": "remote5090_rlvr_s2final_v2_P1_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175",
+      "sha": "8c3582c31392bd7e1cad8a6b5a849019a68af4547381a10cade32b7746cc23cd",
+      "response_sha": "67a1dcf200a65be805eee0e83079b680650faebf8dae403f2659c6c1a8196668",
+      "generation_sha": "a1a3f09669d3f3cb4eeafcfa931938b8ac5c05d400d79579b70560213dc34e3a",
+      "direct_only_recovery": {
+        "ids": [
+          "3709",
+          "3736",
+          "3753",
+          "3768",
+          "abc387_b",
+          "abc390_b",
+          "abc391_b",
+          "abc393_d",
+          "abc394_c",
+          "abc394_d",
+          "abc395_c",
+          "abc397_c",
+          "abc398_c",
+          "abc400_b"
+        ],
+        "solved": 12,
+        "hits": 38
+      },
+      "config_sha": "bc6f96c2e070472ce9f9b2b5b70a9039d0657b576b4830481fd28d232ba3bcf4"
+    },
+    "P1s16R.d": {
+      "solved": 37,
+      "hits": 37,
+      "empty": 23,
+      "all_empty": 23,
+      "singletons": 37,
+      "groups": {
+        "easy": {
+          "solved": 29,
+          "hits": 29,
+          "empty": 0,
+          "all_empty": 0,
+          "singletons": 29
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 1,
+          "empty": 18,
+          "all_empty": 18,
+          "singletons": 1
+        },
+        "medium": {
+          "solved": 7,
+          "hits": 7,
+          "empty": 5,
+          "all_empty": 5,
+          "singletons": 7
+        },
+        "atcoder": {
+          "solved": 25,
+          "hits": 25,
+          "empty": 21,
+          "all_empty": 21,
+          "singletons": 25
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "empty": 2,
+          "all_empty": 2,
+          "singletons": 12
+        }
+      },
+      "tokens": 129642,
+      "empty_tokens": 74611,
+      "closed": null,
+      "loop": 17,
+      "outcomes": {
+        "failed": 112,
+        "passed": 37,
+        "no_code": 23,
+        "timeout": 3
+      },
+      "run": "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175",
+      "sha": "8c3582c31392bd7e1cad8a6b5a849019a68af4547381a10cade32b7746cc23cd",
+      "response_sha": "2627c1bf81d0aeed8a3247bc960f72649bd105229f26ed1ff67c9bd1660a7c09",
+      "generation_sha": "4c7798ae2f28562a0ebd97767336be21d273e3133edaf0700d5cd6e5fc24d326",
+      "config_sha": "bc6f96c2e070472ce9f9b2b5b70a9039d0657b576b4830481fd28d232ba3bcf4"
+    },
+    "P1s16R.g16": {
+      "solved": 26,
+      "hits": 26,
+      "empty": 140,
+      "all_empty": 140,
+      "singletons": 26,
+      "groups": {
+        "easy": {
+          "solved": 22,
+          "hits": 22,
+          "empty": 16,
+          "all_empty": 16,
+          "singletons": 22
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 78,
+          "all_empty": 78,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 4,
+          "hits": 4,
+          "empty": 46,
+          "all_empty": 46,
+          "singletons": 4
+        },
+        "atcoder": {
+          "solved": 15,
+          "hits": 15,
+          "empty": 91,
+          "all_empty": 91,
+          "singletons": 15
+        },
+        "leetcode": {
+          "solved": 11,
+          "hits": 11,
+          "empty": 49,
+          "all_empty": 49,
+          "singletons": 11
+        }
+      },
+      "tokens": 2306011,
+      "empty_tokens": 2197363,
+      "closed": 35,
+      "loop": 140,
+      "outcomes": {
+        "no_code": 140,
+        "passed": 26,
+        "failed": 9
+      },
+      "median_thought": 705.5,
+      "mh_median_thought": 5748.5,
+      "mh_gt4k": 4,
+      "longest_pass": 9419,
+      "longpass": [],
+      "run": "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175",
+      "sha": "8c3582c31392bd7e1cad8a6b5a849019a68af4547381a10cade32b7746cc23cd",
+      "response_sha": "86c8b1d9e42f94bc1f91711d56e0c6fefa576648978163df900cea779105791c",
+      "generation_sha": "f310dadf58ff22eba8e0b15395747780b4fb58a10def050c5906e1f49298aa33",
+      "config_sha": "bc6f96c2e070472ce9f9b2b5b70a9039d0657b576b4830481fd28d232ba3bcf4"
+    },
+    "P0s16.d": {
+      "solved": 35,
+      "hits": 35,
+      "empty": 20,
+      "all_empty": 20,
+      "singletons": 35,
+      "groups": {
+        "easy": {
+          "solved": 29,
+          "hits": 29,
+          "empty": 0,
+          "all_empty": 0,
+          "singletons": 29
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 17,
+          "all_empty": 17,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 6,
+          "hits": 6,
+          "empty": 3,
+          "all_empty": 3,
+          "singletons": 6
+        },
+        "atcoder": {
+          "solved": 23,
+          "hits": 23,
+          "empty": 19,
+          "all_empty": 19,
+          "singletons": 23
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "empty": 1,
+          "all_empty": 1,
+          "singletons": 12
+        }
+      },
+      "tokens": 118234,
+      "empty_tokens": 64826,
+      "closed": null,
+      "loop": 17,
+      "outcomes": {
+        "failed": 119,
+        "passed": 35,
+        "no_code": 20,
+        "timeout": 1
+      },
+      "run": "rlvr_s2final_v2_P0_s16_ctx4k16k_b64b32_greedy_s42_nothink_ctx4096_latest175",
+      "sha": "ee4b9e0d074973c02918ad64600ddd591cfef8620e11eeba49c0967fad468fc1",
+      "response_sha": "29265208ec0d7088a8f47e22a72ba906cc41c209f2d7bd5fffca7f08368d8cad",
+      "generation_sha": "dc5577e5a5514dbe51f2844e95a91b7bdef743cebae61e74a2433e5324dba79a"
+    },
+    "P0s16.g16": {
+      "solved": 34,
+      "hits": 34,
+      "empty": 131,
+      "all_empty": 131,
+      "singletons": 34,
+      "groups": {
+        "easy": {
+          "solved": 29,
+          "hits": 29,
+          "empty": 7,
+          "all_empty": 7,
+          "singletons": 29
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 1,
+          "empty": 78,
+          "all_empty": 78,
+          "singletons": 1
+        },
+        "medium": {
+          "solved": 4,
+          "hits": 4,
+          "empty": 46,
+          "all_empty": 46,
+          "singletons": 4
+        },
+        "atcoder": {
+          "solved": 21,
+          "hits": 21,
+          "empty": 85,
+          "all_empty": 85,
+          "singletons": 21
+        },
+        "leetcode": {
+          "solved": 13,
+          "hits": 13,
+          "empty": 46,
+          "all_empty": 46,
+          "singletons": 13
+        }
+      },
+      "tokens": 2189600,
+      "empty_tokens": 2055275,
+      "closed": 44,
+      "loop": 129,
+      "outcomes": {
+        "no_code": 131,
+        "passed": 34,
+        "failed": 10
+      },
+      "median_thought": 1227.0,
+      "mh_median_thought": 3838,
+      "mh_gt4k": 2,
+      "longest_pass": 10476,
+      "longpass": [],
+      "run": "rlvr_s2final_v2_P0_s16_ctx4k16k_b64b32_greedy_s42_think_ctx16384_latest175",
+      "sha": "ee4b9e0d074973c02918ad64600ddd591cfef8620e11eeba49c0967fad468fc1",
+      "response_sha": "ae2d0abc5564d27074100c9bd746dbf02aed7def7f4ecc00f64556c556bf8383",
+      "generation_sha": "4366911ff7a50333fb580ee6d790b1fc492e539fe17cd4db0b8b051b1b451f6d"
+    },
+    "P0s16R.s16": {
+      "solved": 51,
+      "hits": 177,
+      "empty": 611,
+      "all_empty": 94,
+      "singletons": 9,
+      "groups": {
+        "easy": {
+          "solved": 36,
+          "hits": 148,
+          "empty": 27,
+          "all_empty": 1,
+          "singletons": 1
+        },
+        "hard": {
+          "solved": 1,
+          "hits": 1,
+          "empty": 385,
+          "all_empty": 67,
+          "singletons": 1
+        },
+        "medium": {
+          "solved": 14,
+          "hits": 28,
+          "empty": 199,
+          "all_empty": 26,
+          "singletons": 7
+        },
+        "atcoder": {
+          "solved": 32,
+          "hits": 115,
+          "empty": 400,
+          "all_empty": 64,
+          "singletons": 5
+        },
+        "leetcode": {
+          "solved": 19,
+          "hits": 62,
+          "empty": 211,
+          "all_empty": 30,
+          "singletons": 4
+        }
+      },
+      "tokens": 10872166,
+      "empty_tokens": 9580006,
+      "closed": 265,
+      "loop": 547,
+      "outcomes": {
+        "no_code": 611,
+        "failed": 86,
+        "passed": 177,
+        "timeout": 1
+      },
+      "median_thought": 1644,
+      "mh_median_thought": 7621,
+      "mh_gt4k": 22,
+      "longest_pass": 15815,
+      "longpass": [],
+      "run": "remote5090_rlvr_s2final_v2_P0_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175",
+      "sha": "ee4b9e0d074973c02918ad64600ddd591cfef8620e11eeba49c0967fad468fc1",
+      "response_sha": "a6b27ab0732701b15b782ce43bd137c6a34766b8262b46c9c4d6adc2d0545af6",
+      "generation_sha": "52572ede4143eab31076c2bcb2f5e439df7db1f6b0369d1abc44cfc2d3171acd",
+      "direct_only_recovery": {
+        "ids": [
+          "3709",
+          "3747",
+          "3753",
+          "abc391_b",
+          "abc394_d",
+          "abc395_c",
+          "abc397_c",
+          "abc398_c"
+        ],
+        "solved": 8,
+        "hits": 22
+      },
+      "config_sha": "bc6f96c2e070472ce9f9b2b5b70a9039d0657b576b4830481fd28d232ba3bcf4"
+    },
+    "P1s8R.d": {
+      "solved": 34,
+      "hits": 34,
+      "empty": 25,
+      "all_empty": 25,
+      "singletons": 34,
+      "groups": {
+        "easy": {
+          "solved": 29,
+          "hits": 29,
+          "empty": 0,
+          "all_empty": 0,
+          "singletons": 29
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 19,
+          "all_empty": 19,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 5,
+          "hits": 5,
+          "empty": 6,
+          "all_empty": 6,
+          "singletons": 5
+        },
+        "atcoder": {
+          "solved": 22,
+          "hits": 22,
+          "empty": 21,
+          "all_empty": 21,
+          "singletons": 22
+        },
+        "leetcode": {
+          "solved": 12,
+          "hits": 12,
+          "empty": 4,
+          "all_empty": 4,
+          "singletons": 12
+        }
+      },
+      "tokens": 130402,
+      "empty_tokens": 81054,
+      "closed": null,
+      "loop": 20,
+      "outcomes": {
+        "failed": 112,
+        "passed": 34,
+        "no_code": 25,
+        "timeout": 4
+      },
+      "run": "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175",
+      "sha": "f75c39c854e351ac83b42f73c5f7230dbd12265d1ab59e8fd1d1abd74b509de1",
+      "response_sha": "60a0be9c97ecbf8b3b3092c13be06f08d54750b3f6d83b7e045e533b6207e836",
+      "generation_sha": "88275c90c643ee6b17c405c4770fcf0fe21ad69c97c03d85b2eaa9c44a000c38"
+    },
+    "P1s8R.g16": {
+      "solved": 36,
+      "hits": 36,
+      "empty": 124,
+      "all_empty": 124,
+      "singletons": 36,
+      "groups": {
+        "easy": {
+          "solved": 30,
+          "hits": 30,
+          "empty": 8,
+          "all_empty": 8,
+          "singletons": 30
+        },
+        "hard": {
+          "solved": 0,
+          "hits": 0,
+          "empty": 78,
+          "all_empty": 78,
+          "singletons": 0
+        },
+        "medium": {
+          "solved": 6,
+          "hits": 6,
+          "empty": 38,
+          "all_empty": 38,
+          "singletons": 6
+        },
+        "atcoder": {
+          "solved": 21,
+          "hits": 21,
+          "empty": 82,
+          "all_empty": 82,
+          "singletons": 21
+        },
+        "leetcode": {
+          "solved": 15,
+          "hits": 15,
+          "empty": 42,
+          "all_empty": 42,
+          "singletons": 15
+        }
+      },
+      "tokens": 2113132,
+      "empty_tokens": 1944129,
+      "closed": 51,
+      "loop": 124,
+      "outcomes": {
+        "no_code": 124,
+        "passed": 36,
+        "failed": 14,
+        "wasi_trap": 1
+      },
+      "median_thought": 1212.5,
+      "mh_median_thought": 3774.0,
+      "mh_gt4k": 2,
+      "longest_pass": 9912,
+      "longpass": [],
+      "run": "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175",
+      "sha": "f75c39c854e351ac83b42f73c5f7230dbd12265d1ab59e8fd1d1abd74b509de1",
+      "response_sha": "0567dcfecea751408406f2bf778754bffafe192c602cdd4eab7ef888b6539d95",
+      "generation_sha": "c8b8475ca4a139718ae858a6d3ded09d4559abef607063a9ff6a2a414c7afb52"
+    }
+  },
+  "pairs": {
+    "P0s16R.s16 to P1s16R.s16": {
+      "kept": 45,
+      "gains": [
+        "3708",
+        "3773",
+        "3799"
+      ],
+      "losses": [
+        "3791",
+        "3793",
+        "3832",
+        "abc390_c",
+        "abc394_d",
+        "abc395_b"
+      ],
+      "mcnemar_p": 0.5078125,
+      "all": [
+        45,
+        0.875,
+        29
+      ],
+      "mh": [
+        11,
+        0.988,
+        6
+      ]
+    },
+    "S2R.s16 to P0s16R.s16": {
+      "kept": 45,
+      "gains": [
+        "3760",
+        "3793",
+        "3832",
+        "abc390_c",
+        "abc393_d",
+        "abc394_d"
+      ],
+      "losses": [
+        "abc393_a",
+        "abc398_a"
+      ],
+      "mcnemar_p": 0.2890625,
+      "all": [
+        45,
+        1.234,
+        18
+      ],
+      "mh": [
+        10,
+        1.334,
+        3
+      ]
+    },
+    "P1s8R.g16 to P1s16R.g16": {
+      "kept": 23,
+      "gains": [
+        "3708",
+        "3764",
+        "abc392_a"
+      ],
+      "losses": [
+        "3705",
+        "3709",
+        "3736",
+        "3753",
+        "3768",
+        "3773",
+        "abc387_b",
+        "abc388_c",
+        "abc390_c",
+        "abc391_b",
+        "abc397_c",
+        "abc399_b",
+        "abc400_b"
+      ],
+      "mcnemar_p": 0.021270751953125,
+      "lost_to_no_code": 12,
+      "gained_from_no_code": 1,
+      "all": [
+        23,
+        1.044,
+        10
+      ],
+      "mh": [
+        3,
+        2.642,
+        0
+      ]
+    },
+    "P1s8R.d to P1s16R.d": {
+      "kept": 34,
+      "gains": [
+        "abc393_d",
+        "abc394_c",
+        "abc397_c"
+      ],
+      "losses": [],
+      "mcnemar_p": 0.25,
+      "lost_to_no_code": 0,
+      "gained_from_no_code": 0
+    },
+    "P1s8R.d to P1s8R.g16": {
+      "kept": 29,
+      "gains": [
+        "3705",
+        "3773",
+        "3785",
+        "abc388_c",
+        "abc390_c",
+        "abc397_c",
+        "abc399_b"
+      ],
+      "losses": [
+        "abc390_b",
+        "abc392_a",
+        "abc394_d",
+        "abc395_c",
+        "abc398_c"
+      ],
+      "mcnemar_p": 0.7744140625,
+      "lost_to_no_code": 3,
+      "gained_from_no_code": 0,
+      "joint": 50,
+      "jointwins": [
+        31,
+        36
+      ],
+      "fallback": 39
+    },
+    "S2.g32 to P0s8.g32": {
+      "kept": 25,
+      "gains": [
+        "3704",
+        "3705",
+        "3708",
+        "3709",
+        "3768",
+        "3785",
+        "abc390_a",
+        "abc396_b",
+        "abc398_c",
+        "abc400_b"
+      ],
+      "losses": [],
+      "mcnemar_p": 0.001953125,
+      "lost_to_no_code": 0,
+      "gained_from_no_code": 6,
+      "all": [
+        25,
+        0.98,
+        13
+      ],
+      "mh": [
+        1,
+        1.286,
+        0
+      ]
+    },
+    "P0s8.g16 to P0s8.g32": {
+      "kept": 26,
+      "gains": [
+        "3705",
+        "3708",
+        "3785",
+        "abc390_a",
+        "abc391_b",
+        "abc392_a",
+        "abc396_b",
+        "abc398_c",
+        "abc400_b"
+      ],
+      "losses": [
+        "3753",
+        "abc390_b",
+        "abc395_b",
+        "abc399_c"
+      ],
+      "mcnemar_p": 0.266845703125,
+      "lost_to_no_code": 3,
+      "gained_from_no_code": 6,
+      "all": [
+        26,
+        1.068,
+        5
+      ],
+      "mh": [
+        1,
+        1.3,
+        0
+      ]
+    },
+    "S2.d to P0s16.d": {
+      "kept": 35,
+      "gains": [],
+      "losses": [
+        "abc397_c",
+        "abc399_b"
+      ],
+      "mcnemar_p": 0.5,
+      "lost_to_no_code": 0,
+      "gained_from_no_code": 0
+    },
+    "S2.g16 to P0s16.g16": {
+      "kept": 26,
+      "gains": [
+        "3708",
+        "3709",
+        "3736",
+        "3773",
+        "3817",
+        "abc393_d",
+        "abc396_b",
+        "abc398_c"
+      ],
+      "losses": [
+        "3705",
+        "3753",
+        "3785",
+        "abc392_a",
+        "abc399_b"
+      ],
+      "mcnemar_p": 0.5810546875,
+      "lost_to_no_code": 2,
+      "gained_from_no_code": 5,
+      "all": [
+        26,
+        0.991,
+        13
+      ],
+      "mh": [
+        3,
+        0.768,
+        3
+      ]
+    },
+    "P0s8.g16 to P0s16.g16": {
+      "kept": 26,
+      "gains": [
+        "3708",
+        "3773",
+        "abc388_c",
+        "abc390_a",
+        "abc391_b",
+        "abc393_d",
+        "abc396_b",
+        "abc398_c"
+      ],
+      "losses": [
+        "3753",
+        "abc390_b",
+        "abc395_b",
+        "abc399_b"
+      ],
+      "mcnemar_p": 0.3876953125,
+      "lost_to_no_code": 1,
+      "gained_from_no_code": 7,
+      "all": [
+        26,
+        1.126,
+        9
+      ],
+      "mh": [
+        2,
+        1.446,
+        0
+      ]
+    },
+    "P0s16.d to P0s16.g16": {
+      "kept": 28,
+      "gains": [
+        "3708",
+        "3773",
+        "abc388_b",
+        "abc388_c",
+        "abc393_d",
+        "abc396_b"
+      ],
+      "losses": [
+        "3753",
+        "abc390_b",
+        "abc392_a",
+        "abc394_c",
+        "abc394_d",
+        "abc395_c",
+        "abc400_b"
+      ],
+      "mcnemar_p": 1,
+      "lost_to_no_code": 6,
+      "gained_from_no_code": 0,
+      "joint": 43,
+      "jointwins": [
+        29,
+        34
+      ],
+      "fallback": 40
+    },
+    "S2.s16 to P0s8.s16": {
+      "kept": 48,
+      "gains": [
+        "3773",
+        "abc395_b",
+        "abc398_b"
+      ],
+      "losses": [
+        "3748",
+        "3788",
+        "3832",
+        "abc393_a",
+        "abc393_b",
+        "abc393_f",
+        "abc394_d",
+        "abc396_c",
+        "abc396_d",
+        "abc398_a"
+      ],
+      "mcnemar_p": 0.09228515625,
+      "all": [
+        48,
+        1.12,
+        19
+      ],
+      "mh": [
+        13,
+        1.163,
+        4
+      ]
+    },
+    "s32.s16 to P0s8.s16": {
+      "kept": 46,
+      "gains": [
+        "3750",
+        "3773",
+        "abc391_a",
+        "abc398_b",
+        "abc400_c"
+      ],
+      "losses": [
+        "3799",
+        "3832",
+        "abc389_f",
+        "abc391_f",
+        "abc393_a",
+        "abc393_b",
+        "abc393_e",
+        "abc394_d",
+        "abc395_e",
+        "abc396_d",
+        "abc398_a",
+        "arc194_e",
+        "arc195_a"
+      ],
+      "mcnemar_p": 0.09625244140625,
+      "all": [
+        46,
+        2.685,
+        1
+      ],
+      "mh": [
+        11,
+        3.894,
+        0
+      ]
+    },
+    "S2R.s16 to P1s16R.s16": {
+      "kept": 43,
+      "gains": [
+        "3708",
+        "3760",
+        "3773",
+        "3799",
+        "abc393_d"
+      ],
+      "losses": [
+        "3791",
+        "abc393_a",
+        "abc395_b",
+        "abc398_a"
+      ],
+      "mcnemar_p": 1,
+      "all": [
+        43,
+        1.198,
+        15
+      ],
+      "mh": [
+        9,
+        1.422,
+        3
+      ]
+    },
+    "P0s16R.d to P1s16R.d": {
+      "kept": 34,
+      "gains": [
+        "abc389_b",
+        "abc393_d",
+        "abc394_c"
+      ],
+      "losses": [],
+      "mcnemar_p": 0.25,
+      "lost_to_no_code": 0,
+      "gained_from_no_code": 0
+    },
+    "P0s16R.g16 to P1s16R.g16": {
+      "kept": 23,
+      "gains": [
+        "3708",
+        "3747",
+        "3764"
+      ],
+      "losses": [
+        "3705",
+        "3736",
+        "3768",
+        "abc387_b",
+        "abc388_b",
+        "abc388_c",
+        "abc390_b",
+        "abc400_b"
+      ],
+      "mcnemar_p": 0.2265625,
+      "lost_to_no_code": 7,
+      "gained_from_no_code": 2,
+      "all": [
+        23,
+        1.032,
+        6
+      ],
+      "mh": [
+        3,
+        2.704,
+        0
+      ]
+    },
+    "P0s16R.d to P0s16R.g16": {
+      "kept": 26,
+      "gains": [
+        "3705",
+        "3785",
+        "abc388_b",
+        "abc388_c",
+        "abc389_b"
+      ],
+      "losses": [
+        "3709",
+        "3747",
+        "3753",
+        "abc391_b",
+        "abc394_d",
+        "abc395_c",
+        "abc397_c",
+        "abc398_c"
+      ],
+      "mcnemar_p": 0.5810546875,
+      "lost_to_no_code": 6,
+      "gained_from_no_code": 0,
+      "joint": 37,
+      "jointwins": [
+        28,
+        31
+      ],
+      "fallback": 37
+    },
+    "P1s16R.d to P1s16R.g16": {
+      "kept": 23,
+      "gains": [
+        "3708",
+        "3764",
+        "3785"
+      ],
+      "losses": [
+        "3709",
+        "3736",
+        "3753",
+        "3768",
+        "abc387_b",
+        "abc390_b",
+        "abc391_b",
+        "abc393_d",
+        "abc394_c",
+        "abc394_d",
+        "abc395_c",
+        "abc397_c",
+        "abc398_c",
+        "abc400_b"
+      ],
+      "mcnemar_p": 0.012725830078125,
+      "lost_to_no_code": 12,
+      "gained_from_no_code": 0,
+      "joint": 35,
+      "jointwins": [
+        25,
+        26
+      ],
+      "fallback": 38
+    },
+    "S2.d to P0s8.d": {
+      "kept": 36,
+      "gains": [],
+      "losses": [
+        "abc399_b"
+      ],
+      "mcnemar_p": 1,
+      "lost_to_no_code": 0,
+      "gained_from_no_code": 0
+    },
+    "S2.g16 to P0s8.g16": {
+      "kept": 25,
+      "gains": [
+        "3709",
+        "3736",
+        "3817",
+        "abc390_b",
+        "abc395_b"
+      ],
+      "losses": [
+        "3705",
+        "3785",
+        "abc388_c",
+        "abc390_a",
+        "abc391_b",
+        "abc392_a"
+      ],
+      "mcnemar_p": 1,
+      "lost_to_no_code": 3,
+      "gained_from_no_code": 4,
+      "all": [
+        25,
+        0.981,
+        13
+      ],
+      "mh": [
+        2,
+        0.615,
+        2
+      ]
+    },
+    "P0s8.d to P0s8.g16": {
+      "kept": 27,
+      "gains": [
+        "abc388_b",
+        "abc395_b",
+        "abc399_b"
+      ],
+      "losses": [
+        "abc390_a",
+        "abc391_b",
+        "abc392_a",
+        "abc394_c",
+        "abc394_d",
+        "abc395_c",
+        "abc397_c",
+        "abc398_c",
+        "abc400_b"
+      ],
+      "mcnemar_p": 0.14599609375,
+      "lost_to_no_code": 8,
+      "gained_from_no_code": 0,
+      "joint": 40,
+      "jointwins": [
+        28,
+        30
+      ],
+      "fallback": 38
+    },
+    "S2.d to S2.g16": {
+      "kept": 27,
+      "gains": [
+        "3705",
+        "3785",
+        "abc388_b",
+        "abc388_c"
+      ],
+      "losses": [
+        "3709",
+        "3736",
+        "3817",
+        "abc390_b",
+        "abc394_c",
+        "abc394_d",
+        "abc395_c",
+        "abc397_c",
+        "abc398_c",
+        "abc400_b"
+      ],
+      "mcnemar_p": 0.1795654296875,
+      "lost_to_no_code": 8,
+      "gained_from_no_code": 0,
+      "joint": 40,
+      "jointwins": [
+        29,
+        31
+      ],
+      "fallback": 39
+    },
+    "S1.s16 to S2.s16": {
+      "kept": 48,
+      "gains": [
+        "3748",
+        "3750",
+        "3760",
+        "3788",
+        "abc390_c",
+        "abc391_a",
+        "abc393_a",
+        "abc393_f",
+        "abc398_a",
+        "abc400_c"
+      ],
+      "losses": [
+        "3773",
+        "abc398_b"
+      ],
+      "mcnemar_p": 0.03857421875,
+      "all": [
+        48,
+        0.989,
+        25
+      ],
+      "mh": [
+        12,
+        1.168,
+        5
+      ]
+    },
+    "S1.s32 to S2.s32": {
+      "kept": 48,
+      "gains": [
+        "3750",
+        "3759",
+        "3793",
+        "abc391_a",
+        "abc393_a",
+        "abc396_b",
+        "abc398_a"
+      ],
+      "losses": [
+        "3832",
+        "abc390_c",
+        "abc393_e",
+        "abc395_b"
+      ],
+      "mcnemar_p": 0.548828125,
+      "all": [
+        48,
+        1.03,
+        23
+      ],
+      "mh": [
+        13,
+        1.303,
+        3
+      ]
+    },
+    "S2.s16 to S2.s32": {
+      "kept": 50,
+      "gains": [
+        "3759",
+        "3773",
+        "3793",
+        "abc398_b",
+        "arc195_a"
+      ],
+      "losses": [
+        "3748",
+        "3760",
+        "3788",
+        "3832",
+        "abc390_c",
+        "abc393_f",
+        "abc396_d",
+        "abc400_c"
+      ],
+      "mcnemar_p": 0.5810546875,
+      "all": [
+        50,
+        1.033,
+        23
+      ],
+      "mh": [
+        12,
+        1.292,
+        1
+      ]
+    },
+    "S1R.s16 to S2R.s16": {
+      "kept": 45,
+      "gains": [
+        "3791",
+        "abc395_b"
+      ],
+      "losses": [
+        "3759",
+        "3760",
+        "3773",
+        "3788",
+        "3793",
+        "3799",
+        "3832",
+        "abc390_c",
+        "abc393_d",
+        "abc394_d",
+        "abc396_c"
+      ],
+      "mcnemar_p": 0.0224609375,
+      "all": [
+        45,
+        0.966,
+        25
+      ],
+      "mh": [
+        9,
+        1.088,
+        4
+      ]
+    },
+    "S1R.s32 to S2R.s32": {
+      "kept": 47,
+      "gains": [
+        "3759",
+        "3788",
+        "abc396_b"
+      ],
+      "losses": [
+        "3748",
+        "3773",
+        "3799",
+        "abc390_c",
+        "abc395_b",
+        "abc396_c",
+        "abc397_b"
+      ],
+      "mcnemar_p": 0.34375,
+      "all": [
+        47,
+        1.082,
+        21
+      ],
+      "mh": [
+        11,
+        0.886,
+        7
+      ]
+    },
+    "S2R.s16 to S2R.s32": {
+      "kept": 44,
+      "gains": [
+        "3708",
+        "3759",
+        "3788",
+        "3832",
+        "abc393_d",
+        "abc394_d"
+      ],
+      "losses": [
+        "3791",
+        "abc395_b",
+        "abc398_a"
+      ],
+      "mcnemar_p": 0.5078125,
+      "all": [
+        44,
+        1.04,
+        20
+      ],
+      "mh": [
+        9,
+        1.569,
+        3
+      ]
+    },
+    "S1.g16 to S2.g16": {
+      "kept": 27,
+      "gains": [
+        "3731",
+        "3785",
+        "abc392_a",
+        "abc399_b"
+      ],
+      "losses": [
+        "3750",
+        "3773",
+        "3817",
+        "abc393_d",
+        "abc395_c",
+        "abc397_c",
+        "abc398_c",
+        "abc400_b"
+      ],
+      "mcnemar_p": 0.3876953125,
+      "lost_to_no_code": 7,
+      "gained_from_no_code": 2,
+      "all": [
+        27,
+        1.166,
+        9
+      ],
+      "mh": [
+        3,
+        2.386,
+        1
+      ]
+    },
+    "S1.g32 to S2.g32": {
+      "kept": 22,
+      "gains": [
+        "abc388_b",
+        "abc392_a",
+        "abc399_b"
+      ],
+      "losses": [
+        "3704",
+        "3753",
+        "3768",
+        "abc390_b",
+        "abc398_c",
+        "abc399_c",
+        "abc400_b"
+      ],
+      "mcnemar_p": 0.34375,
+      "lost_to_no_code": 5,
+      "gained_from_no_code": 2,
+      "all": [
+        22,
+        1.162,
+        8
+      ],
+      "mh": [
+        1,
+        0.865,
+        1
+      ]
+    },
+    "s32.g16 to P0s8.g16": {
+      "kept": 27,
+      "gains": [
+        "3753",
+        "abc390_b",
+        "abc395_b"
+      ],
+      "losses": [
+        "3799",
+        "abc388_c",
+        "abc389_f",
+        "abc390_a",
+        "abc390_c",
+        "abc392_a",
+        "abc394_c",
+        "abc395_c",
+        "abc395_e",
+        "abc396_d",
+        "abc398_a",
+        "abc400_b"
+      ],
+      "mcnemar_p": 0.03515625,
+      "lost_to_no_code": 11,
+      "gained_from_no_code": 0,
+      "all": [
+        27,
+        1.735,
+        4
+      ],
+      "mh": [
+        2,
+        2.834,
+        0
+      ]
+    }
+  },
+  "method": "Matched batch comparisons within GPU. R denotes RTX 5090. Exact two-sided McNemar test. Length summaries [shared tasks, median paired thought-length ratio, shorter tasks] compare median successful thought tokens per problem. Native long passes exceed 16384 prompt + completion tokens.",
+  "training": {
+    "P0": {
+      "smoke": {
+        "8": {
+          "tasks": 103,
+          "passed": 26,
+          "pass@1": 0.2524271844660194,
+          "nonempty_think": 103,
+          "avg_tokens": 18704.1,
+          "by_difficulty": {
+            "easy": "23/68",
+            "hard": "0/9",
+            "medium": "3/26"
+          },
+          "by_kind": {
+            "fn": "12/28",
+            "stdio": "14/75"
+          },
+          "statuses": {
+            "unclosed_think": 62,
+            "passed": 26,
+            "failed": 15
+          }
+        },
+        "16": {
+          "tasks": 103,
+          "passed": 20,
+          "pass@1": 0.1941747572815534,
+          "nonempty_think": 103,
+          "avg_tokens": 19565.8,
+          "by_difficulty": {
+            "easy": "17/68",
+            "hard": "0/9",
+            "medium": "3/26"
+          },
+          "by_kind": {
+            "fn": "10/28",
+            "stdio": "10/75"
+          },
+          "statuses": {
+            "unclosed_think": 64,
+            "failed": 19,
+            "passed": 20
+          }
+        }
+      },
+      "8": {
+        "step_s": 3997.8,
+        "sampled_probs": 32,
+        "update_groups": 16,
+        "informative_probs": 17,
+        "mh_measured_passes": 29,
+        "mh_thinking_passes_gt4096": 6,
+        "timeouts": 4,
+        "unclosed_or_no_code": 133,
+        "gen_tokens": 5330649,
+        "kv_preemptions": 0,
+        "active_trajs": 177,
+        "total_trajs": 384,
+        "unique_ids": 32,
+        "most_frequent_counts": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "selection_counts": {
+          "unseen": 32
+        },
+        "updates_per_step_hour": 14.41
+      },
+      "14": {
+        "step_s": 6989.3,
+        "sampled_probs": 56,
+        "update_groups": 29,
+        "informative_probs": 30,
+        "mh_measured_passes": 57,
+        "mh_thinking_passes_gt4096": 21,
+        "timeouts": 4,
+        "unclosed_or_no_code": 226,
+        "gen_tokens": 9538603,
+        "kv_preemptions": 0,
+        "active_trajs": 317,
+        "total_trajs": 672,
+        "unique_ids": 56,
+        "most_frequent_counts": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "selection_counts": {
+          "unseen": 56
+        },
+        "updates_per_step_hour": 14.94
+      },
+      "16": {
+        "step_s": 7541.5,
+        "sampled_probs": 64,
+        "update_groups": 32,
+        "informative_probs": 33,
+        "mh_measured_passes": 79,
+        "mh_thinking_passes_gt4096": 28,
+        "timeouts": 6,
+        "unclosed_or_no_code": 247,
+        "gen_tokens": 10360819,
+        "kv_preemptions": 0,
+        "active_trajs": 353,
+        "total_trajs": 768,
+        "unique_ids": 63,
+        "most_frequent_counts": [
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "selection_counts": {
+          "unseen": 63,
+          "frontier": 1
+        },
+        "updates_per_step_hour": 15.28
+      },
+      "metrics_sha256": "f0b9796bcd386bf6b3924aa4309c8326b2304665b36ba9b3614ab5fd856b0296"
+    },
+    "P1": {
+      "smoke": {
+        "8": {
+          "tasks": 103,
+          "passed": 25,
+          "pass@1": 0.24271844660194175,
+          "nonempty_think": 103,
+          "avg_tokens": 19705.4,
+          "by_difficulty": {
+            "easy": "21/68",
+            "hard": "0/9",
+            "medium": "4/26"
+          },
+          "by_kind": {
+            "fn": "14/28",
+            "stdio": "11/75"
+          },
+          "statuses": {
+            "unclosed_think": 65,
+            "failed": 13,
+            "passed": 25
+          }
+        },
+        "16": {
+          "tasks": 103,
+          "passed": 22,
+          "pass@1": 0.21359223300970873,
+          "nonempty_think": 103,
+          "avg_tokens": 19849.0,
+          "by_difficulty": {
+            "easy": "19/68",
+            "hard": "0/9",
+            "medium": "3/26"
+          },
+          "by_kind": {
+            "fn": "10/28",
+            "stdio": "12/75"
+          },
+          "statuses": {
+            "unclosed_think": 67,
+            "failed": 14,
+            "passed": 22
+          }
+        }
+      },
+      "8": {
+        "step_s": 3609.4,
+        "sampled_probs": 32,
+        "update_groups": 17,
+        "informative_probs": 18,
+        "mh_measured_passes": 43,
+        "mh_thinking_passes_gt4096": 9,
+        "timeouts": 0,
+        "unclosed_or_no_code": 111,
+        "gen_tokens": 4648496,
+        "kv_preemptions": 0,
+        "active_trajs": 192,
+        "total_trajs": 384,
+        "unique_ids": 22,
+        "most_frequent_counts": [
+          3,
+          3,
+          3,
+          3,
+          2
+        ],
+        "selection_counts": {
+          "unseen": 22,
+          "consolidation": 3,
+          "frontier": 3,
+          "retention": 3,
+          "rare": 1
+        },
+        "updates_per_step_hour": 16.96
+      },
+      "14": {
+        "step_s": 5707.599999999999,
+        "sampled_probs": 56,
+        "update_groups": 35,
+        "informative_probs": 36,
+        "mh_measured_passes": 69,
+        "mh_thinking_passes_gt4096": 18,
+        "timeouts": 2,
+        "unclosed_or_no_code": 160,
+        "gen_tokens": 7325587,
+        "kv_preemptions": 0,
+        "active_trajs": 393,
+        "total_trajs": 672,
+        "unique_ids": 34,
+        "most_frequent_counts": [
+          7,
+          6,
+          4,
+          3,
+          2
+        ],
+        "selection_counts": {
+          "unseen": 34,
+          "consolidation": 8,
+          "frontier": 8,
+          "retention": 5,
+          "rare": 1
+        },
+        "updates_per_step_hour": 22.08
+      },
+      "16": {
+        "step_s": 6863.5,
+        "sampled_probs": 64,
+        "update_groups": 40,
+        "informative_probs": 41,
+        "mh_measured_passes": 78,
+        "mh_thinking_passes_gt4096": 27,
+        "timeouts": 2,
+        "unclosed_or_no_code": 201,
+        "gen_tokens": 8914907,
+        "kv_preemptions": 0,
+        "active_trajs": 446,
+        "total_trajs": 768,
+        "unique_ids": 39,
+        "most_frequent_counts": [
+          9,
+          7,
+          4,
+          3,
+          2
+        ],
+        "selection_counts": {
+          "unseen": 39,
+          "consolidation": 9,
+          "frontier": 10,
+          "retention": 5,
+          "rare": 1
+        },
+        "updates_per_step_hour": 20.98
+      },
+      "metrics_sha256": "ad10939080b6dfae9b12afcbb6a717aac8147114f5af9e85828c4bd266188f5a"
+    }
+  },
+  "identity": {
+    "s2_npz": "d56cae833b31db9e06e5c7520959c337b70f5107f7337cfcc9e571c20dc8dd0f",
+    "s2_common_tensor_digest": "33d439e7dc59ea5b4b167c3c6c286be2eee4d95c74e95a70548f142c432b9248",
+    "P0s8_pth": "de3a1194cd0196bf05e184b22d32f240aba70eeafbc2a1321f4cda262e18e3c8",
+    "P0s8_common_tensor_digest": "3f4b71886856d44d76cfd72b297537ec875c0e7c0a6582b05d6282e60d11085d"
+  },
+  "sync": {
+    "snapshot": "2026-12-31 22:40 CST",
+    "source": "/root/autodl-tmp/eval/livecodebench",
+    "file_sha256": {
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/inference.json": "b3d0c7d92104bd34206b95dacd8670c452a3b0d8e61be6b16f405a9349cb3aff",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.generations.json": "52572ede4143eab31076c2bcb2f5e439df7db1f6b0369d1abc44cfc2d3171acd",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.generations.json.gz": "1564a108db85e122f20a9f454a25c7779c568ce2051846ae14dd6ebfe716f7c3",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.metrics.json": "3828316b144a41415f8262f3f7b5578b0edec7ad076c5bebf27989e13d8064e0",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.results.jsonl": "d7d635e03a2309ea62834a87f38563e233df1a2a0ba25f8dc7d19c9805e8de72",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.run_signature.json": "3ad73169c285f519ad0d454e97e6c9a4b8913fe60c028041a1c3259584582a57",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.sample_results.jsonl": "3f1625efd02a52115c9465b9f2df38d5c6507dedf5a52a3d6b564f1196dc5464",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/responses.jsonl": "a6b27ab0732701b15b782ce43bd137c6a34766b8262b46c9c4d6adc2d0545af6",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/inference.json": "921f58d4021a0cd8b894e4153311393e323ffabe2b7779ca6112241796280c90",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.generations.json": "9ebe0cc591d2b70c46c2d17d4ca79f63d9a0f51741d309b87b42112db0a09b08",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.generations.json.gz": "91221262fdeaf5160910202602d064be12d5904ef3c1005a130c5c4654868549",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.metrics.json": "249417cc3ebfb7b17e5304fbf8dcbb0db38e6378a4138414d6d32e69fb85bbe4",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.results.jsonl": "de71473c9a6be7fdb50dbcc5b343a17e59975bcf43d75aafc94f0a4d71efbb99",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.run_signature.json": "a3d52ea4d01d34c4f11e6732a58668f7a15c0b1796954caf040c8167bcd1f31d",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/responses.jsonl": "c3732fa05fb244585da5de906c560781cb8f78e59dbff727cd83adb2e3c351a6",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/inference.json": "0445199320f449f6e0d0983ea349b86a2fe626d27a410988ec79a4e9b9821481",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.generations.json": "158dbeef6c66409e368e270fcca3af6d0dd7d6be36d5354d513b60833f03edd0",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.generations.json.gz": "858baa547bf896a4c93d8f2eadc2995479a4cb1a1abd3b7c16ab4f86c778c5a8",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.metrics.json": "81dfab0957a3773eb5c6feea278f0f86a94e0a3452d7a4164fe5fecfd76d0932",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.results.jsonl": "a1bb53163a6f63d6fac2c60ce93083f41f6b58dee76a852ab03829e34165fdbb",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.run_signature.json": "a5b5d209d3a567f97b52b59557401ad79b1fc2f8baf54e55aa3ba8e62b977057",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/responses.jsonl": "0b12278b786348e58d04b40ce337622b81ebc9a81c0dfb8da051c7aa43892ab9",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/inference.json": "afb407a197a04bfc0060a6a326a22eaa924c09e95638435b4d3da439e4f57142",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.generations.json": "88275c90c643ee6b17c405c4770fcf0fe21ad69c97c03d85b2eaa9c44a000c38",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.generations.json.gz": "0bea7ae7eb0896632c83528ffe2fa11d963b37b4efcc88d91b42d9d5f3a8c012",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.metrics.json": "53222def8c62c38dfa9e5a0513a1dd1d253db8abcf19517b61bc7cdefd25c279",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.results.jsonl": "ecdae286b407afb271750bfb242eca01271df77b7b812aec15507300b0828711",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.run_signature.json": "a61792dd9aa87168866ba9ef61368775c69e9b22433bcff01d7bfe0e62042697",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/responses.jsonl": "60a0be9c97ecbf8b3b3092c13be06f08d54750b3f6d83b7e045e533b6207e836",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/inference.json": "a25748ca1c47cb0bb567e3f4316f19e7fb6a33dfa4735cbe673e0a05187b14a6",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.generations.json": "c8b8475ca4a139718ae858a6d3ded09d4559abef607063a9ff6a2a414c7afb52",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.generations.json.gz": "631e8f52fc0349ac60c867fd2649077bbedd7de2a9ff0bfd69fd65e69f626b44",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.metrics.json": "e86782afdc768724694e113eb769c1f705f5f8d31a30231150bbd914bc6a7c0b",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.results.jsonl": "54ba40817714a1c0536ae2083c9aed94a8184d9ee0bcc3ce7b6811a440ac092b",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.run_signature.json": "7d2c40155c838ad94aa8caccb148b12ae7b0a57396b935d17ff9ae35cc1978a8",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/responses.jsonl": "0567dcfecea751408406f2bf778754bffafe192c602cdd4eab7ef888b6539d95",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/inference.json": "beececf6dee1fa0ec6c54471249670233bee035504dca47ad99762c768202cb5",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.generations.json": "a1a3f09669d3f3cb4eeafcfa931938b8ac5c05d400d79579b70560213dc34e3a",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.generations.json.gz": "01b67e4a71536468538a9d7f79003a825beeacdacc141611eba4442f63139ae4",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.metrics.json": "dab50cb821a5a8aac6579dec1e6bfb266a404fed4fbfb7b72c044b42435e96ca",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.results.jsonl": "46b2a81fe03766c2630f0e0426b64c9976dbd051c8f349fbe156929b40aa1148",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.run_signature.json": "cf6a3d0669e613b40123aabcfa3b470dec1cbc039e3aac1aba63b99ad6fa5ba7",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/latest.sample_results.jsonl": "95776a79f4679ccfceea9504158ef9628f4e3cee9affd21aba33a6e110d1f7f7",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx16384_b48_pass5_s42_think_ctx16384_latest175/responses.jsonl": "67a1dcf200a65be805eee0e83079b680650faebf8dae403f2659c6c1a8196668",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/inference.json": "98273e14ac7bbe9c3f7f535f23cbea9015be9ff33314b6f64a521cfad37d9a87",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.generations.json": "4c7798ae2f28562a0ebd97767336be21d273e3133edaf0700d5cd6e5fc24d326",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.generations.json.gz": "1545ab4b79860e46a656c750edc8a1fdb3ab7ba4c7a603f61f8dcc77c9f08eee",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.metrics.json": "decbaa8d94a4253e26dbdcbba16b6eba5c8684434450e3ddfb6fefc6dc0bf7cf",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.results.jsonl": "25bf56367d5d963db84addc22f86478f4b381726c10cef2d28c8e061f70717fe",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/latest.run_signature.json": "2f5e47d716efe2793f289570f93248a2b1c17f70df161885ec0e5ded0764a480",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_nothink_ctx4096_latest175/responses.jsonl": "2627c1bf81d0aeed8a3247bc960f72649bd105229f26ed1ff67c9bd1660a7c09",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/inference.json": "324355a83b931f3c49bff21b5df031ede5d311cd177223b8e164c1dbc4efaebf",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.generations.json": "f310dadf58ff22eba8e0b15395747780b4fb58a10def050c5906e1f49298aa33",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.generations.json.gz": "471119199953a43d2362c1dc49c11a9e9e9db6dbf6e07c0288ae7543cbb3417d",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.metrics.json": "7960ee26c9ff092d2e8db153c0bcc2a13dfdec75a45a880a978fc5e6c682c566",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.results.jsonl": "9e0f4711c05ee68902df9fa2d97e4ab3227290bd65472927aba45f851f95d0de",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/latest.run_signature.json": "a69eb23e1ae63f581d666c8f11174c45b47de9f726b54c6ebe7e89983b63cc12",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_think_ctx16384_latest175/responses.jsonl": "86c8b1d9e42f94bc1f91711d56e0c6fefa576648978163df900cea779105791c",
+      "remote5090_rlvr_s2final_v2_P0_s16_ctx4k16k_b64b48_greedy_s42_union_summary.json": "b35318cbb78f3c384cfe66a669e096b5343ac111d975db0a8c04573ff9c45b88",
+      "remote5090_rlvr_s2final_v2_P1_s08_ctx4k16k_b64b48_greedy_s42_union_summary.json": "9e5eaa136559afe9fd2e51aae6c5aae56699e489f6906a0fc36251369472334a",
+      "remote5090_rlvr_s2final_v2_P1_s16_ctx4k16k_b64b48_greedy_s42_union_summary.json": "a1395a8498df2d091c95f75f66f3acfa6ae0128c0b928b8b6f0b98b9bc54fdc2"
+    }
+  }
+}

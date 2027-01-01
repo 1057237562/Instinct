@@ -89,7 +89,7 @@ def pull_file_verified(host: str, port: int, remote_path: str, local_path: Path)
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--remote_path", required=True, help="Remote .npz or .pth checkpoint path")
-    p.add_argument("--tag", required=True, help="Local probe tag (e.g. sft_budget16k_v5_p0200)")
+    p.add_argument("--tag", required=True, help="Use a fresh local probe tag when changing batch sizes")
     p.add_argument("--host", default=DEFAULT_HOST)
     p.add_argument("--port", type=int, default=DEFAULT_PORT)
     p.add_argument("--split", choices=["latest175", "full"], default="latest175")
@@ -98,14 +98,19 @@ def main() -> int:
     p.add_argument("--nothink_temp", type=float, default=0.0)
     p.add_argument("--think_temp", type=float, default=0.6)
     p.add_argument("--top_p", type=float, default=0.95)
-    p.add_argument("--wasi_workers", type=int, default=12)
+    p.add_argument("--wasi_workers", type=int, default=10)
     p.add_argument("--ctx_think32k", type=int, default=32768)
     p.add_argument("--ctx_think64k", type=int, default=65536)
+    p.add_argument("--batch_nothink", type=int, default=64, help="Local 4K slots (default 64)")
+    p.add_argument("--batch_think16k", type=int, default=32,
+                   help="RTX 5070 Ti 16K slots (default 32, use 48 for SSP Stage 1 comparisons)")
     p.add_argument("--batch_think32k", type=int, default=12)
     p.add_argument("--batch_think64k", type=int, default=6)
     p.add_argument("--config_path", default="trainer/config_instinct_v3_32k.json")
     p.add_argument("--keep_weights", action="store_true", help="Keep local .npz after converting to .pth")
     args = p.parse_args()
+    if args.batch_nothink < 1 or args.batch_think16k < 1:
+        p.error("--batch_nothink and --batch_think16k must be positive")
 
     probe_dir = ROOT / "out/live_probes" / args.tag
     remote_name = Path(args.remote_path).name
@@ -165,9 +170,9 @@ def main() -> int:
         "--ctx_think16k", "16384",
         "--ctx_think32k", str(args.ctx_think32k),
         "--ctx_think64k", str(args.ctx_think64k),
-        "--batch_nothink", "32",
+        "--batch_nothink", str(args.batch_nothink),
         "--batch_think", "16",
-        "--batch_think16k", "12",
+        "--batch_think16k", str(args.batch_think16k),
         "--batch_think32k", str(args.batch_think32k),
         "--batch_think64k", str(args.batch_think64k),
         "--seed", "42",

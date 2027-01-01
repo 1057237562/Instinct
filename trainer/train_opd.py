@@ -71,7 +71,7 @@ from trainer.opd_utils import (
     split_completion_segments,
     tokenizers_identical,
 )
-from trainer.train_code_rlvr import _chunked_lm_head_logps_and_ent
+from trainer.train_code_rlvr import _chunked_lm_head_logps_and_ent, validate_eval_pool
 from trainer.trainer_utils import (
     build_optimizer,
     cast_training_parameters,
@@ -1466,14 +1466,17 @@ def main() -> None:
     n_testable = sum(1 for r in train_pool if r["has_wasi_tests"])
 
     val_pool: list[dict] = []
-    if args.val_data is not None and args.val_data.exists():
-        v_diffs = {d.strip() for d in args.val_difficulties.split(",") if d.strip()} or None
+    if args.val_data is not None:
+        v_diffs = {d.strip().lower() for d in args.val_difficulties.split(",") if d.strip()} or None
+        if v_diffs and ("all" in v_diffs or "*" in v_diffs):
+            v_diffs = None
         val_pool = load_opd_prompts(
             args.val_data,
             difficulties=v_diffs,
-            max_rows=100,
+            max_rows=0,
             default_system_prompt=args.default_system_prompt,
         )
+        validate_eval_pool(train_pool, val_pool)
     print(
         f"[OPD Data] train_pool={len(train_pool)} (wasi_testable={n_testable}) | val_pool={len(val_pool)} | "
         f"opd_w={args.opd_weight} rlvr_w={args.rlvr_weight} loss={args.loss_type} adv_norm={args.adv_norm} "

@@ -19,7 +19,10 @@
     "exact_ex": [],
     "prefix_ex": [],
     "prose_ex": [],
-    "sha256": "b1e187e21be19bea2f1f4d19a3988efc496ead08ea6bb802a5cde73aa9ce467c"
+    "sha256": "b1e187e21be19bea2f1f4d19a3988efc496ead08ea6bb802a5cde73aa9ce467c",
+    "status": "RETIRED_DIAGNOSTIC_EXPOSED",
+    "renamed_to": "code_val_v4_hard_DIAGNOSTIC_EXPOSED_RETIRED.jsonl",
+    "retirement_reason": "Retired per Astra 2026-12-28 audit: 137/200 normalized-body overlap (47 verbatim) with Stage 1/2 SSP SFT corpora (carved from rlvr_v3/code_train after SFT build). Do not use for checkpoint selection."
   },
   "code_val_verified": {
     "docs": 103,
@@ -29,8 +32,98 @@
     "exact_ex": [],
     "prefix_ex": [],
     "prose_ex": [],
-    "sha256": "c9806f5820f03bbe4b2f84537bf8cdb652b0afac609d00e0a947d80b12b1808a"
+    "sha256": "c9806f5820f03bbe4b2f84537bf8cdb652b0afac609d00e0a947d80b12b1808a",
+    "sft_overlap_audit": {
+      "vs_rlvr_v4_train": {
+        "id_hits": 0,
+        "body_hits": 0,
+        "pref220_hits": 0
+      },
+      "vs_rlvr_v3_train": {
+        "id_hits": 0,
+        "body_hits": 0,
+        "pref220_hits": 0
+      },
+      "vs_12_onpolicy_replay_files": {
+        "rows_checked": 32514,
+        "id_hits": 0,
+        "body_hits": 0,
+        "pref220_hits": 0
+      },
+      "vs_stage2_32k_all_96_shards": {
+        "rows_checked": 438483,
+        "body_hits": 0,
+        "pref220_hits": 0
+      },
+      "vs_stage1_16k_all_96_shards": {
+        "rows_checked": 1246616,
+        "body_hits": 0,
+        "pref220_hits": 1,
+        "pref220_ids": [
+          "cc_617B"
+        ]
+      },
+      "role": "In-trainer smoke monitor only (0 LC / 0 AC); candidate selection gated strictly on external latest175 greedy+pass@5, fresh unseen val, and full1055."
+    }
   },
   "elapsed_s": 27.16,
-  "verdict": "PASS_ZERO_LEAKAGE"
+  "verdict": "PASS_ZERO_LEAKAGE",
+  "code_train_preverified": {
+    "docs": 16177,
+    "fn_call_docs": 5355,
+    "by_platform": {
+      "aizu": 896,
+      "atcoder": 1087,
+      "codechef": 279,
+      "codeforces": 3687,
+      "codewars": 1940,
+      "geeksforgeeks": 563,
+      "hackerearth": 72,
+      "hackerrank": 161,
+      "leetcode": 1666,
+      "primeintellect": 5826
+    },
+    "by_difficulty": {
+      "easy": 5514,
+      "hard": 2425,
+      "medium": 3400,
+      "unknown": 4838
+    },
+    "exact_hits": 0,
+    "prefix_220char_hits": 0,
+    "prose_16gram_hits_ge2": 0,
+    "sha256": "2f448eab6cd74714078d8478826d6f26df4aa4bb843b760d7ce41c42b0686d40",
+    "note": "Strict subset of certified 0/0/0/0 code_train.jsonl filtered to wasi_preverified==True (100% WASI reference-verified); unverified rows (8,139 empty ref_solution) quarantined in code_train_unverified_quarantine.jsonl."
+  },
+  "code_train_unverified_quarantine": {
+    "docs": 8139,
+    "sha256": "4c79d353887e6be4c56d2d49756de60894e7ffd0b32bf9e2c1f0fb8d16e4bd23",
+    "note": "Quarantined stdio rows with wasi_preverified==False and empty ref_solution; excluded from RLVR training."
+  },
+  "code_train_preverified_medhard_balanced": {
+    "docs": 6529,
+    "fn_call_docs": 1402,
+    "by_platform": {
+      "aizu": 516,
+      "atcoder": 884,
+      "codechef": 181,
+      "codeforces": 2149,
+      "codewars": 44,
+      "geeksforgeeks": 133,
+      "hackerearth": 4,
+      "hackerrank": 113,
+      "leetcode": 1225,
+      "primeintellect": 1280
+    },
+    "by_difficulty": {
+      "hard": 2425,
+      "medium": 3400,
+      "unknown": 704
+    },
+    "exact_hits": 0,
+    "prefix_220char_hits": 0,
+    "prose_16gram_hits_ge2": 0,
+    "sha256": "4d538e3e7756e78f01308870b1c01f2cb59d072e77544ecf4a6ce611cfd327df",
+    "note": "Strict subset of certified 0/0/0/0 code_train_preverified.jsonl retaining Medium+Hard across all platforms plus untagged AtCoder contest problems (87.4% of fn_pool is pure Medium+Hard LeetCode; zero Easy / Easy-Codewars dilution)."
+  }
 }

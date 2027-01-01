@@ -1,0 +1,110 @@
+{
+  "hygiene_leaks": {
+    "compcode_think_hard_14k": {
+      "total": 34941,
+      "non_stdlib_total": 30,
+      "non_stdlib:numpy": 14,
+      "interactive_problem": 59,
+      "non_stdlib:qiskit": 13,
+      "non_stdlib:scipy": 2,
+      "non_stdlib:torch": 1
+    },
+    "compcode_think_extreme_30k": {
+      "total": 18792,
+      "non_stdlib_total": 60,
+      "non_stdlib:qiskit": 15,
+      "non_stdlib:numpy": 36,
+      "interactive_problem": 230,
+      "non_stdlib:scipy": 6,
+      "non_stdlib:pandas": 3
+    }
+  },
+  "rstar_ud_samples": [
+    {
+      "lane": "compcode_think_hard_14k",
+      "rc_tok": 12609,
+      "is_fn": false,
+      "q_preview": "### Question:\nProblem Description:\nYou are given a sequence of non-zero integers. You need to calculate two values: \n1. The count of pairs of indices `(l, r)` such that the product of elements of the subarray from `l` to `r` is less than zero.\n2. The count of pairs of indices `(l, r)` such that the product of elements ",
+      "ans_lines": 31
+    },
+    {
+      "lane": "compcode_think_hard_14k",
+      "rc_tok": 8736,
+      "is_fn": false,
+      "q_preview": "### Question:\nProblem Description:\nIn a coding competition, there are $n$ participants, each characterized by a skill level $s_i$. A participant $a$ can team up with participant $b$ if $s_a + s_b$ is an even number and they are not rivals. \n\nYou are given the skill levels of each participant and a list of $k$ pairs of ",
+      "ans_lines": 35
+    },
+    {
+      "lane": "compcode_think_hard_14k",
+      "rc_tok": 8688,
+      "is_fn": false,
+      "q_preview": "### Question:\nProblem Description:\nAlex and Jamie are playing a word game. Alex has a list of original words, and Jamie has a list of target words. They want to check if each target word can be constructed by repeating characters from the corresponding original word. Each character in the original word can appear one o",
+      "ans_lines": 56
+    },
+    {
+      "lane": "compcode_think_hard_14k",
+      "rc_tok": 8858,
+      "is_fn": false,
+      "q_preview": "### Question:\nProblem Description:\nWrite a program to find the angle between the hour and minute hand of a 24-hour analog clock. Given the time in HH:MM format, calculate the smaller angle formed between the hour and minute hands of the clock.\n\nInput Format:\n- A single string in the format \"HH:MM\" representing the time",
+      "ans_lines": 27
+    },
+    {
+      "lane": "compcode_think_hard_14k",
+      "rc_tok": 10570,
+      "is_fn": false,
+      "q_preview": "### Question:\nProblem Description:\nAlex loves counting stars. He likes to count the stars in the sky, but he only considers a group of stars significant if the total number of stars in the group is even. There are *n* clusters of stars in the sky, each with a given number of stars. Alex wants to select a group of clust",
+      "ans_lines": 25
+    },
+    {
+      "lane": "compcode_think_hard_14k",
+      "rc_tok": 11086,
+      "is_fn": false,
+      "q_preview": "### Question:\nProblem Description:\nAlice is planning to visit several cities in her country. She has a total budget P for traveling. The travel cost between cities is represented as an array. Additionally, each city has a separate cost to stay there. Alice will start her journey from the first city and visit each city ",
+      "ans_lines": 23
+    }
+  ],
+  "opc_sft_stage2_samples": [
+    {
+      "lane": "compcode_think_extreme_30k",
+      "rc_tok": 16700,
+      "is_fn": true,
+      "q_preview": "### Question:\nWrite a function to find the sum of two integers without using the + and - operators.\n\nSolve the problem starting with the provided function header.\n\nFunction header:\n```\ndef add_without_operators(a, b):\n```\n\nPlease place the solution code in the following format:\n```python\n# Your solution code here\n```\n\n",
+      "ans_lines": 15
+    },
+    {
+      "lane": "compcode_think_hard_14k",
+      "rc_tok": 9602,
+      "is_fn": true,
+      "q_preview": "### Question:\nWrite a python function to calculate the total score of a darts game. The game uses a special scoring system where 'S' represents a single, 'D' represents a double, and 'T' represents a triple. The '*' symbol doubles the score of the dart that immediately precedes it, while the '#' symbol negates the scor",
+      "ans_lines": 48
+    },
+    {
+      "lane": "compcode_think_extreme_30k",
+      "rc_tok": 21881,
+      "is_fn": true,
+      "q_preview": "### Question:\nWrite a function to find the maximum length of square-free words that can be formed from a given set of characters. A square-free word is a word that does not contain any subword that repeats twice consecutively. For example, the word \"abcd\" is square-free, but \"abab\" is not.\n\nSolve the problem starting w",
+      "ans_lines": 44
+    },
+    {
+      "lane": "compcode_think_hard_14k",
+      "rc_tok": 9724,
+      "is_fn": true,
+      "q_preview": "Write a python function to check whether a string can be segmented into a space-separated sequence of one or more dictionary words.\n\nSolve the problem starting with the provided function header.\n\nFunction header:\n```\nclass Solution:\n\tdef segment_Words(self, s, wordDict):\n```\n\nPlease place the solution code in the follo",
+      "ans_lines": 58
+    },
+    {
+      "lane": "compcode_think_hard_14k",
+      "rc_tok": 9945,
+      "is_fn": true,
+      "q_preview": "### Question:\nWrite a python function to find the count of distinct subsequences of a given string which equals a given target string. The result may be large, so return it modulo 10^9 + 7.\n\nSolve the problem starting with the provided function header.\n\nFunction header:\n```\nclass Solution:\n\tdef countSubsequences(self, ",
+      "ans_lines": 22
+    },
+    {
+      "lane": "compcode_think_hard_14k",
+      "rc_tok": 10280,
+      "is_fn": true,
+      "q_preview": "### Question:\nWrite a function to implement the Radix Sort algorithm. Radix Sort is a non-comparative sorting algorithm that sorts integers by grouping them by individual digits of the same significance. It starts from the least significant digit and moves towards the most significant digit.\n\nSolve the problem starting",
+      "ans_lines": 45
+    }
+  ]
+}

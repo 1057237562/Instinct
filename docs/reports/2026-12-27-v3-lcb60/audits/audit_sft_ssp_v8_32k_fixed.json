@@ -1,0 +1,196 @@
+{
+  "dataset": "instinctv3_sft_ssp_v8_32k_fixed/native_packed_32k",
+  "lcbv6_reference": "D:\\AI\\Instinct\\eval\\livecodebench\\native_sft_longrope128k_step1568_release_v6\\dataset_direct",
+  "lcbv6_tasks": 1055,
+  "checked_docs": 433680,
+  "exact_hits": 0,
+  "prefix_220char_hits": 0,
+  "multi_16gram_raw_hits_ge4": 98,
+  "multi_16gram_non_degenerate_prose_hits_ge2": 0,
+  "exact_examples": [],
+  "prefix_examples": [],
+  "prose_hit_examples": [],
+  "raw_shingle_examples": [
+    {
+      "file": "part-00.jsonl",
+      "row": 1850,
+      "qid": "abc370_e",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "1 2 3 4 5 1 2 3 4 5 1 2 3 4 5 1",
+      "head": "you are given a list of integers your task is to write a python function that computes the frequency of each integer in the list and returns the result as a dictionary"
+    },
+    {
+      "file": "part-00.jsonl",
+      "row": 1909,
+      "qid": "3591",
+      "cnt": 85,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "you are given a 10x10 grid representing a battleship game board each cell on the board is denoted by an integer 0 empty cell 1 6 different types of ships your task"
+    },
+    {
+      "file": "part-01.jsonl",
+      "row": 4374,
+      "qid": "3591",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "problem description you are given a 5 5 grid your task is to place a given number of ships and a single treasure such that the following conditions are satisfied the treasure"
+    },
+    {
+      "file": "part-02.jsonl",
+      "row": 850,
+      "qid": "3591",
+      "cnt": 47,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "you are tasked with modifying a knight s movement on an 8x8 chessboard each knight can only move a maximum of 5 times consecutively in the same direction or diagonal before being"
+    },
+    {
+      "file": "part-03.jsonl",
+      "row": 448,
+      "qid": "3591",
+      "cnt": 323,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "problem description you are managing a parking lot with 2 parking garages each with 5 levels and 20 parking spots per level write a program to track parking activity based on a"
+    },
+    {
+      "file": "part-05.jsonl",
+      "row": 711,
+      "qid": "3591",
+      "cnt": 35,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "you are given multiple test cases each consisting of an integer sequence a 1 a 2 ldots a n for each test case determine if all possible or values of subarrays are"
+    },
+    {
+      "file": "part-05.jsonl",
+      "row": 1769,
+      "qid": "3591",
+      "cnt": 9,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "you are given a 6x7 grid representing a connect four game board initially the grid is filled with zeros players take turns dropping a disc from the top into a column of"
+    },
+    {
+      "file": "part-05.jsonl",
+      "row": 2703,
+      "qid": "3591",
+      "cnt": 6,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "given a 6 times6 2d array textbf arr 1 1 1 0 0 0 0 1 0 0 0 0 1 1 1 0 0 0 0 0 0 0 0 0"
+    },
+    {
+      "file": "part-06.jsonl",
+      "row": 731,
+      "qid": "3591",
+      "cnt": 11,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "def max area of island grid find the maximum area of an island in the grid an island is a group of contiguous 1 s connected horizontally or vertically not diagonally args"
+    },
+    {
+      "file": "part-06.jsonl",
+      "row": 3128,
+      "qid": "3591",
+      "cnt": 11,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "problem description you are given an undirected connected graph with n vertices and m edges for each pair of vertices i j determine the number of unique paths from i to j"
+    },
+    {
+      "file": "part-07.jsonl",
+      "row": 4187,
+      "qid": "3591",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "given a list of words list of single letters might be repeating and score of every character return the maximum score of any valid set of words formed by using the given"
+    },
+    {
+      "file": "part-09.jsonl",
+      "row": 3749,
+      "qid": "3591",
+      "cnt": 25,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "you are tasked with processing an image represented as a 2d list of pixels where each pixel is a tuple of three integers representing the red green and blue rgb values the"
+    },
+    {
+      "file": "part-10.jsonl",
+      "row": 1092,
+      "qid": "3591",
+      "cnt": 35,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "the kata your task is to transform an input nested list into an hypercube list which is a special kind of nested list where each level must have the very same size"
+    },
+    {
+      "file": "part-12.jsonl",
+      "row": 1221,
+      "qid": "3591",
+      "cnt": 17,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "problem description given a list of integers representing chapters in a book each ranging from 1 to 50 determine the number of times each character from a to z appears if the"
+    },
+    {
+      "file": "part-12.jsonl",
+      "row": 3926,
+      "qid": "3591",
+      "cnt": 117,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "head": "you are given a list of products where each product is represented as an object with two attributes product type and material the product type attribute is an integer between 1 and"
+    }
+  ],
+  "manifest_sha256": "e07b792fb6c0cd3c7da7b8ac9dd0a4144fb208efdd6d39419ae12b13a64b8f7f",
+  "build_report_sha256": "5b0fad0f7f831e658098f39dcc4d8ebca19aad58961218fc31da91bc389fc95a",
+  "packing_audit": {
+    "total_blocks": 30023,
+    "total_valid_tokens": 925803512,
+    "total_supervised_tokens": 782507729,
+    "supervised_ratio": 0.8452200913664281,
+    "min_block_width": 32768,
+    "max_block_width": 32768,
+    "max_docs_per_block_seen": 48,
+    "supervised_empty_thinking_blocks": 0,
+    "unsupervised_empty_thinking_blocks": 276940,
+    "answer_supervised_after_empty_think": 276940,
+    "nonempty_thinking_blocks": 180619
+  },
+  "packed_sample_decode_audit": {
+    "checked_docs": 228,
+    "think_docs": 201,
+    "nothink_docs": 27,
+    "fn_docs": 68,
+    "stdio_docs": 104,
+    "double_eos_docs": 0,
+    "double_think_docs": 0,
+    "bad_tail_docs": 0
+  },
+  "shard_count": 16,
+  "shard_sha256": {
+    "part-00000.arrow": "fb66438872dcea614e5da71ceda676665e2c39367fcd70860368ca809f29f730",
+    "part-00001.arrow": "9a745c9e3fea4500b18bf521e65943eb2b1c66ba7bef6b488f9547a3516cda16",
+    "part-00002.arrow": "e94a1c76ace1b84f8761d4c227f69d759a1f64d58ac12bf11306e69e122e606f",
+    "part-00003.arrow": "2ff8a7b991f98c6dc95cc7f1f13ca00d69c15ee6275d9eb4eeca8792d64950f4",
+    "part-00004.arrow": "b3e6bc9d0cced7f6dd8439ff12d12204be98a3229ef3610cccf35dca80f52951",
+    "part-00005.arrow": "7c52c88a753b3efd773b07e3d8202993e8eb307c843ec9fe7fe3eeee64db9f93",
+    "part-00006.arrow": "6ef614038d7ce70eb6465f725bd63beeb169fa77edbcf9b55593474f54cbc306",
+    "part-00007.arrow": "6d2356cf0c00026f13662ba1c19ab28dc7d965e1a4cd31c8a2273ff926884a82",
+    "part-00008.arrow": "322b12eded1771fbab4edf0a62c8083381246a16e2b328de6b0a0176413a52eb",
+    "part-00009.arrow": "e21e8c895dca9e3c387dbce60e8bc6c0e4cfbe0f5c378b21f44aeadaa8b26bd3",
+    "part-00010.arrow": "f3916a3fea8cc3d5c5fd1b06981f82cb171cbf4cd4297590bb93d5757937c831",
+    "part-00011.arrow": "e3ff6af10a90c0053249ca83f01997d1cf72984b63df119f440f90dfd6653566",
+    "part-00012.arrow": "5a31d7e3e013454f9420e0e2ccb7ea6c6a5400a1b7c6f198ab505b16133489ed",
+    "part-00013.arrow": "fbcc0330ecb97048e0d377a3247894307fbb14ebab9361d71e0735375efa5cfd",
+    "part-00014.arrow": "f18e1da7db61432fd4e0a0541ff6513651e202de0a266c83ac2495d7a0399649",
+    "part-00015.arrow": "4c980dff3ad3fb91d0ce15cd8fb7b0c48dcb482d601c9ea54761ec53d6de3dc2"
+  },
+  "elapsed_s": 64.97,
+  "verdict": "PASS_ZERO_LEAKAGE"
+}

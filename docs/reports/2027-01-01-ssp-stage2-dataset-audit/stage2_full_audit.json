@@ -1,0 +1,2424 @@
+{
+  "audit_scan_sec": 7.43,
+  "elapsed_sec": 22.25,
+  "lanes": {
+    "compcode_debug_and_trace": {
+      "algo_complexity_tiers": {
+        "advanced_ds_graph_dp": 491,
+        "basic_impl": 6442,
+        "standard_algo": 38
+      },
+      "bloat_ge_2x_rows": 0,
+      "bloat_ge_4x_rows": 0,
+      "bloat_ratio_vs_min_sibling_q": null,
+      "cf_rating_buckets": {},
+      "code_lines_q": {
+        "mean": 24.831,
+        "n": 6971,
+        "p10": 11.0,
+        "p25": 17.0,
+        "p50": 25.0,
+        "p75": 32.0,
+        "p90": 38.0,
+        "p99": 52.0
+      },
+      "diff_by_source": {
+        "s1:local:commitpackft_python": {
+          "unmatched": 6971
+        }
+      },
+      "diff_match_rate_pct": 0.0,
+      "diff_matched_rows": 0,
+      "diff_pct_of_matched": {},
+      "diff_tiers": {
+        "unmatched": 6971
+      },
+      "diff_tiers_tokens": {
+        "unmatched": 4000328
+      },
+      "draft_blocks_ge_2": 0,
+      "draft_code_blocks_q": null,
+      "fn_pct": 100.0,
+      "fn_rows": 6971,
+      "has_shorter_sibling_rows": 0,
+      "has_sibling_le_4500_rows": 0,
+      "has_sibling_le_8500_rows": 0,
+      "overthink_ratio_q": null,
+      "post_first_impl_tail_pct_q": null,
+      "rc_tokens_q": null,
+      "reasoning_tokens": 0,
+      "restart_pivots_q": null,
+      "restarts_ge_10": 0,
+      "restarts_ge_20": 0,
+      "restarts_ge_5": 0,
+      "rlvr_v4_test_matched_rows": 0,
+      "rows": 6971,
+      "rows_per_unique_prob": 1.0,
+      "s1_same_prob_rows": 6971,
+      "s1_same_prob_token_pct": 100.0,
+      "source_rows": {
+        "s1:local:commitpackft_python": 6971
+      },
+      "source_tokens": {
+        "s1:local:commitpackft_python": 4000328
+      },
+      "tokens": 4000328,
+      "truly_new_prob_rows": 0,
+      "truly_new_prob_token_pct": 0.0,
+      "u5_global_lt_080": 0,
+      "u5_global_q": null,
+      "u5_tail1024_q": null,
+      "u5_tail_lt_070": 0,
+      "u5_tail_lt_080": 0,
+      "unique_problems": 6971,
+      "verify_markers_q": null,
+      "verify_per_1k_rc_tok_q": null
+    },
+    "compcode_nothink_fn": {
+      "algo_complexity_tiers": {
+        "advanced_ds_graph_dp": 1815,
+        "basic_impl": 69937,
+        "standard_algo": 8232
+      },
+      "bloat_ge_2x_rows": 0,
+      "bloat_ge_4x_rows": 0,
+      "bloat_ratio_vs_min_sibling_q": null,
+      "cf_rating_buckets": {
+        "cf_1300-1500_easy_med": 12,
+        "cf_1600-1800_med": 27,
+        "cf_1900-2100_med_hard": 14,
+        "cf_2200-2400_hard": 7,
+        "cf_2500+_extreme": 10,
+        "cf_<=1200_easy": 7
+      },
+      "code_lines_q": {
+        "mean": 16.739,
+        "n": 79984,
+        "p10": 6.0,
+        "p25": 10.0,
+        "p50": 14.0,
+        "p75": 20.0,
+        "p90": 29.0,
+        "p99": 62.0
+      },
+      "diff_by_source": {
+        "ud_nothink:AM-Thinking-v1": {
+          "easy": 13,
+          "hard": 1,
+          "med_hard": 1,
+          "medium": 9,
+          "unmatched": 22232
+        },
+        "ud_nothink:KodCode-V1-SFT": {
+          "easy": 26,
+          "hard": 3,
+          "med_hard": 3,
+          "medium": 20,
+          "unmatched": 45319
+        },
+        "ud_nothink:OpenCodeReasoning": {
+          "easy": 584,
+          "hard": 16,
+          "med_hard": 43,
+          "medium": 144,
+          "unmatched": 2,
+          "very_hard": 3
+        },
+        "ud_nothink:OpenCodeReasoning-2": {
+          "easy": 415,
+          "hard": 6,
+          "med_hard": 47,
+          "medium": 172,
+          "unmatched": 121,
+          "very_hard": 7
+        },
+        "ud_nothink:rStar-Coder": {
+          "easy": 1,
+          "unmatched": 10796
+        }
+      },
+      "diff_match_rate_pct": 1.89,
+      "diff_matched_rows": 1514,
+      "diff_pct_of_matched": {
+        "easy": 68.63,
+        "hard": 1.72,
+        "med_hard": 6.21,
+        "medium": 22.79,
+        "very_hard": 0.66
+      },
+      "diff_tiers": {
+        "easy": 1039,
+        "hard": 26,
+        "med_hard": 94,
+        "medium": 345,
+        "unmatched": 78470,
+        "very_hard": 10
+      },
+      "diff_tiers_tokens": {
+        "easy": 629640,
+        "hard": 22828,
+        "med_hard": 107138,
+        "medium": 277161,
+        "unmatched": 40325690,
+        "very_hard": 8999
+      },
+      "draft_blocks_ge_2": 0,
+      "draft_code_blocks_q": null,
+      "fn_pct": 100.0,
+      "fn_rows": 79984,
+      "has_shorter_sibling_rows": 0,
+      "has_sibling_le_4500_rows": 0,
+      "has_sibling_le_8500_rows": 0,
+      "overthink_ratio_q": null,
+      "post_first_impl_tail_pct_q": null,
+      "rc_tokens_q": null,
+      "reasoning_tokens": 0,
+      "restart_pivots_q": null,
+      "restarts_ge_10": 0,
+      "restarts_ge_20": 0,
+      "restarts_ge_5": 0,
+      "rlvr_v4_test_matched_rows": 0,
+      "rows": 79984,
+      "rows_per_unique_prob": 1.009,
+      "s1_same_prob_rows": 79984,
+      "s1_same_prob_token_pct": 100.0,
+      "source_rows": {
+        "ud_nothink:AM-Thinking-v1": 22256,
+        "ud_nothink:KodCode-V1-SFT": 45371,
+        "ud_nothink:OpenCodeReasoning": 792,
+        "ud_nothink:OpenCodeReasoning-2": 768,
+        "ud_nothink:rStar-Coder": 10797
+      },
+      "source_tokens": {
+        "ud_nothink:AM-Thinking-v1": 7932835,
+        "ud_nothink:KodCode-V1-SFT": 26718110,
+        "ud_nothink:OpenCodeReasoning": 531778,
+        "ud_nothink:OpenCodeReasoning-2": 613554,
+        "ud_nothink:rStar-Coder": 5575179
+      },
+      "tokens": 41371456,
+      "truly_new_prob_rows": 0,
+      "truly_new_prob_token_pct": 0.0,
+      "u5_global_lt_080": 0,
+      "u5_global_q": null,
+      "u5_tail1024_q": null,
+      "u5_tail_lt_070": 0,
+      "u5_tail_lt_080": 0,
+      "unique_problems": 79292,
+      "verify_markers_q": null,
+      "verify_per_1k_rc_tok_q": null
+    },
+    "compcode_nothink_stdio": {
+      "algo_complexity_tiers": {
+        "advanced_ds_graph_dp": 3495,
+        "basic_impl": 56700,
+        "standard_algo": 14871
+      },
+      "bloat_ge_2x_rows": 0,
+      "bloat_ge_4x_rows": 0,
+      "bloat_ratio_vs_min_sibling_q": null,
+      "cf_rating_buckets": {
+        "cf_1300-1500_easy_med": 567,
+        "cf_1600-1800_med": 928,
+        "cf_1900-2100_med_hard": 1273,
+        "cf_2200-2400_hard": 1509,
+        "cf_2500+_extreme": 3296,
+        "cf_<=1200_easy": 870
+      },
+      "code_lines_q": {
+        "mean": 43.028,
+        "n": 75066,
+        "p10": 19.0,
+        "p25": 25.0,
+        "p50": 33.0,
+        "p75": 49.0,
+        "p90": 78.0,
+        "p99": 173.0
+      },
+      "diff_by_source": {
+        "ud_nothink:AM-Thinking-v1": {
+          "easy": 607,
+          "hard": 230,
+          "med_hard": 171,
+          "medium": 342,
+          "unmatched": 2036,
+          "very_hard": 89
+        },
+        "ud_nothink:KodCode-V1-SFT": {
+          "easy": 8,
+          "med_hard": 2,
+          "medium": 3,
+          "unmatched": 4483
+        },
+        "ud_nothink:OpenCodeReasoning": {
+          "easy": 201,
+          "hard": 1147,
+          "med_hard": 679,
+          "medium": 618,
+          "unmatched": 752,
+          "very_hard": 1332
+        },
+        "ud_nothink:OpenCodeReasoning-2": {
+          "easy": 917,
+          "hard": 1861,
+          "med_hard": 1135,
+          "medium": 1194,
+          "unmatched": 1095,
+          "very_hard": 2432
+        },
+        "ud_nothink:rStar-Coder": {
+          "hard": 3,
+          "unmatched": 53729
+        }
+      },
+      "diff_match_rate_pct": 17.28,
+      "diff_matched_rows": 12971,
+      "diff_pct_of_matched": {
+        "easy": 13.36,
+        "hard": 24.99,
+        "med_hard": 15.32,
+        "medium": 16.63,
+        "very_hard": 29.7
+      },
+      "diff_tiers": {
+        "easy": 1733,
+        "hard": 3241,
+        "med_hard": 1987,
+        "medium": 2157,
+        "unmatched": 62095,
+        "very_hard": 3853
+      },
+      "diff_tiers_tokens": {
+        "easy": 1903589,
+        "hard": 5573054,
+        "med_hard": 3278897,
+        "medium": 3076722,
+        "unmatched": 49745521,
+        "very_hard": 6862370
+      },
+      "draft_blocks_ge_2": 0,
+      "draft_code_blocks_q": null,
+      "fn_pct": 0.0,
+      "fn_rows": 0,
+      "has_shorter_sibling_rows": 0,
+      "has_sibling_le_4500_rows": 0,
+      "has_sibling_le_8500_rows": 0,
+      "overthink_ratio_q": null,
+      "post_first_impl_tail_pct_q": null,
+      "rc_tokens_q": null,
+      "reasoning_tokens": 0,
+      "restart_pivots_q": null,
+      "restarts_ge_10": 0,
+      "restarts_ge_20": 0,
+      "restarts_ge_5": 0,
+      "rlvr_v4_test_matched_rows": 0,
+      "rows": 75066,
+      "rows_per_unique_prob": 1.085,
+      "s1_same_prob_rows": 75066,
+      "s1_same_prob_token_pct": 100.0,
+      "source_rows": {
+        "ud_nothink:AM-Thinking-v1": 3475,
+        "ud_nothink:KodCode-V1-SFT": 4496,
+        "ud_nothink:OpenCodeReasoning": 4729,
+        "ud_nothink:OpenCodeReasoning-2": 8634,
+        "ud_nothink:rStar-Coder": 53732
+      },
+      "source_tokens": {
+        "ud_nothink:AM-Thinking-v1": 4288576,
+        "ud_nothink:KodCode-V1-SFT": 3300887,
+        "ud_nothink:OpenCodeReasoning": 7855561,
+        "ud_nothink:OpenCodeReasoning-2": 14328397,
+        "ud_nothink:rStar-Coder": 40666732
+      },
+      "tokens": 70440153,
+      "truly_new_prob_rows": 0,
+      "truly_new_prob_token_pct": 0.0,
+      "u5_global_lt_080": 0,
+      "u5_global_q": null,
+      "u5_tail1024_q": null,
+      "u5_tail_lt_070": 0,
+      "u5_tail_lt_080": 0,
+      "unique_problems": 69155,
+      "verify_markers_q": null,
+      "verify_per_1k_rc_tok_q": null
+    },
+    "compcode_think_crisp_2k": {
+      "algo_complexity_tiers": {
+        "advanced_ds_graph_dp": 1963,
+        "basic_impl": 46326,
+        "standard_algo": 10529
+      },
+      "bloat_ge_2x_rows": 4008,
+      "bloat_ge_4x_rows": 1005,
+      "bloat_ratio_vs_min_sibling_q": {
+        "mean": 1.93,
+        "n": 14970,
+        "p10": 1.07,
+        "p25": 1.17,
+        "p50": 1.46,
+        "p75": 2.07,
+        "p90": 3.27,
+        "p99": 7.96
+      },
+      "cf_rating_buckets": {
+        "cf_1300-1500_easy_med": 37,
+        "cf_1600-1800_med": 32,
+        "cf_1900-2100_med_hard": 32,
+        "cf_2200-2400_hard": 13,
+        "cf_<=1200_easy": 323
+      },
+      "code_lines_q": {
+        "mean": 13.594,
+        "n": 58818,
+        "p10": 5.0,
+        "p25": 8.0,
+        "p50": 12.0,
+        "p75": 18.0,
+        "p90": 24.0,
+        "p99": 42.0
+      },
+      "diff_by_source": {
+        "am_thinking:code": {
+          "easy": 112,
+          "hard": 4,
+          "med_hard": 1,
+          "medium": 3,
+          "unmatched": 11815
+        },
+        "cf_ed:C": {
+          "unmatched": 5
+        },
+        "cf_ed:D": {
+          "unmatched": 2
+        },
+        "cf_ed:G": {
+          "unmatched": 1
+        },
+        "cf_ed:J": {
+          "unmatched": 1
+        },
+        "cf_py:C": {
+          "unmatched": 6
+        },
+        "cf_py:D": {
+          "unmatched": 3
+        },
+        "cf_py:E": {
+          "unmatched": 3
+        },
+        "cf_py:F": {
+          "unmatched": 5
+        },
+        "cf_py:G": {
+          "unmatched": 4
+        },
+        "cf_py:H": {
+          "unmatched": 3
+        },
+        "cf_py:I": {
+          "unmatched": 3
+        },
+        "cf_py:J": {
+          "unmatched": 2
+        },
+        "r1_0528:OpenCodeReasoning": {
+          "easy": 2769,
+          "hard": 69,
+          "med_hard": 62,
+          "medium": 214,
+          "unmatched": 316
+        },
+        "r1_0528:TACO": {
+          "easy": 2051,
+          "hard": 4,
+          "med_hard": 93,
+          "medium": 180,
+          "unmatched": 19
+        },
+        "r1_0528:apps": {
+          "easy": 86,
+          "medium": 2,
+          "unmatched": 16
+        },
+        "r1_0528:opc-sft-stage2": {
+          "easy": 6,
+          "med_hard": 2,
+          "unmatched": 17222
+        },
+        "r1_0528:synthetic": {
+          "easy": 5,
+          "med_hard": 3,
+          "medium": 2,
+          "unmatched": 1
+        },
+        "rstar:seed_passed": {
+          "easy": 2,
+          "medium": 2,
+          "unmatched": 4
+        },
+        "rstar:synth:aizu": {
+          "unmatched": 6
+        },
+        "rstar:synth:atcoder": {
+          "unmatched": 12
+        },
+        "rstar:synth:codechef": {
+          "unmatched": 18
+        },
+        "rstar:synth:codeforces": {
+          "unmatched": 16
+        },
+        "rstar:synth:codewars": {
+          "unmatched": 1
+        },
+        "rstar:synth:geeksforgeeks": {
+          "unmatched": 8
+        },
+        "rstar:synth:hackerearth": {
+          "unmatched": 6
+        },
+        "rstar:synth:hackerrank": {
+          "unmatched": 1
+        },
+        "rstar:synth:usaco": {
+          "unmatched": 1
+        },
+        "synthetic2:prime_rl_code": {
+          "easy": 238,
+          "hard": 16,
+          "med_hard": 5,
+          "medium": 21,
+          "unmatched": 85
+        },
+        "ud_think:OpenCodeReasoning": {
+          "easy": 218,
+          "hard": 1,
+          "med_hard": 5,
+          "medium": 23,
+          "unmatched": 3
+        },
+        "ud_think:OpenCodeReasoning-2": {
+          "easy": 244,
+          "med_hard": 8,
+          "medium": 31,
+          "unmatched": 5
+        },
+        "ud_think:rStar-Coder": {
+          "easy": 3,
+          "unmatched": 22740
+        }
+      },
+      "diff_match_rate_pct": 11.03,
+      "diff_matched_rows": 6485,
+      "diff_pct_of_matched": {
+        "easy": 88.42,
+        "hard": 1.45,
+        "med_hard": 2.76,
+        "medium": 7.37
+      },
+      "diff_tiers": {
+        "easy": 5734,
+        "hard": 94,
+        "med_hard": 179,
+        "medium": 478,
+        "unmatched": 52333
+      },
+      "diff_tiers_tokens": {
+        "easy": 6667933,
+        "hard": 118409,
+        "med_hard": 247810,
+        "medium": 718539,
+        "unmatched": 67249791
+      },
+      "draft_blocks_ge_2": 1021,
+      "draft_code_blocks_q": {
+        "mean": 0.096,
+        "n": 58818,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0,
+        "p75": 0.0,
+        "p90": 0.0,
+        "p99": 2.0
+      },
+      "fn_pct": 56.97,
+      "fn_rows": 33506,
+      "has_shorter_sibling_rows": 14970,
+      "has_sibling_le_4500_rows": 14970,
+      "has_sibling_le_8500_rows": 14970,
+      "overthink_ratio_q": {
+        "mean": 10.953,
+        "n": 58818,
+        "p10": 2.7,
+        "p25": 4.3,
+        "p50": 7.4,
+        "p75": 14.0,
+        "p90": 23.0,
+        "p99": 52.7
+      },
+      "post_first_impl_tail_pct_q": {
+        "mean": 26.494,
+        "n": 12898,
+        "p10": 1.0,
+        "p25": 4.0,
+        "p50": 23.0,
+        "p75": 44.0,
+        "p90": 59.0,
+        "p99": 81.0
+      },
+      "rc_tokens_q": {
+        "mean": 785.129,
+        "n": 58818,
+        "p10": 226.0,
+        "p25": 351.0,
+        "p50": 652.0,
+        "p75": 1093.0,
+        "p90": 1632.0,
+        "p99": 2128.0
+      },
+      "reasoning_tokens": 46179746,
+      "restart_pivots_q": {
+        "mean": 0.23,
+        "n": 58818,
+        "p10": 0.0,
+        "p50": 0.0,
+        "p90": 1.0
+      },
+      "restarts_ge_10": 56,
+      "restarts_ge_20": 10,
+      "restarts_ge_5": 246,
+      "rlvr_v4_test_matched_rows": 3015,
+      "rows": 58818,
+      "rows_per_unique_prob": 1.206,
+      "s1_same_prob_rows": 58818,
+      "s1_same_prob_token_pct": 100.0,
+      "source_rows": {
+        "am_thinking:code": 11935,
+        "cf_ed:C": 5,
+        "cf_ed:D": 2,
+        "cf_ed:G": 1,
+        "cf_ed:J": 1,
+        "cf_py:C": 6,
+        "cf_py:D": 3,
+        "cf_py:E": 3,
+        "cf_py:F": 5,
+        "cf_py:G": 4,
+        "cf_py:H": 3,
+        "cf_py:I": 3,
+        "cf_py:J": 2,
+        "r1_0528:OpenCodeReasoning": 3430,
+        "r1_0528:TACO": 2347,
+        "r1_0528:apps": 104,
+        "r1_0528:opc-sft-stage2": 17230,
+        "r1_0528:synthetic": 11,
+        "rstar:seed_passed": 8,
+        "rstar:synth:aizu": 6,
+        "rstar:synth:atcoder": 12,
+        "rstar:synth:codechef": 18,
+        "rstar:synth:codeforces": 16,
+        "rstar:synth:codewars": 1,
+        "rstar:synth:geeksforgeeks": 8,
+        "rstar:synth:hackerearth": 6,
+        "rstar:synth:hackerrank": 1,
+        "rstar:synth:usaco": 1,
+        "synthetic2:prime_rl_code": 365,
+        "ud_think:OpenCodeReasoning": 250,
+        "ud_think:OpenCodeReasoning-2": 288,
+        "ud_think:rStar-Coder": 22743
+      },
+      "source_tokens": {
+        "am_thinking:code": 19051489,
+        "cf_ed:C": 12536,
+        "cf_ed:D": 4173,
+        "cf_ed:G": 2041,
+        "cf_ed:J": 1584,
+        "cf_py:C": 12706,
+        "cf_py:D": 4454,
+        "cf_py:E": 5815,
+        "cf_py:F": 8972,
+        "cf_py:G": 6338,
+        "cf_py:H": 4914,
+        "cf_py:I": 5096,
+        "cf_py:J": 4011,
+        "r1_0528:OpenCodeReasoning": 3829272,
+        "r1_0528:TACO": 2970468,
+        "r1_0528:apps": 128396,
+        "r1_0528:opc-sft-stage2": 19234082,
+        "r1_0528:synthetic": 16399,
+        "rstar:seed_passed": 12758,
+        "rstar:synth:aizu": 8133,
+        "rstar:synth:atcoder": 14855,
+        "rstar:synth:codechef": 26171,
+        "rstar:synth:codeforces": 22674,
+        "rstar:synth:codewars": 1794,
+        "rstar:synth:geeksforgeeks": 11370,
+        "rstar:synth:hackerearth": 9722,
+        "rstar:synth:hackerrank": 782,
+        "rstar:synth:usaco": 2489,
+        "synthetic2:prime_rl_code": 460892,
+        "ud_think:OpenCodeReasoning": 306585,
+        "ud_think:OpenCodeReasoning-2": 356233,
+        "ud_think:rStar-Coder": 28465278
+      },
+      "tokens": 75002482,
+      "truly_new_prob_rows": 0,
+      "truly_new_prob_token_pct": 0.0,
+      "u5_global_lt_080": 2830,
+      "u5_global_q": {
+        "mean": 0.934,
+        "n": 58818,
+        "p10": 0.845,
+        "p50": 0.952,
+        "p90": 1.0
+      },
+      "u5_tail1024_q": {
+        "mean": 0.934,
+        "n": 58818,
+        "p10": 0.843,
+        "p50": 0.952,
+        "p90": 1.0
+      },
+      "u5_tail_lt_070": 445,
+      "u5_tail_lt_080": 2976,
+      "unique_problems": 48788,
+      "verify_markers_q": {
+        "mean": 0.935,
+        "n": 58818,
+        "p10": 0.0,
+        "p50": 0.0,
+        "p90": 3.0
+      },
+      "verify_per_1k_rc_tok_q": {
+        "mean": 0.919,
+        "n": 58818,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0,
+        "p75": 1.64,
+        "p90": 2.82,
+        "p99": 4.95
+      }
+    },
+    "compcode_think_deep_8k": {
+      "algo_complexity_tiers": {
+        "advanced_ds_graph_dp": 5838,
+        "basic_impl": 15920,
+        "standard_algo": 13197
+      },
+      "bloat_ge_2x_rows": 3292,
+      "bloat_ge_4x_rows": 1647,
+      "bloat_ratio_vs_min_sibling_q": {
+        "mean": 3.945,
+        "n": 8545,
+        "p10": 1.1,
+        "p25": 1.26,
+        "p50": 1.66,
+        "p75": 2.96,
+        "p90": 10.2,
+        "p99": 31.75
+      },
+      "cf_rating_buckets": {
+        "cf_1300-1500_easy_med": 219,
+        "cf_1600-1800_med": 142,
+        "cf_1900-2100_med_hard": 64,
+        "cf_2200-2400_hard": 23,
+        "cf_2500+_extreme": 36,
+        "cf_<=1200_easy": 521
+      },
+      "code_lines_q": {
+        "mean": 23.535,
+        "n": 34955,
+        "p10": 10.0,
+        "p25": 14.0,
+        "p50": 21.0,
+        "p75": 30.0,
+        "p90": 41.0,
+        "p99": 69.0
+      },
+      "diff_by_source": {
+        "am_thinking:code": {
+          "easy": 105,
+          "hard": 31,
+          "med_hard": 24,
+          "medium": 81,
+          "unmatched": 7734,
+          "very_hard": 6
+        },
+        "cf_ed:C": {
+          "unmatched": 13
+        },
+        "cf_ed:D": {
+          "unmatched": 10
+        },
+        "cf_ed:E": {
+          "unmatched": 3
+        },
+        "cf_ed:F": {
+          "unmatched": 3
+        },
+        "cf_ed:G": {
+          "unmatched": 1
+        },
+        "cf_ed:I": {
+          "unmatched": 1
+        },
+        "cf_py:C": {
+          "unmatched": 20
+        },
+        "cf_py:D": {
+          "unmatched": 12
+        },
+        "cf_py:E": {
+          "unmatched": 8
+        },
+        "cf_py:F": {
+          "unmatched": 2
+        },
+        "cf_py:G": {
+          "unmatched": 1
+        },
+        "cf_py:I": {
+          "unmatched": 1
+        },
+        "r1_0528:OpenCodeReasoning": {
+          "easy": 1345,
+          "hard": 126,
+          "med_hard": 228,
+          "medium": 666,
+          "unmatched": 380,
+          "very_hard": 39
+        },
+        "r1_0528:TACO": {
+          "easy": 982,
+          "hard": 15,
+          "med_hard": 136,
+          "medium": 369,
+          "unmatched": 1
+        },
+        "r1_0528:apps": {
+          "easy": 25,
+          "med_hard": 1,
+          "medium": 2,
+          "unmatched": 2
+        },
+        "r1_0528:opc-sft-stage2": {
+          "medium": 1,
+          "unmatched": 9939
+        },
+        "r1_0528:synthetic": {
+          "easy": 3,
+          "med_hard": 3,
+          "medium": 3,
+          "unmatched": 24
+        },
+        "rstar:seed_passed": {
+          "unmatched": 2
+        },
+        "rstar:synth:aizu": {
+          "unmatched": 2
+        },
+        "rstar:synth:codeforces": {
+          "unmatched": 6
+        },
+        "rstar:synth:hackerearth": {
+          "unmatched": 1
+        },
+        "rstar:synth:usaco": {
+          "unmatched": 1
+        },
+        "synthetic2:prime_rl_code": {
+          "easy": 33,
+          "hard": 7,
+          "med_hard": 3,
+          "medium": 19,
+          "unmatched": 20,
+          "very_hard": 1
+        },
+        "ud_think:OpenCodeReasoning": {
+          "easy": 18,
+          "hard": 4,
+          "med_hard": 15,
+          "medium": 21,
+          "unmatched": 6
+        },
+        "ud_think:OpenCodeReasoning-2": {
+          "easy": 29,
+          "hard": 5,
+          "med_hard": 10,
+          "medium": 18,
+          "unmatched": 6,
+          "very_hard": 6
+        },
+        "ud_think:rStar-Coder": {
+          "unmatched": 12376
+        }
+      },
+      "diff_match_rate_pct": 12.53,
+      "diff_matched_rows": 4380,
+      "diff_pct_of_matched": {
+        "easy": 57.99,
+        "hard": 4.29,
+        "med_hard": 9.59,
+        "medium": 26.94,
+        "very_hard": 1.19
+      },
+      "diff_tiers": {
+        "easy": 2540,
+        "hard": 188,
+        "med_hard": 420,
+        "medium": 1180,
+        "unmatched": 30575,
+        "very_hard": 52
+      },
+      "diff_tiers_tokens": {
+        "easy": 18164062,
+        "hard": 1493343,
+        "med_hard": 3167133,
+        "medium": 8830511,
+        "unmatched": 207910406,
+        "very_hard": 445720
+      },
+      "draft_blocks_ge_2": 815,
+      "draft_code_blocks_q": {
+        "mean": 0.123,
+        "n": 34955,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0,
+        "p75": 0.0,
+        "p90": 0.0,
+        "p99": 2.0
+      },
+      "fn_pct": 56.8,
+      "fn_rows": 19856,
+      "has_shorter_sibling_rows": 8545,
+      "has_sibling_le_4500_rows": 5836,
+      "has_sibling_le_8500_rows": 8545,
+      "overthink_ratio_q": {
+        "mean": 55.209,
+        "n": 34955,
+        "p10": 17.7,
+        "p25": 25.0,
+        "p50": 38.2,
+        "p75": 62.0,
+        "p90": 102.2,
+        "p99": 321.1
+      },
+      "post_first_impl_tail_pct_q": {
+        "mean": 29.233,
+        "n": 12423,
+        "p10": 1.0,
+        "p25": 8.0,
+        "p50": 22.0,
+        "p75": 46.0,
+        "p90": 70.0,
+        "p99": 94.0
+      },
+      "rc_tokens_q": {
+        "mean": 6175.852,
+        "n": 34955,
+        "p10": 4752.0,
+        "p25": 5168.0,
+        "p50": 6020.0,
+        "p75": 7110.0,
+        "p90": 7880.0,
+        "p99": 8433.0
+      },
+      "reasoning_tokens": 215876897,
+      "restart_pivots_q": {
+        "mean": 5.474,
+        "n": 34955,
+        "p10": 1.0,
+        "p50": 4.0,
+        "p90": 10.0
+      },
+      "restarts_ge_10": 4477,
+      "restarts_ge_20": 351,
+      "restarts_ge_5": 17367,
+      "rlvr_v4_test_matched_rows": 1528,
+      "rows": 34955,
+      "rows_per_unique_prob": 1.105,
+      "s1_same_prob_rows": 34955,
+      "s1_same_prob_token_pct": 100.0,
+      "source_rows": {
+        "am_thinking:code": 7981,
+        "cf_ed:C": 13,
+        "cf_ed:D": 10,
+        "cf_ed:E": 3,
+        "cf_ed:F": 3,
+        "cf_ed:G": 1,
+        "cf_ed:I": 1,
+        "cf_py:C": 20,
+        "cf_py:D": 12,
+        "cf_py:E": 8,
+        "cf_py:F": 2,
+        "cf_py:G": 1,
+        "cf_py:I": 1,
+        "r1_0528:OpenCodeReasoning": 2784,
+        "r1_0528:TACO": 1503,
+        "r1_0528:apps": 30,
+        "r1_0528:opc-sft-stage2": 9940,
+        "r1_0528:synthetic": 33,
+        "rstar:seed_passed": 2,
+        "rstar:synth:aizu": 2,
+        "rstar:synth:codeforces": 6,
+        "rstar:synth:hackerearth": 1,
+        "rstar:synth:usaco": 1,
+        "synthetic2:prime_rl_code": 83,
+        "ud_think:OpenCodeReasoning": 64,
+        "ud_think:OpenCodeReasoning-2": 74,
+        "ud_think:rStar-Coder": 12376
+      },
+      "source_tokens": {
+        "am_thinking:code": 51927842,
+        "cf_ed:C": 99185,
+        "cf_ed:D": 84010,
+        "cf_ed:E": 20206,
+        "cf_ed:F": 30766,
+        "cf_ed:G": 7304,
+        "cf_ed:I": 7417,
+        "cf_py:C": 140320,
+        "cf_py:D": 80960,
+        "cf_py:E": 57836,
+        "cf_py:F": 12133,
+        "cf_py:G": 9785,
+        "cf_py:I": 7283,
+        "r1_0528:OpenCodeReasoning": 20916510,
+        "r1_0528:TACO": 10603632,
+        "r1_0528:apps": 208082,
+        "r1_0528:opc-sft-stage2": 66605009,
+        "r1_0528:synthetic": 229301,
+        "rstar:seed_passed": 16902,
+        "rstar:synth:aizu": 12845,
+        "rstar:synth:codeforces": 41619,
+        "rstar:synth:hackerearth": 6172,
+        "rstar:synth:usaco": 6953,
+        "synthetic2:prime_rl_code": 636179,
+        "ud_think:OpenCodeReasoning": 469361,
+        "ud_think:OpenCodeReasoning-2": 547893,
+        "ud_think:rStar-Coder": 87225670
+      },
+      "tokens": 240011175,
+      "truly_new_prob_rows": 0,
+      "truly_new_prob_token_pct": 0.0,
+      "u5_global_lt_080": 9984,
+      "u5_global_q": {
+        "mean": 0.826,
+        "n": 34955,
+        "p10": 0.741,
+        "p50": 0.837,
+        "p90": 0.896
+      },
+      "u5_tail1024_q": {
+        "mean": 0.85,
+        "n": 34955,
+        "p10": 0.711,
+        "p50": 0.874,
+        "p90": 0.954
+      },
+      "u5_tail_lt_070": 3065,
+      "u5_tail_lt_080": 8668,
+      "unique_problems": 31633,
+      "verify_markers_q": {
+        "mean": 8.489,
+        "n": 34955,
+        "p10": 3.0,
+        "p50": 8.0,
+        "p90": 15.0
+      },
+      "verify_per_1k_rc_tok_q": {
+        "mean": 1.405,
+        "n": 34955,
+        "p10": 0.48,
+        "p25": 0.77,
+        "p50": 1.25,
+        "p75": 1.9,
+        "p90": 2.57,
+        "p99": 3.77
+      }
+    },
+    "compcode_think_extreme_30k": {
+      "algo_complexity_tiers": {
+        "advanced_ds_graph_dp": 11424,
+        "basic_impl": 1960,
+        "standard_algo": 5408
+      },
+      "bloat_ge_2x_rows": 1793,
+      "bloat_ge_4x_rows": 144,
+      "bloat_ratio_vs_min_sibling_q": {
+        "mean": 1.72,
+        "n": 9070,
+        "p10": 1.07,
+        "p25": 1.19,
+        "p50": 1.45,
+        "p75": 1.87,
+        "p90": 2.34,
+        "p99": 4.95
+      },
+      "cf_rating_buckets": {
+        "cf_1300-1500_easy_med": 365,
+        "cf_1600-1800_med": 703,
+        "cf_1900-2100_med_hard": 961,
+        "cf_2200-2400_hard": 1328,
+        "cf_2500+_extreme": 2867,
+        "cf_<=1200_easy": 247
+      },
+      "code_lines_q": {
+        "mean": 60.343,
+        "n": 18792,
+        "p10": 20.0,
+        "p25": 32.0,
+        "p50": 51.0,
+        "p75": 78.0,
+        "p90": 111.0,
+        "p99": 202.0
+      },
+      "diff_by_source": {
+        "am_thinking:code": {
+          "hard": 6,
+          "med_hard": 8,
+          "medium": 5,
+          "unmatched": 38,
+          "very_hard": 4
+        },
+        "cf_ed:J": {
+          "unmatched": 1
+        },
+        "cf_py:E": {
+          "unmatched": 2
+        },
+        "cf_py:F": {
+          "unmatched": 2
+        },
+        "r1_0528:OpenCodeReasoning": {
+          "easy": 693,
+          "hard": 1716,
+          "med_hard": 791,
+          "medium": 999,
+          "unmatched": 1461,
+          "very_hard": 2491
+        },
+        "r1_0528:TACO": {
+          "easy": 172,
+          "hard": 2,
+          "med_hard": 37,
+          "medium": 55
+        },
+        "r1_0528:apps": {
+          "easy": 1,
+          "med_hard": 3
+        },
+        "r1_0528:opc-sft-stage2": {
+          "unmatched": 856
+        },
+        "r1_0528:synthetic": {
+          "easy": 3,
+          "med_hard": 3,
+          "unmatched": 4
+        },
+        "synthetic2:prime_rl_code": {
+          "easy": 1,
+          "hard": 10,
+          "med_hard": 3,
+          "medium": 5,
+          "unmatched": 7,
+          "very_hard": 9
+        },
+        "ud_think:OpenCodeReasoning": {
+          "easy": 95,
+          "hard": 361,
+          "med_hard": 240,
+          "medium": 270,
+          "unmatched": 286,
+          "very_hard": 248
+        },
+        "ud_think:OpenCodeReasoning-2": {
+          "easy": 262,
+          "hard": 853,
+          "med_hard": 580,
+          "medium": 629,
+          "unmatched": 353,
+          "very_hard": 499
+        },
+        "ud_think:rStar-Coder": {
+          "unmatched": 4728
+        }
+      },
+      "diff_match_rate_pct": 58.82,
+      "diff_matched_rows": 11054,
+      "diff_pct_of_matched": {
+        "easy": 11.1,
+        "hard": 26.67,
+        "med_hard": 15.06,
+        "medium": 17.76,
+        "very_hard": 29.41
+      },
+      "diff_tiers": {
+        "easy": 1227,
+        "hard": 2948,
+        "med_hard": 1665,
+        "medium": 1963,
+        "unmatched": 7738,
+        "very_hard": 3251
+      },
+      "diff_tiers_tokens": {
+        "easy": 25361580,
+        "hard": 70446982,
+        "med_hard": 37937210,
+        "medium": 42854120,
+        "unmatched": 162929753,
+        "very_hard": 80509131
+      },
+      "draft_blocks_ge_2": 699,
+      "draft_code_blocks_q": {
+        "mean": 0.191,
+        "n": 18792,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0,
+        "p75": 0.0,
+        "p90": 1.0,
+        "p99": 2.0
+      },
+      "fn_pct": 11.55,
+      "fn_rows": 2171,
+      "has_shorter_sibling_rows": 9070,
+      "has_sibling_le_4500_rows": 147,
+      "has_sibling_le_8500_rows": 741,
+      "overthink_ratio_q": {
+        "mean": 79.625,
+        "n": 18792,
+        "p10": 22.8,
+        "p25": 33.2,
+        "p50": 51.9,
+        "p75": 85.4,
+        "p90": 146.5,
+        "p99": 501.8
+      },
+      "post_first_impl_tail_pct_q": {
+        "mean": 19.589,
+        "n": 8631,
+        "p10": 1.0,
+        "p25": 5.0,
+        "p50": 14.0,
+        "p75": 28.0,
+        "p90": 46.0,
+        "p99": 90.0
+      },
+      "rc_tokens_q": {
+        "mean": 20924.394,
+        "n": 18792,
+        "p10": 15604.0,
+        "p25": 17387.0,
+        "p50": 20633.0,
+        "p75": 24089.0,
+        "p90": 26837.0,
+        "p99": 29193.0
+      },
+      "reasoning_tokens": 393211219,
+      "restart_pivots_q": {
+        "mean": 11.195,
+        "n": 18792,
+        "p10": 4.0,
+        "p50": 10.0,
+        "p90": 19.0
+      },
+      "restarts_ge_10": 9718,
+      "restarts_ge_20": 1698,
+      "restarts_ge_5": 15888,
+      "rlvr_v4_test_matched_rows": 1981,
+      "rows": 18792,
+      "rows_per_unique_prob": 1.456,
+      "s1_same_prob_rows": 9370,
+      "s1_same_prob_token_pct": 49.79,
+      "source_rows": {
+        "am_thinking:code": 61,
+        "cf_ed:J": 1,
+        "cf_py:E": 2,
+        "cf_py:F": 2,
+        "r1_0528:OpenCodeReasoning": 8151,
+        "r1_0528:TACO": 266,
+        "r1_0528:apps": 4,
+        "r1_0528:opc-sft-stage2": 856,
+        "r1_0528:synthetic": 10,
+        "synthetic2:prime_rl_code": 35,
+        "ud_think:OpenCodeReasoning": 1500,
+        "ud_think:OpenCodeReasoning-2": 3176,
+        "ud_think:rStar-Coder": 4728
+      },
+      "source_tokens": {
+        "am_thinking:code": 1061650,
+        "cf_ed:J": 29826,
+        "cf_py:E": 37068,
+        "cf_py:F": 42116,
+        "r1_0528:OpenCodeReasoning": 188854683,
+        "r1_0528:TACO": 5125722,
+        "r1_0528:apps": 97134,
+        "r1_0528:opc-sft-stage2": 15634276,
+        "r1_0528:synthetic": 197503,
+        "synthetic2:prime_rl_code": 879642,
+        "ud_think:OpenCodeReasoning": 35586986,
+        "ud_think:OpenCodeReasoning-2": 75751567,
+        "ud_think:rStar-Coder": 96740603
+      },
+      "tokens": 420038776,
+      "truly_new_prob_rows": 9422,
+      "truly_new_prob_token_pct": 50.21,
+      "u5_global_lt_080": 3442,
+      "u5_global_q": {
+        "mean": 0.832,
+        "n": 18792,
+        "p10": 0.78,
+        "p50": 0.837,
+        "p90": 0.876
+      },
+      "u5_tail1024_q": {
+        "mean": 0.886,
+        "n": 18792,
+        "p10": 0.779,
+        "p50": 0.906,
+        "p90": 0.965
+      },
+      "u5_tail_lt_070": 578,
+      "u5_tail_lt_080": 2462,
+      "unique_problems": 12906,
+      "verify_markers_q": {
+        "mean": 11.428,
+        "n": 18792,
+        "p10": 3.0,
+        "p50": 10.0,
+        "p90": 22.0
+      },
+      "verify_per_1k_rc_tok_q": {
+        "mean": 0.564,
+        "n": 18792,
+        "p10": 0.16,
+        "p25": 0.28,
+        "p50": 0.48,
+        "p75": 0.78,
+        "p90": 1.1,
+        "p99": 1.64
+      }
+    },
+    "compcode_think_hard_14k": {
+      "algo_complexity_tiers": {
+        "advanced_ds_graph_dp": 10336,
+        "basic_impl": 10645,
+        "standard_algo": 13960
+      },
+      "bloat_ge_2x_rows": 1426,
+      "bloat_ge_4x_rows": 489,
+      "bloat_ratio_vs_min_sibling_q": {
+        "mean": 2.485,
+        "n": 7619,
+        "p10": 1.06,
+        "p25": 1.15,
+        "p50": 1.34,
+        "p75": 1.74,
+        "p90": 2.87,
+        "p99": 33.41
+      },
+      "cf_rating_buckets": {
+        "cf_1300-1500_easy_med": 773,
+        "cf_1600-1800_med": 988,
+        "cf_1900-2100_med_hard": 760,
+        "cf_2200-2400_hard": 441,
+        "cf_2500+_extreme": 582,
+        "cf_<=1200_easy": 801
+      },
+      "code_lines_q": {
+        "mean": 32.191,
+        "n": 34941,
+        "p10": 12.0,
+        "p25": 18.0,
+        "p50": 28.0,
+        "p75": 41.0,
+        "p90": 57.0,
+        "p99": 107.0
+      },
+      "diff_by_source": {
+        "am_thinking:code": {
+          "easy": 13,
+          "hard": 26,
+          "med_hard": 13,
+          "medium": 36,
+          "unmatched": 670,
+          "very_hard": 16
+        },
+        "cf_ed:C": {
+          "unmatched": 1
+        },
+        "cf_ed:D": {
+          "unmatched": 1
+        },
+        "cf_ed:F": {
+          "unmatched": 1
+        },
+        "cf_ed:G": {
+          "unmatched": 1
+        },
+        "cf_py:C": {
+          "unmatched": 6
+        },
+        "cf_py:D": {
+          "unmatched": 3
+        },
+        "cf_py:E": {
+          "unmatched": 3
+        },
+        "cf_py:F": {
+          "unmatched": 2
+        },
+        "r1_0528:OpenCodeReasoning": {
+          "easy": 1648,
+          "hard": 990,
+          "med_hard": 1129,
+          "medium": 2255,
+          "unmatched": 1233,
+          "very_hard": 661
+        },
+        "r1_0528:TACO": {
+          "easy": 479,
+          "hard": 13,
+          "med_hard": 96,
+          "medium": 224
+        },
+        "r1_0528:apps": {
+          "easy": 7,
+          "medium": 2
+        },
+        "r1_0528:opc-sft-stage2": {
+          "unmatched": 3927
+        },
+        "r1_0528:synthetic": {
+          "easy": 2,
+          "med_hard": 1,
+          "medium": 3,
+          "unmatched": 15
+        },
+        "rstar:seed_passed": {
+          "unmatched": 1
+        },
+        "rstar:synth:aizu": {
+          "unmatched": 2
+        },
+        "rstar:synth:codechef": {
+          "unmatched": 1
+        },
+        "rstar:synth:codeforces": {
+          "unmatched": 3
+        },
+        "rstar:synth:codewars": {
+          "unmatched": 1
+        },
+        "rstar:synth:geeksforgeeks": {
+          "unmatched": 1
+        },
+        "synthetic2:prime_rl_code": {
+          "easy": 59,
+          "hard": 15,
+          "med_hard": 14,
+          "medium": 78,
+          "unmatched": 72,
+          "very_hard": 2
+        },
+        "ud_think:OpenCodeReasoning": {
+          "easy": 66,
+          "hard": 53,
+          "med_hard": 68,
+          "medium": 110,
+          "unmatched": 54,
+          "very_hard": 24
+        },
+        "ud_think:OpenCodeReasoning-2": {
+          "easy": 143,
+          "hard": 157,
+          "med_hard": 150,
+          "medium": 239,
+          "unmatched": 63,
+          "very_hard": 48
+        },
+        "ud_think:rStar-Coder": {
+          "easy": 1,
+          "med_hard": 1,
+          "unmatched": 20038
+        }
+      },
+      "diff_match_rate_pct": 25.31,
+      "diff_matched_rows": 8842,
+      "diff_pct_of_matched": {
+        "easy": 27.35,
+        "hard": 14.18,
+        "med_hard": 16.65,
+        "medium": 33.33,
+        "very_hard": 8.49
+      },
+      "diff_tiers": {
+        "easy": 2418,
+        "hard": 1254,
+        "med_hard": 1472,
+        "medium": 2947,
+        "unmatched": 26099,
+        "very_hard": 751
+      },
+      "diff_tiers_tokens": {
+        "easy": 29481537,
+        "hard": 16888007,
+        "med_hard": 19276092,
+        "medium": 37639805,
+        "unmatched": 306371126,
+        "very_hard": 10354789
+      },
+      "draft_blocks_ge_2": 1380,
+      "draft_code_blocks_q": {
+        "mean": 0.2,
+        "n": 34941,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0,
+        "p75": 0.0,
+        "p90": 1.0,
+        "p99": 2.0
+      },
+      "fn_pct": 18.22,
+      "fn_rows": 6365,
+      "has_shorter_sibling_rows": 7619,
+      "has_sibling_le_4500_rows": 1086,
+      "has_sibling_le_8500_rows": 4066,
+      "overthink_ratio_q": {
+        "mean": 83.391,
+        "n": 34941,
+        "p10": 24.7,
+        "p25": 35.5,
+        "p50": 55.3,
+        "p75": 91.3,
+        "p90": 153.6,
+        "p99": 532.8
+      },
+      "post_first_impl_tail_pct_q": {
+        "mean": 22.829,
+        "n": 14402,
+        "p10": 2.0,
+        "p25": 6.0,
+        "p50": 15.0,
+        "p75": 33.0,
+        "p90": 57.0,
+        "p99": 93.0
+      },
+      "rc_tokens_q": {
+        "mean": 11151.525,
+        "n": 34941,
+        "p10": 8930.0,
+        "p25": 9624.0,
+        "p50": 10997.0,
+        "p75": 12575.0,
+        "p90": 13654.0,
+        "p99": 14400.0
+      },
+      "reasoning_tokens": 389645452,
+      "restart_pivots_q": {
+        "mean": 8.197,
+        "n": 34941,
+        "p10": 2.0,
+        "p50": 7.0,
+        "p90": 15.0
+      },
+      "restarts_ge_10": 11555,
+      "restarts_ge_20": 986,
+      "restarts_ge_5": 25186,
+      "rlvr_v4_test_matched_rows": 2389,
+      "rows": 34941,
+      "rows_per_unique_prob": 1.107,
+      "s1_same_prob_rows": 32082,
+      "s1_same_prob_token_pct": 92.09,
+      "source_rows": {
+        "am_thinking:code": 774,
+        "cf_ed:C": 1,
+        "cf_ed:D": 1,
+        "cf_ed:F": 1,
+        "cf_ed:G": 1,
+        "cf_py:C": 6,
+        "cf_py:D": 3,
+        "cf_py:E": 3,
+        "cf_py:F": 2,
+        "r1_0528:OpenCodeReasoning": 7916,
+        "r1_0528:TACO": 812,
+        "r1_0528:apps": 9,
+        "r1_0528:opc-sft-stage2": 3927,
+        "r1_0528:synthetic": 21,
+        "rstar:seed_passed": 1,
+        "rstar:synth:aizu": 2,
+        "rstar:synth:codechef": 1,
+        "rstar:synth:codeforces": 3,
+        "rstar:synth:codewars": 1,
+        "rstar:synth:geeksforgeeks": 1,
+        "synthetic2:prime_rl_code": 240,
+        "ud_think:OpenCodeReasoning": 375,
+        "ud_think:OpenCodeReasoning-2": 800,
+        "ud_think:rStar-Coder": 20040
+      },
+      "source_tokens": {
+        "am_thinking:code": 8650855,
+        "cf_ed:C": 12642,
+        "cf_ed:D": 14020,
+        "cf_ed:F": 11081,
+        "cf_ed:G": 13850,
+        "cf_py:C": 76273,
+        "cf_py:D": 35843,
+        "cf_py:E": 38455,
+        "cf_py:F": 21980,
+        "r1_0528:OpenCodeReasoning": 102734485,
+        "r1_0528:TACO": 9477307,
+        "r1_0528:apps": 105350,
+        "r1_0528:opc-sft-stage2": 44312249,
+        "r1_0528:synthetic": 247295,
+        "rstar:seed_passed": 11156,
+        "rstar:synth:aizu": 21371,
+        "rstar:synth:codechef": 9452,
+        "rstar:synth:codeforces": 30382,
+        "rstar:synth:codewars": 12727,
+        "rstar:synth:geeksforgeeks": 9908,
+        "synthetic2:prime_rl_code": 2895218,
+        "ud_think:OpenCodeReasoning": 4892107,
+        "ud_think:OpenCodeReasoning-2": 10770904,
+        "ud_think:rStar-Coder": 235606446
+      },
+      "tokens": 420011356,
+      "truly_new_prob_rows": 2859,
+      "truly_new_prob_token_pct": 7.91,
+      "u5_global_lt_080": 7501,
+      "u5_global_q": {
+        "mean": 0.831,
+        "n": 34941,
+        "p10": 0.774,
+        "p50": 0.835,
+        "p90": 0.883
+      },
+      "u5_tail1024_q": {
+        "mean": 0.884,
+        "n": 34941,
+        "p10": 0.782,
+        "p50": 0.902,
+        "p90": 0.963
+      },
+      "u5_tail_lt_070": 960,
+      "u5_tail_lt_080": 4507,
+      "unique_problems": 31551,
+      "verify_markers_q": {
+        "mean": 11.116,
+        "n": 34941,
+        "p10": 4.0,
+        "p50": 10.0,
+        "p90": 20.0
+      },
+      "verify_per_1k_rc_tok_q": {
+        "mean": 1.013,
+        "n": 34941,
+        "p10": 0.32,
+        "p25": 0.55,
+        "p50": 0.95,
+        "p75": 1.41,
+        "p90": 1.79,
+        "p99": 2.45
+      }
+    },
+    "compcode_think_med_4k": {
+      "algo_complexity_tiers": {
+        "advanced_ds_graph_dp": 3636,
+        "basic_impl": 20601,
+        "standard_algo": 11417
+      },
+      "bloat_ge_2x_rows": 4721,
+      "bloat_ge_4x_rows": 2848,
+      "bloat_ratio_vs_min_sibling_q": {
+        "mean": 4.367,
+        "n": 8566,
+        "p10": 1.14,
+        "p25": 1.39,
+        "p50": 2.26,
+        "p75": 5.68,
+        "p90": 10.92,
+        "p99": 20.88
+      },
+      "cf_rating_buckets": {
+        "cf_1300-1500_easy_med": 61,
+        "cf_1600-1800_med": 22,
+        "cf_1900-2100_med_hard": 5,
+        "cf_2200-2400_hard": 5,
+        "cf_2500+_extreme": 2,
+        "cf_<=1200_easy": 223
+      },
+      "code_lines_q": {
+        "mean": 19.619,
+        "n": 35654,
+        "p10": 8.0,
+        "p25": 12.0,
+        "p50": 17.0,
+        "p75": 25.0,
+        "p90": 34.0,
+        "p99": 57.0
+      },
+      "diff_by_source": {
+        "am_thinking:code": {
+          "easy": 214,
+          "hard": 20,
+          "med_hard": 8,
+          "medium": 56,
+          "unmatched": 9633,
+          "very_hard": 1
+        },
+        "cf_ed:C": {
+          "unmatched": 18
+        },
+        "cf_ed:D": {
+          "unmatched": 13
+        },
+        "cf_ed:E": {
+          "unmatched": 3
+        },
+        "cf_ed:G": {
+          "unmatched": 2
+        },
+        "cf_ed:I": {
+          "unmatched": 2
+        },
+        "cf_py:C": {
+          "unmatched": 31
+        },
+        "cf_py:D": {
+          "unmatched": 10
+        },
+        "cf_py:E": {
+          "unmatched": 9
+        },
+        "cf_py:F": {
+          "unmatched": 4
+        },
+        "cf_py:G": {
+          "unmatched": 3
+        },
+        "cf_py:H": {
+          "unmatched": 1
+        },
+        "r1_0528:OpenCodeReasoning": {
+          "easy": 683,
+          "hard": 27,
+          "med_hard": 52,
+          "medium": 179,
+          "unmatched": 142,
+          "very_hard": 1
+        },
+        "r1_0528:TACO": {
+          "easy": 844,
+          "hard": 5,
+          "med_hard": 87,
+          "medium": 202,
+          "unmatched": 3
+        },
+        "r1_0528:apps": {
+          "easy": 29,
+          "med_hard": 1,
+          "medium": 1,
+          "unmatched": 2
+        },
+        "r1_0528:opc-sft-stage2": {
+          "med_hard": 2,
+          "unmatched": 10043
+        },
+        "r1_0528:synthetic": {
+          "easy": 5,
+          "medium": 4,
+          "unmatched": 13
+        },
+        "rstar:seed_passed": {
+          "easy": 1,
+          "unmatched": 11
+        },
+        "rstar:synth:aizu": {
+          "unmatched": 15
+        },
+        "rstar:synth:atcoder": {
+          "unmatched": 9
+        },
+        "rstar:synth:codechef": {
+          "unmatched": 21
+        },
+        "rstar:synth:codeforces": {
+          "unmatched": 26
+        },
+        "rstar:synth:codewars": {
+          "unmatched": 3
+        },
+        "rstar:synth:geeksforgeeks": {
+          "unmatched": 15
+        },
+        "rstar:synth:hackerearth": {
+          "unmatched": 27
+        },
+        "rstar:synth:hackerrank": {
+          "unmatched": 5
+        },
+        "rstar:synth:leetcode": {
+          "unmatched": 1
+        },
+        "rstar:synth:usaco": {
+          "unmatched": 2
+        },
+        "synthetic2:prime_rl_code": {
+          "easy": 63,
+          "hard": 10,
+          "med_hard": 2,
+          "medium": 17,
+          "unmatched": 34
+        },
+        "ud_think:OpenCodeReasoning": {
+          "easy": 16,
+          "hard": 1,
+          "med_hard": 1,
+          "medium": 8,
+          "unmatched": 2
+        },
+        "ud_think:OpenCodeReasoning-2": {
+          "easy": 19,
+          "med_hard": 4,
+          "medium": 14,
+          "unmatched": 4
+        },
+        "ud_think:rStar-Coder": {
+          "unmatched": 12970
+        }
+      },
+      "diff_match_rate_pct": 7.23,
+      "diff_matched_rows": 2577,
+      "diff_pct_of_matched": {
+        "easy": 72.72,
+        "hard": 2.44,
+        "med_hard": 6.09,
+        "medium": 18.67,
+        "very_hard": 0.08
+      },
+      "diff_tiers": {
+        "easy": 1874,
+        "hard": 63,
+        "med_hard": 157,
+        "medium": 481,
+        "unmatched": 33077,
+        "very_hard": 2
+      },
+      "diff_tiers_tokens": {
+        "easy": 7355920,
+        "hard": 249758,
+        "med_hard": 653886,
+        "medium": 1995618,
+        "unmatched": 124742635,
+        "very_hard": 8332
+      },
+      "draft_blocks_ge_2": 658,
+      "draft_code_blocks_q": {
+        "mean": 0.103,
+        "n": 35654,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0,
+        "p75": 0.0,
+        "p90": 0.0,
+        "p99": 2.0
+      },
+      "fn_pct": 58.26,
+      "fn_rows": 20773,
+      "has_shorter_sibling_rows": 8566,
+      "has_sibling_le_4500_rows": 8566,
+      "has_sibling_le_8500_rows": 8566,
+      "overthink_ratio_q": {
+        "mean": 32.67,
+        "n": 35654,
+        "p10": 11.3,
+        "p25": 16.0,
+        "p50": 24.0,
+        "p75": 37.5,
+        "p90": 59.4,
+        "p99": 166.1
+      },
+      "post_first_impl_tail_pct_q": {
+        "mean": 28.404,
+        "n": 10801,
+        "p10": 0.0,
+        "p25": 7.0,
+        "p50": 23.0,
+        "p75": 45.0,
+        "p90": 66.0,
+        "p99": 91.0
+      },
+      "rc_tokens_q": {
+        "mean": 3182.507,
+        "n": 35654,
+        "p10": 2353.0,
+        "p25": 2605.0,
+        "p50": 3104.0,
+        "p75": 3712.0,
+        "p90": 4169.0,
+        "p99": 4467.0
+      },
+      "reasoning_tokens": 113469095,
+      "restart_pivots_q": {
+        "mean": 2.313,
+        "n": 35654,
+        "p10": 0.0,
+        "p50": 2.0,
+        "p90": 5.0
+      },
+      "restarts_ge_10": 458,
+      "restarts_ge_20": 113,
+      "restarts_ge_5": 5033,
+      "rlvr_v4_test_matched_rows": 1090,
+      "rows": 35654,
+      "rows_per_unique_prob": 1.079,
+      "s1_same_prob_rows": 35654,
+      "s1_same_prob_token_pct": 100.0,
+      "source_rows": {
+        "am_thinking:code": 9932,
+        "cf_ed:C": 18,
+        "cf_ed:D": 13,
+        "cf_ed:E": 3,
+        "cf_ed:G": 2,
+        "cf_ed:I": 2,
+        "cf_py:C": 31,
+        "cf_py:D": 10,
+        "cf_py:E": 9,
+        "cf_py:F": 4,
+        "cf_py:G": 3,
+        "cf_py:H": 1,
+        "r1_0528:OpenCodeReasoning": 1084,
+        "r1_0528:TACO": 1141,
+        "r1_0528:apps": 33,
+        "r1_0528:opc-sft-stage2": 10045,
+        "r1_0528:synthetic": 22,
+        "rstar:seed_passed": 12,
+        "rstar:synth:aizu": 15,
+        "rstar:synth:atcoder": 9,
+        "rstar:synth:codechef": 21,
+        "rstar:synth:codeforces": 26,
+        "rstar:synth:codewars": 3,
+        "rstar:synth:geeksforgeeks": 15,
+        "rstar:synth:hackerearth": 27,
+        "rstar:synth:hackerrank": 5,
+        "rstar:synth:leetcode": 1,
+        "rstar:synth:usaco": 2,
+        "synthetic2:prime_rl_code": 126,
+        "ud_think:OpenCodeReasoning": 28,
+        "ud_think:OpenCodeReasoning-2": 41,
+        "ud_think:rStar-Coder": 12970
+      },
+      "source_tokens": {
+        "am_thinking:code": 36848729,
+        "cf_ed:C": 86501,
+        "cf_ed:D": 60939,
+        "cf_ed:E": 14297,
+        "cf_ed:G": 6622,
+        "cf_ed:I": 9604,
+        "cf_py:C": 129927,
+        "cf_py:D": 45234,
+        "cf_py:E": 45553,
+        "cf_py:F": 16541,
+        "cf_py:G": 11933,
+        "cf_py:H": 3265,
+        "r1_0528:OpenCodeReasoning": 4256485,
+        "r1_0528:TACO": 4572977,
+        "r1_0528:apps": 132830,
+        "r1_0528:opc-sft-stage2": 37731291,
+        "r1_0528:synthetic": 91233,
+        "rstar:seed_passed": 49920,
+        "rstar:synth:aizu": 53489,
+        "rstar:synth:atcoder": 31706,
+        "rstar:synth:codechef": 72200,
+        "rstar:synth:codeforces": 97950,
+        "rstar:synth:codewars": 8716,
+        "rstar:synth:geeksforgeeks": 51659,
+        "rstar:synth:hackerearth": 94092,
+        "rstar:synth:hackerrank": 15023,
+        "rstar:synth:leetcode": 3805,
+        "rstar:synth:usaco": 6005,
+        "synthetic2:prime_rl_code": 514293,
+        "ud_think:OpenCodeReasoning": 106389,
+        "ud_think:OpenCodeReasoning-2": 158933,
+        "ud_think:rStar-Coder": 49678008
+      },
+      "tokens": 135006149,
+      "truly_new_prob_rows": 0,
+      "truly_new_prob_token_pct": 0.0,
+      "u5_global_lt_080": 8019,
+      "u5_global_q": {
+        "mean": 0.847,
+        "n": 35654,
+        "p10": 0.747,
+        "p50": 0.86,
+        "p90": 0.926
+      },
+      "u5_tail1024_q": {
+        "mean": 0.845,
+        "n": 35654,
+        "p10": 0.706,
+        "p50": 0.868,
+        "p90": 0.951
+      },
+      "u5_tail_lt_070": 3307,
+      "u5_tail_lt_080": 9467,
+      "unique_problems": 33042,
+      "verify_markers_q": {
+        "mean": 4.462,
+        "n": 35654,
+        "p10": 1.0,
+        "p50": 4.0,
+        "p90": 8.0
+      },
+      "verify_per_1k_rc_tok_q": {
+        "mean": 1.409,
+        "n": 35654,
+        "p10": 0.39,
+        "p25": 0.76,
+        "p50": 1.28,
+        "p75": 1.9,
+        "p90": 2.59,
+        "p99": 3.98
+      }
+    },
+    "en_stem_and_if": {
+      "algo_complexity_tiers": {},
+      "bloat_ge_2x_rows": 0,
+      "bloat_ge_4x_rows": 0,
+      "bloat_ratio_vs_min_sibling_q": null,
+      "cf_rating_buckets": {},
+      "code_lines_q": null,
+      "diff_by_source": {},
+      "diff_match_rate_pct": 0.0,
+      "diff_matched_rows": 0,
+      "diff_pct_of_matched": {},
+      "diff_tiers": {},
+      "diff_tiers_tokens": {},
+      "draft_blocks_ge_2": 0,
+      "draft_code_blocks_q": null,
+      "fn_pct": 0.0,
+      "fn_rows": 0,
+      "has_shorter_sibling_rows": 0,
+      "has_sibling_le_4500_rows": 0,
+      "has_sibling_le_8500_rows": 0,
+      "overthink_ratio_q": null,
+      "post_first_impl_tail_pct_q": null,
+      "rc_tokens_q": null,
+      "reasoning_tokens": 1751653,
+      "restart_pivots_q": null,
+      "restarts_ge_10": 0,
+      "restarts_ge_20": 0,
+      "restarts_ge_5": 0,
+      "rlvr_v4_test_matched_rows": 0,
+      "rows": 9933,
+      "rows_per_unique_prob": 1.0,
+      "s1_same_prob_rows": 0,
+      "s1_same_prob_token_pct": 0.0,
+      "source_rows": {
+        "s1:local:ultrachat_200k": 4723,
+        "s1:ultradata:no_think:if": 566,
+        "s1:ultradata:no_think:knowledge": 1321,
+        "s1:ultradata:think:if": 3151,
+        "s1:ultradata:think:knowledge": 172
+      },
+      "source_tokens": {
+        "s1:local:ultrachat_200k": 6740013,
+        "s1:ultradata:no_think:if": 333916,
+        "s1:ultradata:no_think:knowledge": 727026,
+        "s1:ultradata:think:if": 3761736,
+        "s1:ultradata:think:knowledge": 439038
+      },
+      "tokens": 12001729,
+      "truly_new_prob_rows": 9933,
+      "truly_new_prob_token_pct": 100.0,
+      "u5_global_lt_080": 0,
+      "u5_global_q": null,
+      "u5_tail1024_q": null,
+      "u5_tail_lt_070": 0,
+      "u5_tail_lt_080": 0,
+      "unique_problems": 9933,
+      "verify_markers_q": null,
+      "verify_per_1k_rc_tok_q": null
+    },
+    "identity_instinct": {
+      "algo_complexity_tiers": {},
+      "bloat_ge_2x_rows": 0,
+      "bloat_ge_4x_rows": 0,
+      "bloat_ratio_vs_min_sibling_q": null,
+      "cf_rating_buckets": {},
+      "code_lines_q": null,
+      "diff_by_source": {},
+      "diff_match_rate_pct": 0.0,
+      "diff_matched_rows": 0,
+      "diff_pct_of_matched": {},
+      "diff_tiers": {},
+      "diff_tiers_tokens": {},
+      "draft_blocks_ge_2": 0,
+      "draft_code_blocks_q": null,
+      "fn_pct": 0.0,
+      "fn_rows": 0,
+      "has_shorter_sibling_rows": 0,
+      "has_sibling_le_4500_rows": 0,
+      "has_sibling_le_8500_rows": 0,
+      "overthink_ratio_q": null,
+      "post_first_impl_tail_pct_q": null,
+      "rc_tokens_q": null,
+      "reasoning_tokens": 267865,
+      "restart_pivots_q": null,
+      "restarts_ge_10": 0,
+      "restarts_ge_20": 0,
+      "restarts_ge_5": 0,
+      "rlvr_v4_test_matched_rows": 0,
+      "rows": 21272,
+      "rows_per_unique_prob": 71.623,
+      "s1_same_prob_rows": 21272,
+      "s1_same_prob_token_pct": 100.0,
+      "source_rows": {
+        "s1:authored:identity_anchors_v3": 21272
+      },
+      "source_tokens": {
+        "s1:authored:identity_anchors_v3": 2000121
+      },
+      "tokens": 2000121,
+      "truly_new_prob_rows": 0,
+      "truly_new_prob_token_pct": 0.0,
+      "u5_global_lt_080": 0,
+      "u5_global_q": null,
+      "u5_tail1024_q": null,
+      "u5_tail_lt_070": 0,
+      "u5_tail_lt_080": 0,
+      "unique_problems": 297,
+      "verify_markers_q": null,
+      "verify_per_1k_rc_tok_q": null
+    },
+    "math_reasoning_combo": {
+      "algo_complexity_tiers": {},
+      "bloat_ge_2x_rows": 0,
+      "bloat_ge_4x_rows": 0,
+      "bloat_ratio_vs_min_sibling_q": null,
+      "cf_rating_buckets": {},
+      "code_lines_q": null,
+      "diff_by_source": {},
+      "diff_match_rate_pct": 0.0,
+      "diff_matched_rows": 0,
+      "diff_pct_of_matched": {},
+      "diff_tiers": {},
+      "diff_tiers_tokens": {},
+      "draft_blocks_ge_2": 0,
+      "draft_code_blocks_q": null,
+      "fn_pct": 0.0,
+      "fn_rows": 0,
+      "has_shorter_sibling_rows": 0,
+      "has_sibling_le_4500_rows": 0,
+      "has_sibling_le_8500_rows": 0,
+      "overthink_ratio_q": null,
+      "post_first_impl_tail_pct_q": null,
+      "rc_tokens_q": null,
+      "reasoning_tokens": 6873454,
+      "restart_pivots_q": null,
+      "restarts_ge_10": 0,
+      "restarts_ge_20": 0,
+      "restarts_ge_5": 0,
+      "rlvr_v4_test_matched_rows": 0,
+      "rows": 24581,
+      "rows_per_unique_prob": 1.0,
+      "s1_same_prob_rows": 12095,
+      "s1_same_prob_token_pct": 64.46,
+      "source_rows": {
+        "s1:local:numinamath_1.5": 17123,
+        "s1:local:verified_math_3k": 64,
+        "s1:ultradata:no_think:math": 350,
+        "s1:ultradata:think:math": 7044
+      },
+      "source_tokens": {
+        "s1:local:numinamath_1.5": 8590831,
+        "s1:local:verified_math_3k": 13347,
+        "s1:ultradata:no_think:math": 396184,
+        "s1:ultradata:think:math": 9000721
+      },
+      "tokens": 18001083,
+      "truly_new_prob_rows": 12486,
+      "truly_new_prob_token_pct": 35.54,
+      "u5_global_lt_080": 0,
+      "u5_global_q": null,
+      "u5_tail1024_q": null,
+      "u5_tail_lt_070": 0,
+      "u5_tail_lt_080": 0,
+      "unique_problems": 24581,
+      "verify_markers_q": null,
+      "verify_per_1k_rc_tok_q": null
+    },
+    "onpolicy_verified_rlvr_sdpo": {
+      "algo_complexity_tiers": {},
+      "bloat_ge_2x_rows": 0,
+      "bloat_ge_4x_rows": 0,
+      "bloat_ratio_vs_min_sibling_q": null,
+      "cf_rating_buckets": {},
+      "code_lines_q": null,
+      "diff_by_source": {},
+      "diff_match_rate_pct": 0.0,
+      "diff_matched_rows": 0,
+      "diff_pct_of_matched": {},
+      "diff_tiers": {},
+      "diff_tiers_tokens": {},
+      "draft_blocks_ge_2": 0,
+      "draft_code_blocks_q": null,
+      "fn_pct": 48.43,
+      "fn_rows": 723,
+      "has_shorter_sibling_rows": 0,
+      "has_sibling_le_4500_rows": 0,
+      "has_sibling_le_8500_rows": 0,
+      "overthink_ratio_q": null,
+      "post_first_impl_tail_pct_q": null,
+      "rc_tokens_q": null,
+      "reasoning_tokens": 1131237,
+      "restart_pivots_q": null,
+      "restarts_ge_10": 0,
+      "restarts_ge_20": 0,
+      "restarts_ge_5": 0,
+      "rlvr_v4_test_matched_rows": 0,
+      "rows": 1493,
+      "rows_per_unique_prob": 1.296,
+      "s1_same_prob_rows": 1493,
+      "s1_same_prob_token_pct": 100.0,
+      "source_rows": {
+        "onpolicy:opd_v1_stage4b_backup:hard": 4,
+        "onpolicy:opd_v1_stage4b_backup:medium": 5,
+        "onpolicy:opd_v1_stage4b_backup:unknown": 8,
+        "onpolicy:opd_v2_cycle2_backup:hard": 6,
+        "onpolicy:opd_v2_cycle2_backup:medium": 10,
+        "onpolicy:opd_v2_cycle2_backup:unknown": 36,
+        "onpolicy:rlvr_fp32_p3_backup:hard": 50,
+        "onpolicy:rlvr_fp32_p3_backup:medium": 104,
+        "onpolicy:rlvr_fp32_p3_backup:unknown": 40,
+        "onpolicy:rlvr_fp32_s4c_backup:hard": 2,
+        "onpolicy:rlvr_fp32_s4c_backup:medium": 9,
+        "onpolicy:rlvr_fp32_s4c_backup:unknown": 36,
+        "onpolicy:rlvr_fp32_s4c_v2_backup:hard": 8,
+        "onpolicy:rlvr_fp32_s4c_v2_backup:medium": 26,
+        "onpolicy:rlvr_fp32_s4c_v2_backup:unknown": 28,
+        "onpolicy:rlvr_v1_backup:medium": 32,
+        "onpolicy:rlvr_v2_stage3a_backup:hard": 32,
+        "onpolicy:rlvr_v2_stage3a_backup:medium": 176,
+        "onpolicy:rlvr_v2_stage3a_backup:unknown": 98,
+        "onpolicy:rlvr_v2_stage3b_backup:hard": 49,
+        "onpolicy:rlvr_v2_stage3b_backup:medium": 158,
+        "onpolicy:rlvr_v2_stage3b_backup:unknown": 36,
+        "onpolicy:rlvr_v3_stage4a_backup:hard": 30,
+        "onpolicy:rlvr_v3_stage4a_backup:medium": 147,
+        "onpolicy:rlvr_v3_stage4a_backup:unknown": 59,
+        "onpolicy:rlvr_v3_stage4c_v1_backup:hard": 10,
+        "onpolicy:rlvr_v3_stage4c_v1_backup:medium": 24,
+        "onpolicy:rlvr_v3_stage4c_v1_backup:unknown": 19,
+        "onpolicy:rlvr_v3_stage4c_v2_backup:hard": 12,
+        "onpolicy:rlvr_v3_stage4c_v2_backup:medium": 86,
+        "onpolicy:rlvr_v3_stage4c_v2_backup:unknown": 18,
+        "sdpo_onpolicy:hard:aizu": 38,
+        "sdpo_onpolicy:hard:atcoder": 3,
+        "sdpo_onpolicy:hard:codechef": 2,
+        "sdpo_onpolicy:hard:codeforces": 10,
+        "sdpo_onpolicy:hard:leetcode": 39,
+        "sdpo_onpolicy:medium:codechef": 8,
+        "sdpo_onpolicy:medium:codeforces": 13,
+        "sdpo_onpolicy:medium:geeksforgeeks": 1,
+        "sdpo_onpolicy:medium:hackerrank": 1,
+        "sdpo_onpolicy:medium:leetcode": 20
+      },
+      "source_tokens": {
+        "onpolicy:opd_v1_stage4b_backup:hard": 9789,
+        "onpolicy:opd_v1_stage4b_backup:medium": 10827,
+        "onpolicy:opd_v1_stage4b_backup:unknown": 16606,
+        "onpolicy:opd_v2_cycle2_backup:hard": 6829,
+        "onpolicy:opd_v2_cycle2_backup:medium": 24922,
+        "onpolicy:opd_v2_cycle2_backup:unknown": 89187,
+        "onpolicy:rlvr_fp32_p3_backup:hard": 77111,
+        "onpolicy:rlvr_fp32_p3_backup:medium": 146839,
+        "onpolicy:rlvr_fp32_p3_backup:unknown": 85944,
+        "onpolicy:rlvr_fp32_s4c_backup:hard": 3804,
+        "onpolicy:rlvr_fp32_s4c_backup:medium": 13926,
+        "onpolicy:rlvr_fp32_s4c_backup:unknown": 79434,
+        "onpolicy:rlvr_fp32_s4c_v2_backup:hard": 11449,
+        "onpolicy:rlvr_fp32_s4c_v2_backup:medium": 36644,
+        "onpolicy:rlvr_fp32_s4c_v2_backup:unknown": 58159,
+        "onpolicy:rlvr_v1_backup:medium": 35107,
+        "onpolicy:rlvr_v2_stage3a_backup:hard": 47916,
+        "onpolicy:rlvr_v2_stage3a_backup:medium": 239098,
+        "onpolicy:rlvr_v2_stage3a_backup:unknown": 204073,
+        "onpolicy:rlvr_v2_stage3b_backup:hard": 62327,
+        "onpolicy:rlvr_v2_stage3b_backup:medium": 189927,
+        "onpolicy:rlvr_v2_stage3b_backup:unknown": 77518,
+        "onpolicy:rlvr_v3_stage4a_backup:hard": 44828,
+        "onpolicy:rlvr_v3_stage4a_backup:medium": 179084,
+        "onpolicy:rlvr_v3_stage4a_backup:unknown": 115466,
+        "onpolicy:rlvr_v3_stage4c_v1_backup:hard": 12271,
+        "onpolicy:rlvr_v3_stage4c_v1_backup:medium": 33664,
+        "onpolicy:rlvr_v3_stage4c_v1_backup:unknown": 32758,
+        "onpolicy:rlvr_v3_stage4c_v2_backup:hard": 11665,
+        "onpolicy:rlvr_v3_stage4c_v2_backup:medium": 94914,
+        "onpolicy:rlvr_v3_stage4c_v2_backup:unknown": 33896,
+        "sdpo_onpolicy:hard:aizu": 69562,
+        "sdpo_onpolicy:hard:atcoder": 3976,
+        "sdpo_onpolicy:hard:codechef": 2782,
+        "sdpo_onpolicy:hard:codeforces": 23517,
+        "sdpo_onpolicy:hard:leetcode": 59615,
+        "sdpo_onpolicy:medium:codechef": 15687,
+        "sdpo_onpolicy:medium:codeforces": 25202,
+        "sdpo_onpolicy:medium:geeksforgeeks": 949,
+        "sdpo_onpolicy:medium:hackerrank": 1648,
+        "sdpo_onpolicy:medium:leetcode": 24203
+      },
+      "tokens": 2313123,
+      "truly_new_prob_rows": 0,
+      "truly_new_prob_token_pct": 0.0,
+      "u5_global_lt_080": 0,
+      "u5_global_q": null,
+      "u5_tail1024_q": null,
+      "u5_tail_lt_070": 0,
+      "u5_tail_lt_080": 0,
+      "unique_problems": 1152,
+      "verify_markers_q": null,
+      "verify_per_1k_rc_tok_q": null
+    },
+    "tool_calling": {
+      "algo_complexity_tiers": {},
+      "bloat_ge_2x_rows": 0,
+      "bloat_ge_4x_rows": 0,
+      "bloat_ratio_vs_min_sibling_q": null,
+      "cf_rating_buckets": {},
+      "code_lines_q": null,
+      "diff_by_source": {},
+      "diff_match_rate_pct": 0.0,
+      "diff_matched_rows": 0,
+      "diff_pct_of_matched": {},
+      "diff_tiers": {},
+      "diff_tiers_tokens": {},
+      "draft_blocks_ge_2": 0,
+      "draft_code_blocks_q": null,
+      "fn_pct": 0.0,
+      "fn_rows": 0,
+      "has_shorter_sibling_rows": 0,
+      "has_sibling_le_4500_rows": 0,
+      "has_sibling_le_8500_rows": 0,
+      "overthink_ratio_q": null,
+      "post_first_impl_tail_pct_q": null,
+      "rc_tokens_q": null,
+      "reasoning_tokens": 1814231,
+      "restart_pivots_q": null,
+      "restarts_ge_10": 0,
+      "restarts_ge_20": 0,
+      "restarts_ge_5": 0,
+      "rlvr_v4_test_matched_rows": 0,
+      "rows": 13572,
+      "rows_per_unique_prob": 1.773,
+      "s1_same_prob_rows": 13572,
+      "s1_same_prob_token_pct": 100.0,
+      "source_rows": {
+        "s1:tools:hermes_fc_v1:func-calling-singleturn.json": 736,
+        "s1:tools:hermes_fc_v1:func-calling.json": 789,
+        "s1:tools:hermes_fc_v1:glaive-function-calling-5k.json": 3091,
+        "s1:tools:hermes_reasoning_tool_use": 5850,
+        "s1:tools:hermes_reasoning_tool_use:clean_nothink": 3106
+      },
+      "source_tokens": {
+        "s1:tools:hermes_fc_v1:func-calling-singleturn.json": 700993,
+        "s1:tools:hermes_fc_v1:func-calling.json": 1340597,
+        "s1:tools:hermes_fc_v1:glaive-function-calling-5k.json": 1874922,
+        "s1:tools:hermes_reasoning_tool_use": 6000747,
+        "s1:tools:hermes_reasoning_tool_use:clean_nothink": 2083519
+      },
+      "tokens": 12000778,
+      "truly_new_prob_rows": 0,
+      "truly_new_prob_token_pct": 0.0,
+      "u5_global_lt_080": 0,
+      "u5_global_q": null,
+      "u5_tail1024_q": null,
+      "u5_tail_lt_070": 0,
+      "u5_tail_lt_080": 0,
+      "unique_problems": 7653,
+      "verify_markers_q": null,
+      "verify_per_1k_rc_tok_q": null
+    },
+    "zh_bilingual": {
+      "algo_complexity_tiers": {},
+      "bloat_ge_2x_rows": 0,
+      "bloat_ge_4x_rows": 0,
+      "bloat_ratio_vs_min_sibling_q": null,
+      "cf_rating_buckets": {},
+      "code_lines_q": null,
+      "diff_by_source": {},
+      "diff_match_rate_pct": 0.0,
+      "diff_matched_rows": 0,
+      "diff_pct_of_matched": {},
+      "diff_tiers": {},
+      "diff_tiers_tokens": {},
+      "draft_blocks_ge_2": 0,
+      "draft_code_blocks_q": null,
+      "fn_pct": 0.0,
+      "fn_rows": 0,
+      "has_shorter_sibling_rows": 0,
+      "has_sibling_le_4500_rows": 0,
+      "has_sibling_le_8500_rows": 0,
+      "overthink_ratio_q": null,
+      "post_first_impl_tail_pct_q": null,
+      "rc_tokens_q": null,
+      "reasoning_tokens": 2603366,
+      "restart_pivots_q": null,
+      "restarts_ge_10": 0,
+      "restarts_ge_20": 0,
+      "restarts_ge_5": 0,
+      "rlvr_v4_test_matched_rows": 0,
+      "rows": 20634,
+      "rows_per_unique_prob": 1.0,
+      "s1_same_prob_rows": 18334,
+      "s1_same_prob_token_pct": 80.09,
+      "source_rows": {
+        "s1:ultradata:no_think:zh": 16574,
+        "s1:ultradata:think:zh": 4060
+      },
+      "source_tokens": {
+        "s1:ultradata:no_think:zh": 7800347,
+        "s1:ultradata:think:zh": 4200152
+      },
+      "tokens": 12000499,
+      "truly_new_prob_rows": 2300,
+      "truly_new_prob_token_pct": 19.91,
+      "u5_global_lt_080": 0,
+      "u5_global_q": null,
+      "u5_tail1024_q": null,
+      "u5_tail_lt_070": 0,
+      "u5_tail_lt_080": 0,
+      "unique_problems": 20634,
+      "verify_markers_q": null,
+      "verify_per_1k_rc_tok_q": null
+    }
+  },
+  "oracle_source_counts": {
+    "apps": 5000,
+    "code_contests_rated": 7983,
+    "leetcode_dataset": 2641,
+    "open_r1_codeforces_rated": 7584,
+    "rlvr_v4_preverified": 16177,
+    "taco": 21429
+  },
+  "stage1_vs_stage2_overlap": {
+    "exact_payload_hash_overlap_pct": 85.34,
+    "exact_payload_hash_overlap_rows": 352269,
+    "same_problem_in_stage1_rows": 399666,
+    "same_problem_in_stage1_token_pct": 81.91,
+    "stage1_payload_hashes": 1188326,
+    "stage2_payload_hashes": 412795,
+    "stage2_total_rows": 436666,
+    "stage2_total_tokens": 1464199208,
+    "truly_new_problem_rows": 37000,
+    "truly_new_problem_token_pct": 18.09
+  },
+  "threads": 24,
+  "wasi_candidates_exported": {
+    "compcode_think_crisp_2k": 300,
+    "compcode_think_deep_8k": 300,
+    "compcode_think_extreme_30k": 300,
+    "compcode_think_hard_14k": 300,
+    "compcode_think_med_4k": 300
+  }
+}

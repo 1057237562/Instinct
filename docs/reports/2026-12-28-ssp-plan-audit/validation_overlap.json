@@ -1,0 +1,7157 @@
+{
+  "revision": "6c668af",
+  "plan_sha256": "91b5dad14305c560899ee3bdde05bcef0cae6f2d64fc79f42cd261039a4262aa",
+  "validation_sha256": "b1e187e21be19bea2f1f4d19a3988efc496ead08ea6bb802a5cde73aa9ce467c",
+  "stage1_order_sha256_little_endian_int64": "c5d48aad3f56deb29c072ab856033a924fdd9740fb4091c6880c55cf8d6c2106",
+  "stage1_saved_cursor": 30000,
+  "rows": [
+    {
+      "id": "cc_1005D",
+      "validation_line": 1,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-06.jsonl",
+          "line": 8381,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-61.jsonl",
+          "line": 2721,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_10372",
+      "validation_line": 2,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 5,
+          "normalized_body": 7
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-35.jsonl",
+          "line": 4104,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-11.jsonl",
+          "line": 5773,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4,
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-07.jsonl",
+          "line": 1046,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-15.jsonl",
+          "line": 2704,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_1038A",
+      "validation_line": 3,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 6
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-19.jsonl",
+          "line": 3841,
+          "source": "rstar:seed_passed"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-64.jsonl",
+          "line": 1340,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_1069",
+      "validation_line": 4,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-25.jsonl",
+          "line": 11584,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-12.jsonl",
+          "line": 2160,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_10722",
+      "validation_line": 5,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-15.jsonl",
+          "line": 6707,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-01.jsonl",
+          "line": 2365,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-78.jsonl",
+          "line": 1319,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_10731",
+      "validation_line": 6,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-04.jsonl",
+          "line": 6328,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-58.jsonl",
+          "line": 5174,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-16.jsonl",
+          "line": 966,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_1110D",
+      "validation_line": 7,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-26.jsonl",
+          "line": 2554,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-15.jsonl",
+          "line": 898,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_11258",
+      "validation_line": 8,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 3,
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-31.jsonl",
+          "line": 4637,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-06.jsonl",
+          "line": 1591,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 2,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-62.jsonl",
+          "line": 2169,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-33.jsonl",
+          "line": 1029,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_1175A",
+      "validation_line": 9,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 11,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-01.jsonl",
+          "line": 6637,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-71.jsonl",
+          "line": 2656,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 7
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-02.jsonl",
+          "line": 1466,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_1372D",
+      "validation_line": 10,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-39.jsonl",
+          "line": 12572,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-55.jsonl",
+          "line": 4424,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_1379C",
+      "validation_line": 11,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "cc_1542E1",
+      "validation_line": 12,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-33.jsonl",
+          "line": 4946,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-06.jsonl",
+          "line": 1725,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_227D",
+      "validation_line": 13,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "cc_316D3",
+      "validation_line": 14,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 9
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-09.jsonl",
+          "line": 9968,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-17.jsonl",
+          "line": 175,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_3330",
+      "validation_line": 15,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-03.jsonl",
+          "line": 8318,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-36.jsonl",
+          "line": 12231,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "cc_391A",
+      "validation_line": 16,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 12,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-32.jsonl",
+          "line": 185,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 10901,
+          "source": "am_thinking:code"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 9,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-78.jsonl",
+          "line": 2256,
+          "source": "am_thinking:code"
+        },
+        "prefix_only_example": {
+          "file": "part-09.jsonl",
+          "line": 4004,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_4116",
+      "validation_line": 17,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 13,
+          "prefix_only": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-07.jsonl",
+          "line": 953,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-31.jsonl",
+          "line": 5203,
+          "source": "onpolicy:rlvr_fp32_p3_backup:unknown"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 12,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-03.jsonl",
+          "line": 721,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-06.jsonl",
+          "line": 2498,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_4120",
+      "validation_line": 18,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 25,
+          "normalized_body": 12
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-16.jsonl",
+          "line": 6745,
+          "source": "onpolicy:rlvr_v3_stage4c_v1_backup:hard"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 8873,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 9,
+          "normalized_body": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-13.jsonl",
+          "line": 182,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 108,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_46F",
+      "validation_line": 19,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4,
+          "prefix_only": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-07.jsonl",
+          "line": 6014,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-36.jsonl",
+          "line": 6725,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 5,
+          "prefix_only": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-11.jsonl",
+          "line": 1868,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-43.jsonl",
+          "line": 1204,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_486A",
+      "validation_line": 20,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 6,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-16.jsonl",
+          "line": 8800,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-30.jsonl",
+          "line": 6016,
+          "source": "ud_nothink:AM-Thinking-v1"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-10.jsonl",
+          "line": 2373,
+          "source": "rstar:seed_passed"
+        }
+      }
+    },
+    {
+      "id": "cc_525B",
+      "validation_line": 21,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 10,
+          "prefix_only": 15
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-01.jsonl",
+          "line": 7913,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-11.jsonl",
+          "line": 7445,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 12,
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-12.jsonl",
+          "line": 1034,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 2020,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_53D",
+      "validation_line": 22,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 10,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-04.jsonl",
+          "line": 1505,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-68.jsonl",
+          "line": 12448,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-05.jsonl",
+          "line": 3525,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_549C",
+      "validation_line": 23,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-45.jsonl",
+          "line": 1375,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-24.jsonl",
+          "line": 482,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_5765",
+      "validation_line": 24,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 23,
+          "normalized_body": 14
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-09.jsonl",
+          "line": 9520,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 2990,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 14,
+          "normalized_body": 13
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-11.jsonl",
+          "line": 4516,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 1407,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_580C",
+      "validation_line": 25,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 9,
+          "prefix_only": 44
+        },
+        "exact_packed_blocks_zero_based": [
+          7739,
+          13233,
+          23551,
+          58618,
+          86827,
+          114287,
+          163028,
+          166187,
+          178199
+        ],
+        "verbatim_example": {
+          "file": "part-04.jsonl",
+          "line": 94,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 6153,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 33,
+          "verbatim": 7
+        },
+        "exact_packed_blocks_zero_based": [
+          3346,
+          18018,
+          33209,
+          36590,
+          38374,
+          44136,
+          45274
+        ],
+        "verbatim_example": {
+          "file": "part-07.jsonl",
+          "line": 497,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-06.jsonl",
+          "line": 381,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_5963",
+      "validation_line": 26,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4,
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-03.jsonl",
+          "line": 3420,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-26.jsonl",
+          "line": 10484,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 4,
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-05.jsonl",
+          "line": 2195,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 1763,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_59E",
+      "validation_line": 27,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 2,
+          "normalized_body": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-22.jsonl",
+          "line": 6304,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 6937,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 8,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-01.jsonl",
+          "line": 603,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-44.jsonl",
+          "line": 2984,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_608E",
+      "validation_line": 28,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-19.jsonl",
+          "line": 11036,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-56.jsonl",
+          "line": 4060,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_615B",
+      "validation_line": 29,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 40,
+          "normalized_body": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-20.jsonl",
+          "line": 7252,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 9300,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 27,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-08.jsonl",
+          "line": 3602,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-06.jsonl",
+          "line": 220,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_656G",
+      "validation_line": 30,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 19,
+          "normalized_body": 7
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-07.jsonl",
+          "line": 4225,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 12638,
+          "source": "onpolicy:rlvr_v3_stage4c_v1_backup:unknown"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 6,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-20.jsonl",
+          "line": 1188,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 4376,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_670D2",
+      "validation_line": 31,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 12
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-01.jsonl",
+          "line": 10174,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-17.jsonl",
+          "line": 736,
+          "source": "sdpo_onpolicy:medium:codeforces"
+        }
+      }
+    },
+    {
+      "id": "cc_690D1",
+      "validation_line": 32,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 11,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-21.jsonl",
+          "line": 8916,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 10378,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:unknown"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 3,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-33.jsonl",
+          "line": 4228,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 445,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_733E",
+      "validation_line": 33,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "cc_799B",
+      "validation_line": 34,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 10,
+          "prefix_only": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-00.jsonl",
+          "line": 2982,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 4080,
+          "source": "synthetic2:prime_rl_code"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 10,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-11.jsonl",
+          "line": 733,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-16.jsonl",
+          "line": 1428,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:unknown"
+        }
+      }
+    },
+    {
+      "id": "cc_804E",
+      "validation_line": 35,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 8,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-61.jsonl",
+          "line": 2784,
+          "source": "sdpo_onpolicy:hard:codeforces"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 8508,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 5,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-38.jsonl",
+          "line": 979,
+          "source": "sdpo_onpolicy:hard:codeforces"
+        },
+        "prefix_only_example": {
+          "file": "part-35.jsonl",
+          "line": 1287,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_820A",
+      "validation_line": 36,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 10,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-07.jsonl",
+          "line": 11591,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-67.jsonl",
+          "line": 3118,
+          "source": "ud_nothink:AM-Thinking-v1"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 10,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-15.jsonl",
+          "line": 602,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-39.jsonl",
+          "line": 1097,
+          "source": "ud_nothink:AM-Thinking-v1"
+        }
+      }
+    },
+    {
+      "id": "cc_821B",
+      "validation_line": 37,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 42
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 308,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 29
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 4007,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_846A",
+      "validation_line": 38,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 10,
+          "prefix_only": 9
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-03.jsonl",
+          "line": 1224,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 12488,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 2,
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-57.jsonl",
+          "line": 4438,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-14.jsonl",
+          "line": 3788,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_868C",
+      "validation_line": 39,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2,
+          "prefix_only": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-12.jsonl",
+          "line": 63,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-31.jsonl",
+          "line": 8551,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 3,
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-39.jsonl",
+          "line": 22,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-07.jsonl",
+          "line": 781,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_897C",
+      "validation_line": 40,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "cc_9098",
+      "validation_line": 41,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 10,
+          "normalized_body": 12
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-02.jsonl",
+          "line": 959,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 511,
+          "source": "synthetic2:prime_rl_code"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 8,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-03.jsonl",
+          "line": 2668,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:hard"
+        },
+        "prefix_only_example": {
+          "file": "part-24.jsonl",
+          "line": 2815,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_909B",
+      "validation_line": 42,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "cc_9468",
+      "validation_line": 43,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 13,
+          "prefix_only": 32
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-01.jsonl",
+          "line": 1487,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:hard"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 1361,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 9,
+          "prefix_only": 11
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-00.jsonl",
+          "line": 2329,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:hard"
+        },
+        "prefix_only_example": {
+          "file": "part-37.jsonl",
+          "line": 2035,
+          "source": "ud_nothink:AM-Thinking-v1"
+        }
+      }
+    },
+    {
+      "id": "cc_9832",
+      "validation_line": 44,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 17,
+          "normalized_body": 15
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-07.jsonl",
+          "line": 10525,
+          "source": "rstar:seed_passed"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 3038,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 13,
+          "prefix_only": 6
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-00.jsonl",
+          "line": 1170,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:hard"
+        },
+        "prefix_only_example": {
+          "file": "part-06.jsonl",
+          "line": 3455,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_988E",
+      "validation_line": 45,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-21.jsonl",
+          "line": 3912,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-18.jsonl",
+          "line": 1378,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "cc_9932",
+      "validation_line": 46,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 14,
+          "prefix_only": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-02.jsonl",
+          "line": 1193,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-05.jsonl",
+          "line": 1320,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:unknown"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 13,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-02.jsonl",
+          "line": 2808,
+          "source": "rstar:seed_passed"
+        },
+        "prefix_only_example": {
+          "file": "part-07.jsonl",
+          "line": 3074,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "cc_9E",
+      "validation_line": 47,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-40.jsonl",
+          "line": 8797,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 3,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-12.jsonl",
+          "line": 4360,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-74.jsonl",
+          "line": 794,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "ccv2_train-00002-of-00039-9cea23812e920e41_112",
+      "validation_line": 48,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5,
+          "prefix_only": 9
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-05.jsonl",
+          "line": 10190,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-09.jsonl",
+          "line": 1364,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 5,
+          "prefix_only": 6
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-31.jsonl",
+          "line": 1384,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-37.jsonl",
+          "line": 2131,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "ccv2_train-00010-of-00039-6de28ba20654f69b_69",
+      "validation_line": 49,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5,
+          "verbatim": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          86575
+        ],
+        "verbatim_example": {
+          "file": "part-43.jsonl",
+          "line": 3734,
+          "source": "ud_nothink:AM-Thinking-v1"
+        },
+        "normalized_body_example": {
+          "file": "part-02.jsonl",
+          "line": 3007,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-38.jsonl",
+          "line": 390,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "ccv2_train-00021-of-00039-b257bf03d6876780_55",
+      "validation_line": 50,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 1,
+          "prefix_only": 11,
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [
+          18035
+        ],
+        "verbatim_example": {
+          "file": "part-09.jsonl",
+          "line": 1814,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-26.jsonl",
+          "line": 7858,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-12.jsonl",
+          "line": 9304,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 4,
+          "normalized_body": 3,
+          "verbatim": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          18743,
+          30400,
+          41894
+        ],
+        "verbatim_example": {
+          "file": "part-38.jsonl",
+          "line": 3145,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-31.jsonl",
+          "line": 4135,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-11.jsonl",
+          "line": 2398,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "ccv2_train-00030-of-00039-4135cc54050afc22_14",
+      "validation_line": 51,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-55.jsonl",
+          "line": 981,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-00.jsonl",
+          "line": 1865,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "ccv2_train-00031-of-00039-40309dd907c042b7_47",
+      "validation_line": 52,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          80801
+        ],
+        "verbatim_example": {
+          "file": "part-40.jsonl",
+          "line": 7193,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 1,
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [
+          7278
+        ],
+        "verbatim_example": {
+          "file": "part-14.jsonl",
+          "line": 2535,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-24.jsonl",
+          "line": 3666,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "ccv2_train-00038-of-00039-96a59dd6a98cd075_257",
+      "validation_line": 53,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 7,
+          "prefix_only": 26,
+          "normalized_body": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          7773,
+          15116,
+          43561,
+          95746,
+          120855,
+          133615,
+          182298
+        ],
+        "verbatim_example": {
+          "file": "part-04.jsonl",
+          "line": 567,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-40.jsonl",
+          "line": 896,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-17.jsonl",
+          "line": 1576,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 10,
+          "normalized_body": 4,
+          "verbatim": 6
+        },
+        "exact_packed_blocks_zero_based": [
+          13689,
+          16378,
+          17997,
+          31848,
+          36679,
+          37889
+        ],
+        "verbatim_example": {
+          "file": "part-27.jsonl",
+          "line": 3027,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-11.jsonl",
+          "line": 2364,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-06.jsonl",
+          "line": 2209,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "ccv2_train-00038-of-00039-96a59dd6a98cd075_66",
+      "validation_line": 54,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 16,
+          "verbatim": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          48765
+        ],
+        "verbatim_example": {
+          "file": "part-24.jsonl",
+          "line": 5132,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-11.jsonl",
+          "line": 2262,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-09.jsonl",
+          "line": 1409,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "dcpi_train-00000-of-00005_1414",
+      "validation_line": 55,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "dcpi_train-00001-of-00005_1088",
+      "validation_line": 56,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 19
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-15.jsonl",
+          "line": 4510,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 9
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 2220,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "dcpi_train-00002-of-00005_836",
+      "validation_line": 57,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 40
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 3571,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 25
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 4472,
+          "source": "am_thinking:code"
+        }
+      }
+    },
+    {
+      "id": "dcpi_train-00002-of-00005_941",
+      "validation_line": 58,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 18
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-13.jsonl",
+          "line": 2193,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 6
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-38.jsonl",
+          "line": 770,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "lcds_arranging-coins",
+      "validation_line": 59,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_asteroid-collision",
+      "validation_line": 60,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-70.jsonl",
+          "line": 9207,
+          "source": "onpolicy:rlvr_fp32_p3_backup:medium"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-17.jsonl",
+          "line": 3244,
+          "source": "onpolicy:rlvr_fp32_p3_backup:medium"
+        }
+      }
+    },
+    {
+      "id": "lcds_brick-wall",
+      "validation_line": 61,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_campus-bikes-ii",
+      "validation_line": 62,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_cat-and-mouse",
+      "validation_line": 63,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_champagne-tower",
+      "validation_line": 64,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-12.jsonl",
+          "line": 9238,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:medium"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-18.jsonl",
+          "line": 2223,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:medium"
+        }
+      }
+    },
+    {
+      "id": "lcds_check-if-array-pairs-are-divisible-by-k",
+      "validation_line": 65,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 16
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 4279,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 8
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 1943,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "lcds_check-if-binary-string-has-at-most-one-segment-of-ones",
+      "validation_line": 66,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_check-if-point-is-reachable",
+      "validation_line": 67,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_closest-leaf-in-a-binary-tree",
+      "validation_line": 68,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_coin-path",
+      "validation_line": 69,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_convert-integer-to-the-sum-of-two-no-zero-integers",
+      "validation_line": 70,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_count-lattice-points-inside-a-circle",
+      "validation_line": 71,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_count-number-of-possible-root-nodes",
+      "validation_line": 72,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_cut-off-trees-for-golf-event",
+      "validation_line": 73,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_decode-xored-permutation",
+      "validation_line": 74,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_excel-sheet-column-title",
+      "validation_line": 75,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-07.jsonl",
+          "line": 9271,
+          "source": "onpolicy:rlvr_fp32_s4c_backup:easy"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_fibonacci-number",
+      "validation_line": 76,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_find-k-th-smallest-pair-distance",
+      "validation_line": 77,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-47.jsonl",
+          "line": 8464,
+          "source": "sdpo_onpolicy:hard:leetcode"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-03.jsonl",
+          "line": 4070,
+          "source": "sdpo_onpolicy:hard:leetcode"
+        }
+      }
+    },
+    {
+      "id": "lcds_find-the-maximum-number-of-marked-indices",
+      "validation_line": 78,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_find-the-town-judge",
+      "validation_line": 79,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-33.jsonl",
+          "line": 1955,
+          "source": "onpolicy:rlvr_v3_stage4c_v1_backup:easy"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_first-letter-to-appear-twice",
+      "validation_line": 80,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_generate-a-string-with-characters-that-have-odd-counts",
+      "validation_line": 81,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 16,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-19.jsonl",
+          "line": 12098,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 2206,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 11,
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-17.jsonl",
+          "line": 3540,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 48,
+          "source": "r1_0528:TACO"
+        }
+      }
+    },
+    {
+      "id": "lcds_get-the-maximum-score",
+      "validation_line": 82,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_keys-and-rooms",
+      "validation_line": 83,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-19.jsonl",
+          "line": 1619,
+          "source": "onpolicy:rlvr_fp32_p3_backup:medium"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-17.jsonl",
+          "line": 3135,
+          "source": "onpolicy:rlvr_fp32_p3_backup:medium"
+        }
+      }
+    },
+    {
+      "id": "lcds_kill-process",
+      "validation_line": 84,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_kth-smallest-instructions",
+      "validation_line": 85,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_largest-perimeter-triangle",
+      "validation_line": 86,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-35.jsonl",
+          "line": 2800,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:easy"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_last-stone-weight",
+      "validation_line": 87,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-17.jsonl",
+          "line": 1752,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:easy"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_latest-time-by-replacing-hidden-digits",
+      "validation_line": 88,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_longest-repeating-character-replacement",
+      "validation_line": 89,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-51.jsonl",
+          "line": 9037,
+          "source": "onpolicy:rlvr_v3_stage4c_v1_backup:medium"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-72.jsonl",
+          "line": 2852,
+          "source": "onpolicy:rlvr_v3_stage4c_v1_backup:medium"
+        }
+      }
+    },
+    {
+      "id": "lcds_longest-substring-of-one-repeating-character",
+      "validation_line": 90,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_make-sum-divisible-by-p",
+      "validation_line": 91,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 11
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 1440,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-23.jsonl",
+          "line": 1890,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "lcds_maximum-alternating-subarray-sum",
+      "validation_line": 92,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_maximum-distance-between-a-pair-of-values",
+      "validation_line": 93,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_maximum-equal-frequency",
+      "validation_line": 94,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 6
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-13.jsonl",
+          "line": 12517,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 7
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-10.jsonl",
+          "line": 1279,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "lcds_maximum-good-people-based-on-statements",
+      "validation_line": 95,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-94.jsonl",
+          "line": 1678,
+          "source": "sdpo_onpolicy:hard:leetcode"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-74.jsonl",
+          "line": 590,
+          "source": "sdpo_onpolicy:hard:leetcode"
+        }
+      }
+    },
+    {
+      "id": "lcds_maximum-matching-of-players-with-trainers",
+      "validation_line": 96,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_minimum-difficulty-of-a-job-schedule",
+      "validation_line": 97,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-05.jsonl",
+          "line": 1648,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:hard"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-05.jsonl",
+          "line": 144,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:hard"
+        }
+      }
+    },
+    {
+      "id": "lcds_minimum-moves-to-make-array-complementary",
+      "validation_line": 98,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_minimum-number-of-taps-to-open-to-water-a-garden",
+      "validation_line": 99,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_minimum-replacements-to-sort-the-array",
+      "validation_line": 100,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": true,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_minimum-weighted-subgraph-with-the-required-paths",
+      "validation_line": 101,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_missing-element-in-sorted-array",
+      "validation_line": 102,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_nth-digit",
+      "validation_line": 103,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-82.jsonl",
+          "line": 1434,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:medium"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-75.jsonl",
+          "line": 503,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:medium"
+        }
+      }
+    },
+    {
+      "id": "lcds_number-of-unique-flavors-after-sharing-k-candies",
+      "validation_line": 104,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_number-of-ways-of-cutting-a-pizza",
+      "validation_line": 105,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_number-of-ways-to-rearrange-sticks-with-k-sticks-visible",
+      "validation_line": 106,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_paint-house-ii",
+      "validation_line": 107,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-02.jsonl",
+          "line": 6577,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:hard"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-56.jsonl",
+          "line": 727,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:hard"
+        }
+      }
+    },
+    {
+      "id": "lcds_palindrome-partitioning-iii",
+      "validation_line": 108,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 12,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-07.jsonl",
+          "line": 8388,
+          "source": "sdpo_onpolicy:hard:leetcode"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 2760,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 10,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-39.jsonl",
+          "line": 2953,
+          "source": "sdpo_onpolicy:hard:leetcode"
+        },
+        "prefix_only_example": {
+          "file": "part-22.jsonl",
+          "line": 2488,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "lcds_palindrome-permutation",
+      "validation_line": 109,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_partition-labels",
+      "validation_line": 110,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-11.jsonl",
+          "line": 10433,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:medium"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-33.jsonl",
+          "line": 3958,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:medium"
+        }
+      }
+    },
+    {
+      "id": "lcds_rank-teams-by-votes",
+      "validation_line": 111,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_remove-boxes",
+      "validation_line": 112,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_remove-k-digits",
+      "validation_line": 113,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-01.jsonl",
+          "line": 9094,
+          "source": "onpolicy:rlvr_v3_stage4c_v2_backup:medium"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-21.jsonl",
+          "line": 4466,
+          "source": "onpolicy:rlvr_v3_stage4c_v2_backup:medium"
+        }
+      }
+    },
+    {
+      "id": "lcds_replace-elements-in-an-array",
+      "validation_line": 114,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-65.jsonl",
+          "line": 5682,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:medium"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-11.jsonl",
+          "line": 2004,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:medium"
+        }
+      }
+    },
+    {
+      "id": "lcds_self-crossing",
+      "validation_line": 115,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_sliding-puzzle",
+      "validation_line": 116,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_sliding-window-median",
+      "validation_line": 117,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_smallest-rectangle-enclosing-black-pixels",
+      "validation_line": 118,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_sort-the-people",
+      "validation_line": 119,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-00.jsonl",
+          "line": 2805,
+          "source": "onpolicy:rlvr_v3_stage4c_v1_backup:easy"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_split-a-string-in-balanced-strings",
+      "validation_line": 120,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-10.jsonl",
+          "line": 7767,
+          "source": "onpolicy:rlvr_fp32_p3_backup:easy"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_stone-game-v",
+      "validation_line": 121,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-02.jsonl",
+          "line": 3822,
+          "source": "sdpo_onpolicy:hard:leetcode"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-40.jsonl",
+          "line": 1346,
+          "source": "sdpo_onpolicy:hard:leetcode"
+        }
+      }
+    },
+    {
+      "id": "lcds_stone-game-vii",
+      "validation_line": 122,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_stone-game-viii",
+      "validation_line": 123,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_string-compression",
+      "validation_line": 124,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-00.jsonl",
+          "line": 5589,
+          "source": "onpolicy:rlvr_fp32_s4c_v2_backup:medium"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-04.jsonl",
+          "line": 1350,
+          "source": "onpolicy:rlvr_fp32_s4c_v2_backup:medium"
+        }
+      }
+    },
+    {
+      "id": "lcds_transform-to-chessboard",
+      "validation_line": 125,
+      "platform": "leetcode",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_uncommon-words-from-two-sentences",
+      "validation_line": 126,
+      "platform": "leetcode",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-51.jsonl",
+          "line": 1661,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:easy"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_unique-length-3-palindromic-subsequences",
+      "validation_line": 127,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "lcds_wiggle-sort",
+      "validation_line": 128,
+      "platform": "leetcode",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "taco_10683",
+      "validation_line": 129,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 3,
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-40.jsonl",
+          "line": 772,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-24.jsonl",
+          "line": 6675,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-12.jsonl",
+          "line": 2354,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_11180",
+      "validation_line": 130,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 7,
+          "prefix_only": 13
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-04.jsonl",
+          "line": 3186,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-28.jsonl",
+          "line": 6695,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 12,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-13.jsonl",
+          "line": 466,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 606,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_11460",
+      "validation_line": 131,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 5,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          28128,
+          92737,
+          142629,
+          151347,
+          167715
+        ],
+        "verbatim_example": {
+          "file": "part-14.jsonl",
+          "line": 619,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-63.jsonl",
+          "line": 11375,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          4971
+        ],
+        "verbatim_example": {
+          "file": "part-10.jsonl",
+          "line": 3277,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "taco_12081",
+      "validation_line": 132,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 8,
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-28.jsonl",
+          "line": 4490,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-36.jsonl",
+          "line": 5969,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-29.jsonl",
+          "line": 2624,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_12394",
+      "validation_line": 133,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 5,
+          "verbatim": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          17420,
+          102889,
+          175164
+        ],
+        "verbatim_example": {
+          "file": "part-08.jsonl",
+          "line": 8713,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 1628,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 6,
+          "verbatim": 2
+        },
+        "exact_packed_blocks_zero_based": [
+          27177,
+          44256
+        ],
+        "verbatim_example": {
+          "file": "part-56.jsonl",
+          "line": 233,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 550,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_13249",
+      "validation_line": 134,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-00.jsonl",
+          "line": 10839,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-30.jsonl",
+          "line": 2025,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-86.jsonl",
+          "line": 498,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "taco_13924",
+      "validation_line": 135,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-33.jsonl",
+          "line": 6979,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-10.jsonl",
+          "line": 2145,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_2038",
+      "validation_line": 136,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 27,
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-28.jsonl",
+          "line": 7078,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 6679,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 17,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-29.jsonl",
+          "line": 3848,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-07.jsonl",
+          "line": 2257,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "taco_3739",
+      "validation_line": 137,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 9,
+          "verbatim": 6,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          21813,
+          29426,
+          69020,
+          89729,
+          178989,
+          180145
+        ],
+        "verbatim_example": {
+          "file": "part-10.jsonl",
+          "line": 9465,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-13.jsonl",
+          "line": 3751,
+          "source": "onpolicy:rlvr_v3_stage4c_v2_backup:easy"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 7196,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 4,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          7739,
+          14640,
+          30709,
+          33307
+        ],
+        "verbatim_example": {
+          "file": "part-15.jsonl",
+          "line": 1223,
+          "source": "rstar:seed_passed"
+        },
+        "prefix_only_example": {
+          "file": "part-65.jsonl",
+          "line": 2506,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_3743",
+      "validation_line": 138,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 9,
+          "prefix_only": 10,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          17412,
+          26270,
+          38781,
+          58308,
+          82801,
+          154373,
+          168935,
+          180157,
+          182730
+        ],
+        "verbatim_example": {
+          "file": "part-08.jsonl",
+          "line": 10097,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "normalized_body_example": {
+          "file": "part-32.jsonl",
+          "line": 420,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:easy"
+        },
+        "prefix_only_example": {
+          "file": "part-13.jsonl",
+          "line": 1047,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 4,
+          "verbatim": 8
+        },
+        "exact_packed_blocks_zero_based": [
+          2961,
+          3369,
+          9474,
+          11617,
+          12913,
+          22496,
+          42780,
+          44466
+        ],
+        "verbatim_example": {
+          "file": "part-05.jsonl",
+          "line": 2039,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 1641,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_4656",
+      "validation_line": 139,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 4,
+          "verbatim": 7,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          19977,
+          22475,
+          81562,
+          85952,
+          92815,
+          149517,
+          167075
+        ],
+        "verbatim_example": {
+          "file": "part-09.jsonl",
+          "line": 12394,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "normalized_body_example": {
+          "file": "part-33.jsonl",
+          "line": 5711,
+          "source": "onpolicy:rlvr_v3_stage4c_v2_backup:easy"
+        },
+        "prefix_only_example": {
+          "file": "part-09.jsonl",
+          "line": 8681,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 4,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          6867,
+          15092,
+          21183,
+          38027
+        ],
+        "verbatim_example": {
+          "file": "part-14.jsonl",
+          "line": 671,
+          "source": "rstar:seed_passed"
+        },
+        "prefix_only_example": {
+          "file": "part-43.jsonl",
+          "line": 2277,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_5577",
+      "validation_line": 140,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 3,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-02.jsonl",
+          "line": 7420,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-39.jsonl",
+          "line": 4640,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-69.jsonl",
+          "line": 2407,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_559",
+      "validation_line": 141,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-21.jsonl",
+          "line": 2633,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "taco_6227",
+      "validation_line": 142,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-33.jsonl",
+          "line": 7045,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-38.jsonl",
+          "line": 4101,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_7660",
+      "validation_line": 143,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 37,
+          "normalized_body": 9
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-23.jsonl",
+          "line": 6143,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 5981,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 20,
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-24.jsonl",
+          "line": 2166,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 1063,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_9076",
+      "validation_line": 144,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-06.jsonl",
+          "line": 409,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "taco_9160",
+      "validation_line": 145,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4,
+          "prefix_only": 6
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-05.jsonl",
+          "line": 242,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-27.jsonl",
+          "line": 498,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 5,
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-22.jsonl",
+          "line": 1945,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 160,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_9649",
+      "validation_line": 146,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 20,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-05.jsonl",
+          "line": 4868,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 11985,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 8,
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-60.jsonl",
+          "line": 3884,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-16.jsonl",
+          "line": 3767,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "taco_982",
+      "validation_line": 147,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 2
+        },
+        "exact_packed_blocks_zero_based": [
+          28745,
+          42542
+        ],
+        "verbatim_example": {
+          "file": "part-14.jsonl",
+          "line": 5362,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          22482
+        ],
+        "verbatim_example": {
+          "file": "part-46.jsonl",
+          "line": 1891,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "taco_9931",
+      "validation_line": 148,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 12,
+          "normalized_body": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-31.jsonl",
+          "line": 7994,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-09.jsonl",
+          "line": 3413,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 13,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-55.jsonl",
+          "line": 2815,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-08.jsonl",
+          "line": 1458,
+          "source": "onpolicy:opd_v1_stage4b_backup:unknown"
+        }
+      }
+    },
+    {
+      "id": "tacov2_test-00000-of-00001_32",
+      "validation_line": 149,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "tacov2_train-00000-of-00009_1296",
+      "validation_line": 150,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          19296,
+          51960,
+          118827,
+          136128,
+          140598
+        ],
+        "verbatim_example": {
+          "file": "part-09.jsonl",
+          "line": 8201,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          20695,
+          29038,
+          31109
+        ],
+        "verbatim_example": {
+          "file": "part-42.jsonl",
+          "line": 2099,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00000-of-00009_336",
+      "validation_line": 151,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 15,
+          "normalized_body": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-07.jsonl",
+          "line": 10470,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 3575,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4,
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-05.jsonl",
+          "line": 3918,
+          "source": "ud_nothink:AM-Thinking-v1"
+        },
+        "prefix_only_example": {
+          "file": "part-10.jsonl",
+          "line": 1982,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00000-of-00009_89",
+      "validation_line": 152,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "prefix_only": 24
+        },
+        "exact_packed_blocks_zero_based": [
+          822,
+          3253,
+          5642,
+          19740,
+          21806,
+          40338,
+          52771,
+          117181,
+          119119,
+          160024
+        ],
+        "verbatim_example": {
+          "file": "part-00.jsonl",
+          "line": 5118,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-05.jsonl",
+          "line": 3611,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 16,
+          "verbatim": 9
+        },
+        "exact_packed_blocks_zero_based": [
+          3616,
+          11703,
+          21439,
+          23579,
+          23695,
+          32228,
+          38009,
+          38590,
+          43204
+        ],
+        "verbatim_example": {
+          "file": "part-07.jsonl",
+          "line": 1150,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 3585,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00001-of-00009_1297",
+      "validation_line": 153,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 6,
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-14.jsonl",
+          "line": 12983,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-57.jsonl",
+          "line": 3776,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-16.jsonl",
+          "line": 2698,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-53.jsonl",
+          "line": 2151,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00001-of-00009_1513",
+      "validation_line": 154,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 11,
+          "prefix_only": 8
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-02.jsonl",
+          "line": 12950,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-26.jsonl",
+          "line": 5713,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 8,
+          "normalized_body": 11
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-19.jsonl",
+          "line": 4292,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 2208,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00001-of-00009_1555",
+      "validation_line": 155,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-06.jsonl",
+          "line": 11960,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 4213,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00001-of-00009_1602",
+      "validation_line": 156,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 26,
+          "verbatim": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          4533,
+          42345,
+          73572,
+          87723,
+          103438,
+          119143,
+          129598,
+          143048,
+          146765,
+          151901
+        ],
+        "verbatim_example": {
+          "file": "part-02.jsonl",
+          "line": 4946,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 5547,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 16,
+          "verbatim": 8
+        },
+        "exact_packed_blocks_zero_based": [
+          32011,
+          33676,
+          37080,
+          42544,
+          43190,
+          45300,
+          45805,
+          46210
+        ],
+        "verbatim_example": {
+          "file": "part-65.jsonl",
+          "line": 906,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-12.jsonl",
+          "line": 2113,
+          "source": "rstar:seed_passed"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00001-of-00009_2759",
+      "validation_line": 157,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5,
+          "prefix_only": 30,
+          "verbatim": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          20206,
+          29222,
+          34318,
+          36535,
+          37246,
+          61377,
+          103557,
+          107677,
+          149376,
+          187556
+        ],
+        "verbatim_example": {
+          "file": "part-10.jsonl",
+          "line": 4952,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-00.jsonl",
+          "line": 5069,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 4611,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 11,
+          "verbatim": 3,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          5667,
+          5680,
+          42249
+        ],
+        "verbatim_example": {
+          "file": "part-11.jsonl",
+          "line": 4066,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "normalized_body_example": {
+          "file": "part-43.jsonl",
+          "line": 550,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 4108,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:unknown"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00001-of-00009_281",
+      "validation_line": 158,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          108506
+        ],
+        "verbatim_example": {
+          "file": "part-54.jsonl",
+          "line": 4899,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-64.jsonl",
+          "line": 4115,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00001-of-00009_481",
+      "validation_line": 159,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 31,
+          "normalized_body": 3,
+          "verbatim": 8
+        },
+        "exact_packed_blocks_zero_based": [
+          40077,
+          45410,
+          69028,
+          93209,
+          104527,
+          128429,
+          145752,
+          173952
+        ],
+        "verbatim_example": {
+          "file": "part-19.jsonl",
+          "line": 12022,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-18.jsonl",
+          "line": 10897,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:easy"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 522,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 18,
+          "verbatim": 4
+        },
+        "exact_packed_blocks_zero_based": [
+          10852,
+          10854,
+          11285,
+          15094
+        ],
+        "verbatim_example": {
+          "file": "part-21.jsonl",
+          "line": 3729,
+          "source": "ud_nothink:AM-Thinking-v1"
+        },
+        "prefix_only_example": {
+          "file": "part-15.jsonl",
+          "line": 3487,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:hard"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00001-of-00009_658",
+      "validation_line": 160,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 23,
+          "verbatim": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          37353,
+          61961,
+          62416,
+          63104,
+          102688,
+          107339,
+          122165,
+          138611,
+          160685,
+          189371
+        ],
+        "verbatim_example": {
+          "file": "part-18.jsonl",
+          "line": 11074,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 565,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 9,
+          "verbatim": 2
+        },
+        "exact_packed_blocks_zero_based": [
+          18562,
+          35390
+        ],
+        "verbatim_example": {
+          "file": "part-37.jsonl",
+          "line": 3189,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-09.jsonl",
+          "line": 3738,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00002-of-00009_1209",
+      "validation_line": 161,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 3,
+          "verbatim": 8
+        },
+        "exact_packed_blocks_zero_based": [
+          22531,
+          26207,
+          49509,
+          61042,
+          80823,
+          89882,
+          91217,
+          106511
+        ],
+        "verbatim_example": {
+          "file": "part-11.jsonl",
+          "line": 7062,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 11805,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 5,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          2403,
+          5396,
+          26049,
+          30367,
+          39118
+        ],
+        "verbatim_example": {
+          "file": "part-05.jsonl",
+          "line": 387,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-64.jsonl",
+          "line": 3886,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00002-of-00009_2549",
+      "validation_line": 162,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 35,
+          "verbatim": 10,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          1603,
+          12671,
+          18273,
+          21466,
+          74442,
+          75773,
+          110193,
+          110283,
+          142998,
+          177383
+        ],
+        "verbatim_example": {
+          "file": "part-00.jsonl",
+          "line": 10187,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-09.jsonl",
+          "line": 5000,
+          "source": "onpolicy:rlvr_fp32_p3_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 2995,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 5,
+          "prefix_only": 26,
+          "verbatim": 7
+        },
+        "exact_packed_blocks_zero_based": [
+          21527,
+          30694,
+          31470,
+          32084,
+          34954,
+          37453,
+          38886
+        ],
+        "verbatim_example": {
+          "file": "part-44.jsonl",
+          "line": 2532,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "normalized_body_example": {
+          "file": "part-03.jsonl",
+          "line": 2483,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 1871,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00002-of-00009_477",
+      "validation_line": 163,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 3,
+          "verbatim": 10,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          20588,
+          50682,
+          58999,
+          85944,
+          92668,
+          154356,
+          160547,
+          162445,
+          179070,
+          185150
+        ],
+        "verbatim_example": {
+          "file": "part-10.jsonl",
+          "line": 3020,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "normalized_body_example": {
+          "file": "part-04.jsonl",
+          "line": 5290,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:easy"
+        },
+        "prefix_only_example": {
+          "file": "part-94.jsonl",
+          "line": 5432,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 4
+        },
+        "exact_packed_blocks_zero_based": [
+          2139,
+          7100,
+          37941,
+          41854
+        ],
+        "verbatim_example": {
+          "file": "part-03.jsonl",
+          "line": 2877,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00002-of-00009_525",
+      "validation_line": 164,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 12,
+          "normalized_body": 12
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-05.jsonl",
+          "line": 7590,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 8793,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 12,
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-00.jsonl",
+          "line": 365,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-18.jsonl",
+          "line": 861,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00003-of-00009_1243",
+      "validation_line": 165,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-15.jsonl",
+          "line": 12639,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "tacov2_train-00003-of-00009_1519",
+      "validation_line": 166,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [
+          11018,
+          35917,
+          54147,
+          56811,
+          81869,
+          87652,
+          112016,
+          126541,
+          149891,
+          189384
+        ],
+        "verbatim_example": {
+          "file": "part-05.jsonl",
+          "line": 6075,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-38.jsonl",
+          "line": 88,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          2114,
+          3099,
+          12557,
+          17355,
+          17598,
+          18099,
+          21961,
+          23278,
+          24797,
+          31133
+        ],
+        "verbatim_example": {
+          "file": "part-03.jsonl",
+          "line": 2781,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00003-of-00009_2189",
+      "validation_line": 167,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 22,
+          "normalized_body": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-10.jsonl",
+          "line": 6846,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 447,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 15,
+          "normalized_body": 7
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-28.jsonl",
+          "line": 4566,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 1640,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00003-of-00009_2676",
+      "validation_line": 168,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          29366,
+          52656,
+          173280
+        ],
+        "verbatim_example": {
+          "file": "part-14.jsonl",
+          "line": 9339,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          1976
+        ],
+        "verbatim_example": {
+          "file": "part-03.jsonl",
+          "line": 3290,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00003-of-00009_749",
+      "validation_line": 169,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 2,
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [
+          26780,
+          88419
+        ],
+        "verbatim_example": {
+          "file": "part-13.jsonl",
+          "line": 3714,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-32.jsonl",
+          "line": 11581,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 1,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          11249
+        ],
+        "verbatim_example": {
+          "file": "part-22.jsonl",
+          "line": 1947,
+          "source": "ud_nothink:AM-Thinking-v1"
+        },
+        "normalized_body_example": {
+          "file": "part-95.jsonl",
+          "line": 289,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00004-of-00009_1668",
+      "validation_line": 170,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 43,
+          "normalized_body": 12
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-11.jsonl",
+          "line": 6392,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-06.jsonl",
+          "line": 3993,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:unknown"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 21,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-31.jsonl",
+          "line": 2282,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 3079,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00004-of-00009_201",
+      "validation_line": 171,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "normalized_body": 5,
+          "prefix_only": 8
+        },
+        "exact_packed_blocks_zero_based": [
+          1304,
+          48145,
+          71444,
+          79542,
+          81437,
+          128182,
+          135055,
+          158150,
+          175095,
+          183244
+        ],
+        "verbatim_example": {
+          "file": "part-00.jsonl",
+          "line": 8690,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-13.jsonl",
+          "line": 5127,
+          "source": "onpolicy:rlvr_v3_stage4c_v2_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-31.jsonl",
+          "line": 508,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 3,
+          "verbatim": 8,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          5543,
+          6883,
+          14151,
+          15902,
+          17239,
+          18127,
+          22073,
+          31087
+        ],
+        "verbatim_example": {
+          "file": "part-11.jsonl",
+          "line": 101,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-31.jsonl",
+          "line": 592,
+          "source": "onpolicy:rlvr_v3_stage4c_v2_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-08.jsonl",
+          "line": 3002,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00004-of-00009_2079",
+      "validation_line": 172,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "prefix_only": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          989,
+          48142,
+          60794,
+          73240,
+          76123,
+          85097,
+          97697,
+          104476,
+          157999,
+          177863
+        ],
+        "verbatim_example": {
+          "file": "part-00.jsonl",
+          "line": 5559,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-06.jsonl",
+          "line": 1765,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "prefix_only": 6
+        },
+        "exact_packed_blocks_zero_based": [
+          320,
+          4614,
+          10706,
+          14895,
+          25250,
+          28820,
+          29308,
+          29710,
+          30590,
+          34025
+        ],
+        "verbatim_example": {
+          "file": "part-00.jsonl",
+          "line": 2190,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 3734,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00004-of-00009_724",
+      "validation_line": 173,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 23,
+          "normalized_body": 10
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-32.jsonl",
+          "line": 10699,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 3743,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 13,
+          "normalized_body": 6
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-15.jsonl",
+          "line": 2375,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 679,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00004-of-00009_997",
+      "validation_line": 174,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 33,
+          "verbatim": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          11672,
+          19359,
+          42510,
+          60159,
+          62811,
+          81469,
+          105453,
+          118655,
+          132373,
+          147745
+        ],
+        "verbatim_example": {
+          "file": "part-05.jsonl",
+          "line": 8877,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 4213,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 4,
+          "prefix_only": 15
+        },
+        "exact_packed_blocks_zero_based": [
+          845,
+          1711,
+          15522,
+          19860
+        ],
+        "verbatim_example": {
+          "file": "part-01.jsonl",
+          "line": 1509,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 4307,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00005-of-00009_1919",
+      "validation_line": 175,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 3,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 34,
+          "verbatim": 9
+        },
+        "exact_packed_blocks_zero_based": [
+          51938,
+          83412,
+          92154,
+          107951,
+          121170,
+          133107,
+          150111,
+          161979,
+          166966
+        ],
+        "verbatim_example": {
+          "file": "part-25.jsonl",
+          "line": 12490,
+          "source": "am_thinking:code"
+        },
+        "prefix_only_example": {
+          "file": "part-03.jsonl",
+          "line": 5762,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 6,
+          "prefix_only": 14
+        },
+        "exact_packed_blocks_zero_based": [
+          2132,
+          4261,
+          12877,
+          15082,
+          32403,
+          42772
+        ],
+        "verbatim_example": {
+          "file": "part-03.jsonl",
+          "line": 3096,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-04.jsonl",
+          "line": 1179,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00005-of-00009_2263",
+      "validation_line": 176,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 4,
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          35665,
+          41309,
+          61527,
+          190870
+        ],
+        "verbatim_example": {
+          "file": "part-17.jsonl",
+          "line": 11641,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-79.jsonl",
+          "line": 8768,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 1,
+          "verbatim": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          20282,
+          46216,
+          46216
+        ],
+        "verbatim_example": {
+          "file": "part-41.jsonl",
+          "line": 4100,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-09.jsonl",
+          "line": 3089,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00005-of-00009_2304",
+      "validation_line": 177,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 4,
+          "verbatim": 4
+        },
+        "exact_packed_blocks_zero_based": [
+          24319,
+          46912,
+          131186,
+          154960
+        ],
+        "verbatim_example": {
+          "file": "part-12.jsonl",
+          "line": 2034,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-05.jsonl",
+          "line": 4466,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 2,
+          "verbatim": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          21158
+        ],
+        "verbatim_example": {
+          "file": "part-43.jsonl",
+          "line": 714,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-22.jsonl",
+          "line": 2859,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00005-of-00009_2590",
+      "validation_line": 178,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 5,
+          "prefix_only": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-06.jsonl",
+          "line": 1535,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-19.jsonl",
+          "line": 12836,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 1,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-29.jsonl",
+          "line": 3570,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-16.jsonl",
+          "line": 4516,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00005-of-00009_491",
+      "validation_line": 179,
+      "platform": "codeforces",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 3,
+          "normalized_body": 2,
+          "verbatim": 2
+        },
+        "exact_packed_blocks_zero_based": [
+          66460,
+          161958
+        ],
+        "verbatim_example": {
+          "file": "part-33.jsonl",
+          "line": 3321,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-24.jsonl",
+          "line": 6533,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-23.jsonl",
+          "line": 695,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 2,
+          "normalized_body": 3,
+          "verbatim": 2
+        },
+        "exact_packed_blocks_zero_based": [
+          15936,
+          43844
+        ],
+        "verbatim_example": {
+          "file": "part-32.jsonl",
+          "line": 2350,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-09.jsonl",
+          "line": 3204,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-01.jsonl",
+          "line": 242,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00005-of-00009_503",
+      "validation_line": 180,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 8,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-19.jsonl",
+          "line": 8249,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-07.jsonl",
+          "line": 8134,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 8,
+          "normalized_body": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-33.jsonl",
+          "line": 542,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-10.jsonl",
+          "line": 476,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00005-of-00009_742",
+      "validation_line": 181,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 10,
+          "verbatim": 8,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          26270,
+          67058,
+          104813,
+          117511,
+          122406,
+          128632,
+          129285,
+          180280
+        ],
+        "verbatim_example": {
+          "file": "part-13.jsonl",
+          "line": 1721,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-13.jsonl",
+          "line": 7950,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:easy"
+        },
+        "prefix_only_example": {
+          "file": "part-10.jsonl",
+          "line": 1356,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 4,
+          "prefix_only": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          2100,
+          27598,
+          31134,
+          43647
+        ],
+        "verbatim_example": {
+          "file": "part-03.jsonl",
+          "line": 3897,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-23.jsonl",
+          "line": 1886,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00006-of-00009_1014",
+      "validation_line": 182,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 34,
+          "normalized_body": 5,
+          "verbatim": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          11918,
+          45571,
+          48151,
+          49437,
+          51947,
+          98399,
+          126152,
+          139317,
+          143149,
+          161340
+        ],
+        "verbatim_example": {
+          "file": "part-06.jsonl",
+          "line": 583,
+          "source": "rstar:seed_passed"
+        },
+        "normalized_body_example": {
+          "file": "part-03.jsonl",
+          "line": 9356,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:easy"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 7429,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:unknown"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 22,
+          "verbatim": 8
+        },
+        "exact_packed_blocks_zero_based": [
+          2094,
+          13344,
+          15056,
+          15958,
+          16361,
+          37154,
+          37980,
+          46230
+        ],
+        "verbatim_example": {
+          "file": "part-04.jsonl",
+          "line": 2170,
+          "source": "rstar:seed_passed"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 3762,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00006-of-00009_1279",
+      "validation_line": 183,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "prefix_only",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-34.jsonl",
+          "line": 6606,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "tacov2_train-00006-of-00009_1613",
+      "validation_line": 184,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 2,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          89050,
+          124767
+        ],
+        "verbatim_example": {
+          "file": "part-44.jsonl",
+          "line": 6901,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-47.jsonl",
+          "line": 8748,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 2,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-74.jsonl",
+          "line": 3081,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-07.jsonl",
+          "line": 2353,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00006-of-00009_221",
+      "validation_line": 185,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 26,
+          "verbatim": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          19340,
+          25629,
+          34914,
+          91434,
+          92906,
+          124362,
+          138338,
+          166177,
+          167866,
+          188881
+        ],
+        "verbatim_example": {
+          "file": "part-09.jsonl",
+          "line": 7689,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 12411,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 13,
+          "verbatim": 7
+        },
+        "exact_packed_blocks_zero_based": [
+          2487,
+          9506,
+          15512,
+          15953,
+          37144,
+          39690,
+          45744
+        ],
+        "verbatim_example": {
+          "file": "part-05.jsonl",
+          "line": 676,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-02.jsonl",
+          "line": 3883,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00006-of-00009_2370",
+      "validation_line": 186,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "prefix_only": 3,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          10908,
+          71560,
+          100750,
+          113293,
+          115363,
+          115865,
+          124049,
+          132174,
+          160435,
+          183562
+        ],
+        "verbatim_example": {
+          "file": "part-05.jsonl",
+          "line": 8710,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "normalized_body_example": {
+          "file": "part-56.jsonl",
+          "line": 11275,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-40.jsonl",
+          "line": 12417,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 8,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          1838,
+          11107,
+          20741,
+          21280,
+          26351,
+          29665,
+          30704,
+          32440
+        ],
+        "verbatim_example": {
+          "file": "part-04.jsonl",
+          "line": 1258,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-76.jsonl",
+          "line": 3971,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:medium"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00007-of-00009_1360",
+      "validation_line": 187,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-25.jsonl",
+          "line": 12614,
+          "source": "sdpo_onpolicy:hard:codeforces"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-33.jsonl",
+          "line": 4439,
+          "source": "sdpo_onpolicy:hard:codeforces"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00007-of-00009_1659",
+      "validation_line": 188,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 10,
+          "verbatim": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          16479,
+          37813,
+          73837,
+          88854,
+          89937,
+          94297,
+          99837,
+          145424,
+          149496,
+          174153
+        ],
+        "verbatim_example": {
+          "file": "part-08.jsonl",
+          "line": 5293,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-00.jsonl",
+          "line": 2694,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:unknown"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 4,
+          "verbatim": 6,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          13645,
+          20192,
+          24370,
+          25783,
+          41269,
+          43212
+        ],
+        "verbatim_example": {
+          "file": "part-28.jsonl",
+          "line": 374,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-08.jsonl",
+          "line": 127,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-61.jsonl",
+          "line": 1536,
+          "source": "onpolicy:rlvr_v2_stage3b_backup:unknown"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00007-of-00009_2056",
+      "validation_line": 189,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          70836,
+          89716,
+          116097
+        ],
+        "verbatim_example": {
+          "file": "part-35.jsonl",
+          "line": 8645,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          6863
+        ],
+        "verbatim_example": {
+          "file": "part-13.jsonl",
+          "line": 4325,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00007-of-00009_2445",
+      "validation_line": 190,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "prefix_only": 11
+        },
+        "exact_packed_blocks_zero_based": [
+          20590,
+          48693,
+          67322,
+          77328,
+          83199,
+          120136,
+          131694,
+          132852,
+          146803,
+          155368
+        ],
+        "verbatim_example": {
+          "file": "part-10.jsonl",
+          "line": 5022,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-14.jsonl",
+          "line": 7845,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 4,
+          "prefix_only": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          6881,
+          18973,
+          22073,
+          44057
+        ],
+        "verbatim_example": {
+          "file": "part-14.jsonl",
+          "line": 462,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-25.jsonl",
+          "line": 1396,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00007-of-00009_2457",
+      "validation_line": 191,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          8328,
+          10869,
+          11546,
+          75454,
+          83175,
+          90757,
+          94669,
+          140004,
+          163994,
+          179876
+        ],
+        "verbatim_example": {
+          "file": "part-04.jsonl",
+          "line": 2768,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-09.jsonl",
+          "line": 4209,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 6
+        },
+        "exact_packed_blocks_zero_based": [
+          632,
+          12892,
+          19748,
+          24916,
+          32318,
+          44917
+        ],
+        "verbatim_example": {
+          "file": "part-01.jsonl",
+          "line": 3202,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00007-of-00009_2519",
+      "validation_line": 192,
+      "platform": "atcoder",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 3,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "prefix_only": 8,
+          "normalized_body": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          4912,
+          42494,
+          53162,
+          71494,
+          75924,
+          109738,
+          118693,
+          158734,
+          170138,
+          173166
+        ],
+        "verbatim_example": {
+          "file": "part-02.jsonl",
+          "line": 6432,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "normalized_body_example": {
+          "file": "part-30.jsonl",
+          "line": 12439,
+          "source": "onpolicy:rlvr_v2_stage3a_backup:easy"
+        },
+        "prefix_only_example": {
+          "file": "part-09.jsonl",
+          "line": 10597,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 6,
+          "verbatim": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          8582,
+          9027,
+          18120,
+          18926,
+          20670,
+          27198,
+          36194,
+          36733,
+          44505,
+          45372
+        ],
+        "verbatim_example": {
+          "file": "part-17.jsonl",
+          "line": 2063,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-13.jsonl",
+          "line": 1157,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00007-of-00009_277",
+      "validation_line": 193,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "prefix_only": 5
+        },
+        "exact_packed_blocks_zero_based": [
+          19814,
+          48723,
+          60044,
+          89621,
+          91867,
+          125288,
+          157984,
+          171638,
+          174392,
+          178661
+        ],
+        "verbatim_example": {
+          "file": "part-09.jsonl",
+          "line": 12760,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-18.jsonl",
+          "line": 6420,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "verbatim": 4,
+          "prefix_only": 2
+        },
+        "exact_packed_blocks_zero_based": [
+          3429,
+          18561,
+          25439,
+          29373
+        ],
+        "verbatim_example": {
+          "file": "part-06.jsonl",
+          "line": 1589,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-43.jsonl",
+          "line": 1618,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00007-of-00009_318",
+      "validation_line": 194,
+      "platform": "codeforces",
+      "difficulty": "easy",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 3,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 10,
+          "prefix_only": 3
+        },
+        "exact_packed_blocks_zero_based": [
+          3991,
+          5917,
+          19002,
+          39435,
+          48573,
+          54782,
+          69409,
+          70016,
+          112646,
+          157510
+        ],
+        "verbatim_example": {
+          "file": "part-02.jsonl",
+          "line": 2065,
+          "source": "ud_think:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-11.jsonl",
+          "line": 4415,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 1,
+          "verbatim": 10
+        },
+        "exact_packed_blocks_zero_based": [
+          3206,
+          3281,
+          9366,
+          11274,
+          18556,
+          19844,
+          29655,
+          30522,
+          40922,
+          46215
+        ],
+        "verbatim_example": {
+          "file": "part-06.jsonl",
+          "line": 4200,
+          "source": "ud_think:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-05.jsonl",
+          "line": 4296,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00007-of-00009_578",
+      "validation_line": 195,
+      "platform": "atcoder",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 1,
+          "normalized_body": 3
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-48.jsonl",
+          "line": 9372,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-42.jsonl",
+          "line": 5557,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 1,
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-15.jsonl",
+          "line": 3693,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-05.jsonl",
+          "line": 1353,
+          "source": "r1_0528:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00007-of-00009_938",
+      "validation_line": 196,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 2,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 6,
+          "verbatim": 4,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          69633,
+          135060,
+          164521,
+          181265
+        ],
+        "verbatim_example": {
+          "file": "part-34.jsonl",
+          "line": 12063,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "normalized_body_example": {
+          "file": "part-40.jsonl",
+          "line": 2193,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-06.jsonl",
+          "line": 11702,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 1,
+          "verbatim": 4,
+          "normalized_body": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          18547,
+          29380,
+          32861,
+          45824
+        ],
+        "verbatim_example": {
+          "file": "part-38.jsonl",
+          "line": 485,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "normalized_body_example": {
+          "file": "part-49.jsonl",
+          "line": 770,
+          "source": "onpolicy:rlvr_v3_stage4a_backup:medium"
+        },
+        "prefix_only_example": {
+          "file": "part-37.jsonl",
+          "line": 3841,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00008-of-00009_119",
+      "validation_line": 197,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "verbatim": 5,
+          "prefix_only": 4
+        },
+        "exact_packed_blocks_zero_based": [
+          16825,
+          19555,
+          53949,
+          70247,
+          82774
+        ],
+        "verbatim_example": {
+          "file": "part-08.jsonl",
+          "line": 6024,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-10.jsonl",
+          "line": 12073,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 2,
+          "verbatim": 2
+        },
+        "exact_packed_blocks_zero_based": [
+          36249,
+          37569
+        ],
+        "verbatim_example": {
+          "file": "part-74.jsonl",
+          "line": 1690,
+          "source": "ud_nothink:OpenCodeReasoning"
+        },
+        "prefix_only_example": {
+          "file": "part-43.jsonl",
+          "line": 3221,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00008-of-00009_185",
+      "validation_line": 198,
+      "platform": "codeforces",
+      "difficulty": "hard",
+      "first100": false,
+      "classification": "no_hit_by_these_checks",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      },
+      "32k": {
+        "matches_by_type": {},
+        "exact_packed_blocks_zero_based": []
+      }
+    },
+    {
+      "id": "tacov2_train-00008-of-00009_732",
+      "validation_line": 199,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "normalized_body",
+      "occurrences_in_saved_30k": 0,
+      "16k": {
+        "matches_by_type": {
+          "normalized_body": 4
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-06.jsonl",
+          "line": 11812,
+          "source": "ud_nothink:OpenCodeReasoning"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "normalized_body": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "normalized_body_example": {
+          "file": "part-21.jsonl",
+          "line": 1344,
+          "source": "ud_think:OpenCodeReasoning"
+        }
+      }
+    },
+    {
+      "id": "tacov2_train-00008-of-00009_820",
+      "validation_line": 200,
+      "platform": "atcoder",
+      "difficulty": "medium",
+      "first100": false,
+      "classification": "verbatim",
+      "occurrences_in_saved_30k": 1,
+      "16k": {
+        "matches_by_type": {
+          "prefix_only": 4,
+          "verbatim": 1
+        },
+        "exact_packed_blocks_zero_based": [
+          50032
+        ],
+        "verbatim_example": {
+          "file": "part-25.jsonl",
+          "line": 2280,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        },
+        "prefix_only_example": {
+          "file": "part-13.jsonl",
+          "line": 8137,
+          "source": "ud_nothink:OpenCodeReasoning-2"
+        }
+      },
+      "32k": {
+        "matches_by_type": {
+          "prefix_only": 2
+        },
+        "exact_packed_blocks_zero_based": [],
+        "prefix_only_example": {
+          "file": "part-08.jsonl",
+          "line": 132,
+          "source": "ud_think:OpenCodeReasoning-2"
+        }
+      }
+    }
+  ]
+}

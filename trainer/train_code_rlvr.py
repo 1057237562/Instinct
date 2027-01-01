@@ -12,7 +12,7 @@ Features:
     * KL-free (beta=0.0) -> no reference model in VRAM
     * Clip-Higher (epsilon_low=0.20, epsilon_high=0.28) -> prevents entropy collapse
     * Dynamic sampling + balanced negative cap (`--neg_ratio`)
-    * Token-level loss normalization -> no length bias
+    * Token-level loss normalization with optional trajectory length shaping
     * Chunked log-prob computation -> never allocates [B, T, V] fp32 logits
     * BatchedMuon with mantissa + bf16 momentum + full gradient checkpointing
 - Saves all 100%-passing clean trajectories to verified_passing_traces.jsonl for iterative RFT
@@ -52,6 +52,7 @@ from model.model_instinct import InstinctConfig, InstinctForCausalLM
 from model.mxfp8_cache import PersistentPagedRolloutEngine, install as install_mxfp8_cache
 from scripts.wasi_lcb_judge import judge_code_wasi, score_trajectory, unique_5gram_ratio  # noqa: F401
 from trainer.trainer_utils import build_optimizer, cast_training_parameters
+from trainer import rlvr_policy
 
 warnings.filterwarnings("ignore")
 
@@ -283,6 +284,22 @@ def _build_packed_block_tensors(
 
 
 @torch.no_grad()
+def _reference_logps(hidden, targets, weight, chunk_size):
+    """Score frozen PPO targets without materializing unused vocabulary-wide entropy terms."""
+    cuda = hidden.is_cuda
+    result = []
+    # A single autocast scope reuses the BF16 projection of a tied FP32 head.
+    with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=cuda):
+        for start in range(0, hidden.shape[1], chunk_size):
+            h = hidden[:, start : start + chunk_size]
+            ids = targets[:, start : start + chunk_size]
+            logits = F.linear(h if cuda else h.to(weight.dtype), weight).float()
+            result.append(logits.gather(-1, ids.unsqueeze(-1)).squeeze(-1) - logits.logsumexp(-1))
+            del logits
+    return torch.cat(result, dim=1)
+
+
+@torch.no_grad()
 def compute_packed_old_logps(
     model: InstinctForCausalLM,
     blocks: list[list[tuple[int, list[int], list[int], float]]],
@@ -306,19 +323,13 @@ def compute_packed_old_logps(
         with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=use_cuda_amp):
             hidden, _, _ = model.model(input_ids=feed_ids, sequence_ids=seq_ids, use_cache=False)
         pos_indices: list[int] = []
-        tgt_indices: list[int] = []
         for offset, p_len, c_len, _traj_i, _adv in spans:
             h0 = offset + p_len - 1
             pos_indices.extend(range(h0, h0 + c_len))
-            tgt_indices.extend(range(h0 + 1, h0 + c_len + 1))
         pos_idx_t = torch.tensor(pos_indices, dtype=torch.long, device=device)
-        tgt_idx_t = torch.tensor(tgt_indices, dtype=torch.long, device=device)
         comp_hidden = hidden[0].index_select(0, pos_idx_t).unsqueeze(0)
-        comp_targets = feed_ids[0].index_select(0, tgt_idx_t).unsqueeze(0)
-        lp_all, _ = _chunked_lm_head_logps_and_ent(
-            comp_hidden, comp_targets, weight, chunk_size=chunk_size, use_compiled_loss=use_compiled_loss,
-        )
-        lp_flat = lp_all.squeeze(0).detach()
+        comp_targets = feed_ids[0, 1:].index_select(0, pos_idx_t).unsqueeze(0)
+        lp_flat = _reference_logps(comp_hidden, comp_targets, weight, chunk_size).squeeze(0)
         cursor = 0
         for _offset, _p_len, c_len, traj_i, _adv in spans:
             old_logps[traj_i] = lp_flat[cursor : cursor + c_len]
@@ -353,20 +364,17 @@ def packed_dapo_block_backward(
         hidden, _, moe_aux = active_trunk(input_ids=feed_ids, sequence_ids=seq_ids, use_cache=False)
 
     pos_indices: list[int] = []
-    tgt_indices: list[int] = []
     adv_vals: list[float] = []
     for offset, p_len, c_len, _traj_i, adv in spans:
         h0 = offset + p_len - 1
         pos_indices.extend(range(h0, h0 + c_len))
-        tgt_indices.extend(range(h0 + 1, h0 + c_len + 1))
         adv_vals.extend([float(adv)] * c_len)
 
     pos_idx_t = torch.tensor(pos_indices, dtype=torch.long, device=device)
-    tgt_idx_t = torch.tensor(tgt_indices, dtype=torch.long, device=device)
     adv_t = torch.tensor(adv_vals, dtype=torch.float32, device=device)
 
     comp_hidden = hidden[0].index_select(0, pos_idx_t).unsqueeze(0)
-    comp_targets = feed_ids[0].index_select(0, tgt_idx_t).unsqueeze(0)
+    comp_targets = feed_ids[0, 1:].index_select(0, pos_idx_t).unsqueeze(0)
 
     weight = model.lm_head.weight
     denom = max(total_comp_tokens, 1)
@@ -437,6 +445,8 @@ def build_rlvr_step_trajectories(
     strict_pass_gate: bool = True,
     pass_len_bonus: float = 0.0,
     length_norm_pos: bool = False,
+    budget_mix: tuple[float, ...] | None = None,
+    diagnostics: dict | None = None,
 ) -> tuple[list[tuple[list[int], list[int], float]], list[float]]:
     """Construct boundary-filtered, mass-balanced RLVR trajectories for one step.
 
@@ -454,6 +464,8 @@ def build_rlvr_step_trajectories(
     group_pass_rates: list[float] = []
 
     if advantage_mode == "dapo_centered":
+        factors = []
+        fallback_groups = 0
         for p_idx in range(problems_per_step):
             sl = slice(p_idx * G, (p_idx + 1) * G)
             g_scored = scored[sl]
@@ -501,7 +513,9 @@ def build_rlvr_step_trajectories(
                         r = 1.0 - _soft_overlong_penalty(
                             len(c_ids), max_new_tokens, overlong_buffer_frac, overlong_penalty
                         )
-                        if use_pass_len_bonus:
+                        # Only rank the passes used to define this range. Extrapolating
+                        # to lower-diversity passes can make a correct reward negative.
+                        if use_pass_len_bonus and rep >= min_rep_ratio:
                             rel = (len(c_ids) - min_pass_len) / max(span_pass_len, 1)
                             r += float(pass_len_bonus) * (0.5 - rel)
                     else:
@@ -513,8 +527,13 @@ def build_rlvr_step_trajectories(
                 rewards.append(r)
                 if len(c_ids) >= 2 and len(p_ids) + len(c_ids) <= max_total_len:
                     valid_items.append((p_ids, c_ids, r, is_pass))
-            if not valid_items:
+            # Masking can remove the only failed siblings. Respect skip_all_pass
+            # here too, so length differences alone cannot trigger an update.
+            if not valid_items or (skip_all_pass and all(item[3] for item in valid_items)):
                 continue
+            if budget_mix is not None:
+                # Center and weight the same set after censorship and validity checks.
+                rewards = [v[2] for v in valid_items]
             mean_r = sum(rewards) / max(len(rewards), 1)
             prob_pos: list[tuple[list[int], list[int], float]] = []
             prob_neg: list[tuple[list[int], list[int], float]] = []
@@ -547,12 +566,22 @@ def build_rlvr_step_trajectories(
                 pos_tok = sum(len(c) for _, c, _ in prob_pos)
                 per_prob_pos.append((prob_pos, pos_tok))
                 per_prob_neg.append((prob_neg, pos_tok))
+                if budget_mix is not None:
+                    n = len(valid_items)
+                    hits = sum(v[3] for v in valid_items)
+                    factors.append(rlvr_policy.budget_factor(n, hits, budget_mix))
+                    fallback_groups += n <= max(k for k, w in zip(rlvr_policy.BUDGETS, budget_mix) if w)
+                else:
+                    factors.append(1.0)
 
         pos_trajs: list[tuple[list[int], list[int], float]] = []
         if per_prob_pos:
             avg_prob_tok = sum(tok for _, tok in per_prob_pos) / len(per_prob_pos)
-            for (prob_pos, pos_tok), (prob_neg, _) in zip(per_prob_pos, per_prob_neg):
+            mean_factor = sum(factors) / len(factors)
+            for (prob_pos, pos_tok), (prob_neg, _), factor in zip(per_prob_pos, per_prob_neg, factors):
                 scale = (avg_prob_tok / max(pos_tok, 1)) if per_problem_norm else 1.0
+                # Apply one multiplier to both signs before the global negative cap.
+                scale *= factor / mean_factor
                 pos_trajs.extend((p, c, w * scale) for p, c, w in prob_pos)
                 neg_trajs.extend((p, c, w * scale) for p, c, w in prob_neg)
 
@@ -566,6 +595,12 @@ def build_rlvr_step_trajectories(
                 if neg_scale > 1e-4:
                     for p_ids, c_ids, w in neg_trajs:
                         active_trajs.append((p_ids, c_ids, w * neg_scale))
+        if diagnostics is not None:
+            diagnostics.update(update_groups=len(factors), budget_fallback_groups=fallback_groups,
+                               budget_factor_min=min(factors, default=None),
+                               budget_factor_max=max(factors, default=None),
+                               positive_mass=sum(len(c) * w for _, c, w in active_trajs if w > 0),
+                               negative_mass=sum(-len(c) * w for _, c, w in active_trajs if w < 0))
         return active_trajs, group_pass_rates
 
     for p_idx in range(problems_per_step):
@@ -610,6 +645,26 @@ def build_rlvr_step_trajectories(
     return active_trajs, group_pass_rates
 
 
+def rollout_wave_size(
+    problems_per_step: int, num_generations: int, rollout_batch_size: int,
+    *, sampled: int, informative: int, target: int, adaptive: bool, final_retry: bool = False,
+) -> int:
+    """Plan whole problem groups, keeping the original first wave and hard wave cap."""
+    if sampled == 0:
+        return problems_per_step
+    missing = target - informative
+    if missing <= 0:
+        return 0
+    # If a top-up already failed, spend the final allowed retry on a full wave.
+    if not adaptive or informative == 0 or final_retry:
+        return problems_per_step
+    # Estimate groups needed from this step's mixed-pass rate. Round up to
+    # full decode batches when possible so a short tail doesn't cost a full pass.
+    groups = math.ceil(missing * sampled / informative)
+    batches = math.ceil(groups * num_generations / rollout_batch_size)
+    return min(problems_per_step, (batches * rollout_batch_size) // num_generations)
+
+
 def sample_rlvr_batch(
     rng: random.Random,
     lanes: list[tuple[list[dict], float]],
@@ -617,8 +672,11 @@ def sample_rlvr_batch(
     *,
     curriculum_mode: str = "uniform",
     prob_stats: dict[str, list[int]] | None = None,
+    excluded=(),
 ) -> list[dict]:
     """Sample a problem batch with optional platform balancing and MGPO frontier weighting."""
+    if curriculum_mode == "frontier":
+        return rlvr_policy.sample_frontier(rng, lanes, problems_per_step, prob_stats or {}, excluded)
     non_empty = [(pool, w) for pool, w in lanes if pool and w > 0.0]
     if not non_empty:
         return []
@@ -667,6 +725,33 @@ def sample_rlvr_batch(
         chosen.append(pick)
         chosen_ids.add(str(pick.get("id", "")))
     return chosen
+
+
+def validate_eval_pool(train_pool: list[dict], val_pool: list[dict]) -> None:
+    """Fail before generation on empty, duplicate, overlapping or ungradable validation."""
+    if not val_pool:
+        raise ValueError("No validation tasks survived loading and difficulty filtering")
+
+    def body(row):
+        q = (row.get("user_prompt") or "").strip().removeprefix("### Question:")
+        return " ".join(q.partition("### Format:")[0].lower().split())
+
+    training_ids = {str(row["id"]) for row in train_pool if row.get("id") is not None}
+    prompts = {body(row) for row in train_pool}
+    ids = set()
+    for row in val_pool:
+        key = str(row.get("id", "")).strip()
+        prompt = body(row)
+        if not key or key in ids or not prompt or prompt in prompts:
+            raise ValueError(f"Duplicate, overlapping or missing validation task: {key}")
+        if key in training_ids and not key.startswith("row_"):
+            raise ValueError(f"Validation ID also in training: {key}")
+        if not row.get("test_code") and (
+            not row.get("inputs") or len(row["inputs"]) != len(row.get("outputs") or [])
+        ):
+            raise ValueError(f"No matching validation tests: {key}")
+        ids.add(key)
+        prompts.add(prompt)
 
 
 def load_problems(path: Path, difficulties: set[str] | None = None) -> list[dict]:
@@ -1037,7 +1122,7 @@ def _run_policy_update(
     return loss_val, ent_val, clip_frac
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser()
     ap.add_argument("--init_weights", type=Path, required=True)
     ap.add_argument("--config_path", type=Path, required=True)
@@ -1052,6 +1137,8 @@ def main():
     ap.add_argument("--problems_per_step", type=int, default=8)
     ap.add_argument("--num_generations", type=int, default=8)
     ap.add_argument("--rollout_batch_size", type=int, default=16)
+    ap.add_argument("--rollout_decode_warps", type=int, choices=(2, 4), default=None,
+                    help="Override the Triton warp count for persistent paged D96 rollout attention")
     ap.add_argument("--max_new_tokens", type=int, default=2048)
     ap.add_argument("--max_total_len", type=int, default=3584)
     ap.add_argument("--temperature", type=float, default=0.85)
@@ -1069,10 +1156,17 @@ def main():
     ap.add_argument("--target_entropy", type=float, default=0.34, help="Target entropy threshold for adaptive entropy controller")
     ap.add_argument("--overlong_buffer_frac", type=float, default=0.15, help="DAPO soft overlong shaping buffer fraction of max_new_tokens")
     ap.add_argument("--overlong_penalty", type=float, default=0.25, help="Maximum soft overlong reward penalty near max_new_tokens")
-    ap.add_argument("--curriculum_mode", choices=["uniform", "mgpo"], default="uniform", help="Problem sampling curriculum: uniform or MGPO frontier p*(1-p)")
+    ap.add_argument("--curriculum_mode", choices=["uniform", "mgpo", "frontier"], default="uniform",
+                    help="Training problem sampler: uniform, MGPO tournament or frontier by pass history")
+    ap.add_argument("--budget_mix", type=rlvr_policy.parse_budget_mix, default=None,
+                    help="Opt-in relative group weighting for pass@1,2,5 e.g. 0.65,0.25,0.10")
+    ap.add_argument("--replay_groups", type=Path, default=None,
+                    help="Reuse a fixed-wave frontier run's rlvr_metrics.jsonl problem IDs and think modes")
     ap.add_argument("--platform_balance", type=int, default=0, help="Balance sampling across LeetCode/fn (35%%), AtCoder (30%%), and Codeforces/other (35%%)")
     ap.add_argument("--min_informative_probs", type=int, default=0, help="DAPO dynamic oversampling: keep drawing rollout waves until >= N problems have 0 < n_pass < G (0 disables)")
     ap.add_argument("--max_oversample_waves", type=int, default=2, help="Maximum extra rollout waves per step when dynamic oversampling is enabled")
+    ap.add_argument("--adaptive_oversampling", action="store_true",
+                    help="Size extra waves by the remaining mixed-pass target and observed yield. Keeps G and the wave limit fixed.")
     ap.add_argument("--val_temperature", type=float, default=0.0, help="Sampling temperature for quick_val_eval (0.0=greedy, e.g. 0.6 for long-CoT)")
     ap.add_argument("--eval_interval", type=int, default=25)
     ap.add_argument("--save_interval", type=int, default=25)
@@ -1104,7 +1198,18 @@ def main():
     ap.add_argument("--train_policy", default="full", help="Named trainability policy from trainer.moe_trainability (e.g. full, moe_pilot_down_only, moe_pilot_down_and_router, dense_control_down_only, routed_all)")
     ap.add_argument("--router_lr", type=float, default=None, help="Independent LR for mlp.gate.weight")
     ap.add_argument("--routed_lr_scale", type=float, default=1.0, help="Optional LR scale for routed MoE params")
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
+    try:
+        rlvr_policy.validate_policy(args)
+    except ValueError as exc:
+        ap.error(str(exc))
+    if min(args.problems_per_step, args.num_generations, args.rollout_batch_size) < 1:
+        ap.error("problems_per_step, num_generations and rollout_batch_size must be positive")
 
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -1130,6 +1235,7 @@ def main():
     model = InstinctForCausalLM(lm_cfg)
     sd = torch.load(args.init_weights, map_location="cpu", weights_only=True)
     _load_state_dict_checked(model, sd, source=str(args.init_weights))
+    del sd
     print(f"[RLVR Init] Loaded {args.init_weights} (strict parity verified)", flush=True)
     model = model.to(device="cuda")
     use_fp32_master = bool(args.fp32_master_weights)
@@ -1200,13 +1306,19 @@ def main():
     if val_diffs and ("all" in val_diffs or "*" in val_diffs):
         val_diffs = None
     train_pool = load_problems(args.train_data, diffs)
-    val_pool = load_problems(args.val_data, val_diffs)[:100]
+    val_pool = load_problems(args.val_data, val_diffs)
+    validate_eval_pool(train_pool, val_pool)
+    by_id, replay, policy = rlvr_policy.prepare_policy(args, train_pool)
+    if policy:
+        closing_ids = tokenizer.encode("</think>", add_special_tokens=False)
+        print(f"[RLVR Policy] {policy}", flush=True)
     print(
         f"[RLVR Data] train_pool={len(train_pool)} (diffs={sorted(diffs) if diffs else ['all']}), val_pool={len(val_pool)} "
         f"fn_ratio={sum(r['is_fn_call'] for r in train_pool)/max(len(train_pool),1):.2f} "
         f"adv={args.advantage_mode} curr={args.curriculum_mode} plat_bal={bool(args.platform_balance)} "
         f"mb={args.ppo_minibatches} ent_coef={args.entropy_coef}@{args.target_entropy} "
-        f"keep_kv={bool(args.keep_kv_cache)} pack_upd={args.pack_update_tokens}",
+        f"keep_kv={bool(args.keep_kv_cache)} pack_upd={args.pack_update_tokens} "
+        f"adaptive_oversampling={args.adaptive_oversampling}",
         flush=True,
     )
 
@@ -1220,8 +1332,14 @@ def main():
     total_verified_saved = 0
     prob_stats: dict[str, list[int]] = {}
     resume_path = args.ckpt_dir / f"{args.save_name}_resume.pth"
+    last_nonzero_ent = 0.50
+    if args.from_resume and policy and not resume_path.exists():
+        raise FileNotFoundError(resume_path)
     if args.from_resume and resume_path.exists():
         ck = torch.load(resume_path, map_location="cpu", weights_only=False)
+        rlvr_policy.check_resume_policy(ck.get("meta") or {}, policy)
+        if policy:
+            last_nonzero_ent = float(ck["meta"]["last_nonzero_ent"])
         _load_state_dict_checked(model, ck["model"], source=str(resume_path))
         optimizer.load_state_dict(ck["optimizer"])
         refresh_fused_decode_projections(model)
@@ -1231,6 +1349,7 @@ def main():
             rng.setstate(ck["rng_state"])
         if isinstance(ck.get("prob_stats"), dict):
             prob_stats = {str(k): [int(v[0]), int(v[1])] for k, v in ck["prob_stats"].items()}
+        del ck
         print(
             f"[RLVR Resume] Restored full resume state from step {start_step - 1} "
             f"(verified_saved={total_verified_saved}, tracked_probs={len(prob_stats)})",
@@ -1269,6 +1388,7 @@ def main():
                 check_interval=args.check_interval,
                 kv_budget_gb=args.kv_budget_gb,
                 verbose=True,
+                decode_warps=args.rollout_decode_warps,
             )
         except Exception as exc:
             rollout_engine = None
@@ -1316,8 +1436,6 @@ def main():
         )
     else:
         sampling_lanes = [(fn_pool, 0.50), (io_pool, 0.50)] if (fn_pool and io_pool) else [(train_pool, 1.0)]
-    last_nonzero_ent = 0.50
-
     try:
         for step in range(start_step, args.steps + 1):
             t_step = time.perf_counter()
@@ -1340,24 +1458,44 @@ def main():
             all_gens: list[tuple[list[int], list[int], bool]] = []
             all_scored: list[dict] = []
             all_meta: list[tuple[int, dict, bool]] = []
+            group_plan = []
+            history_bins = []
+            used_ids = set()
             total_probs_sampled = 0
             informative_probs = 0
+            wave_sizes = []
+            wave_informative = []
+            preemptions = discarded_tokens = 0
             gen_s = 0.0
             ver_s = 0.0
             max_waves = 1 + (max(0, int(args.max_oversample_waves)) if args.min_informative_probs > 0 else 0)
 
             for wave in range(max_waves):
-                batch_probs = sample_rlvr_batch(
-                    rng,
-                    sampling_lanes,
-                    args.problems_per_step,
-                    curriculum_mode=args.curriculum_mode,
-                    prob_stats=prob_stats,
+                wave_size = rollout_wave_size(
+                    args.problems_per_step, args.num_generations, args.rollout_batch_size,
+                    sampled=total_probs_sampled, informative=informative_probs,
+                    target=args.min_informative_probs, adaptive=args.adaptive_oversampling,
+                    final_retry=wave > 1 and wave == max_waves - 1,
                 )
+                if wave_size == 0:
+                    break
+                if replay:
+                    batch_probs = [by_id[pid] for pid, _ in replay[step]]
+                else:
+                    batch_probs = sample_rlvr_batch(
+                        rng, sampling_lanes, wave_size,
+                        curriculum_mode=args.curriculum_mode, prob_stats=prob_stats,
+                        excluded=used_ids,
+                    )
                 rollout_prompts = []
                 rollout_meta = []
                 for local_idx, prob in enumerate(batch_probs):
-                    thinking = rng.random() < args.think_ratio
+                    thinking = replay[step][local_idx][1] if replay else rng.random() < args.think_ratio
+                    if policy:
+                        pid = str(prob["id"])
+                        used_ids.add(pid)
+                        group_plan.append([pid, thinking])
+                        history_bins.append(rlvr_policy.bucket(prob_stats.get(pid)))
                     ptxt = format_prompt(tokenizer, prob, thinking=thinking)
                     for _g in range(args.num_generations):
                         rollout_prompts.append(ptxt)
@@ -1381,6 +1519,8 @@ def main():
                         seed=args.seed + step * 1009 + wave * 97,
                         on_complete=_on_rollout_item,
                     )
+                    preemptions += rollout_engine.last_preemptions
+                    discarded_tokens += rollout_engine.last_discarded_tokens
                 else:
                     def _on_rollout_batch(idxs, batch_items, _meta=rollout_meta, _futs=futs):
                         for orig_idx, (_, comp, cap) in zip(idxs, batch_items):
@@ -1409,6 +1549,7 @@ def main():
 
                 # Update per-problem MGPO stats and count informative (0 < n_pass < G) groups
                 G = args.num_generations
+                prev_informative = informative_probs
                 for local_idx, prob in enumerate(batch_probs):
                     g_sc = wave_scored[local_idx * G : (local_idx + 1) * G]
                     n_pass = sum(bool(s["passed"]) for s in g_sc)
@@ -1426,8 +1567,8 @@ def main():
                 all_scored.extend(wave_scored)
                 all_meta.extend(rollout_meta)
                 total_probs_sampled += len(batch_probs)
-                if args.min_informative_probs <= 0 or informative_probs >= args.min_informative_probs:
-                    break
+                wave_sizes.append(len(batch_probs))
+                wave_informative.append(informative_probs - prev_informative)
 
             gens = all_gens
             scored = all_scored
@@ -1462,6 +1603,7 @@ def main():
                         total_verified_saved += 1
 
             # Boundary-filtered advantage construction (DAPO centered or legacy RFT balanced)
+            update_metrics = {}
             active_trajs, group_pass_rates = build_rlvr_step_trajectories(
                 gens,
                 scored,
@@ -1480,6 +1622,8 @@ def main():
                 strict_pass_gate=bool(args.strict_pass_gate),
                 pass_len_bonus=float(args.pass_len_bonus),
                 length_norm_pos=bool(args.length_norm_pos),
+                budget_mix=args.budget_mix,
+                diagnostics=update_metrics if policy else None,
             )
 
             all_rewards = [s["reward"] for s in scored]
@@ -1622,6 +1766,14 @@ def main():
                 "unclosed_rate": round(unclosed_rate, 4),
                 "informative_probs": informative_probs,
                 "sampled_probs": total_probs_sampled,
+                "adaptive_oversampling": args.adaptive_oversampling,
+                "wave_sizes": wave_sizes,
+                "wave_informative": wave_informative,
+                "informative_target_met": informative_probs >= args.min_informative_probs,
+                "kv_preemptions": preemptions,
+                "kv_discarded_tokens": discarded_tokens,
+                "rollout_decode_warps": args.rollout_decode_warps if rollout_engine is not None else None,
+                "gen_tokens": total_gen_tok,
                 "active_trajs": len(active_trajs),
                 "total_trajs": len(scored),
                 "avg_gen_tok": round(total_gen_tok / max(len(scored), 1), 1),
@@ -1638,12 +1790,17 @@ def main():
                 "verified_saved": total_verified_saved,
                 "vram_peak_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2),
             }
+            if policy:
+                row_log.update(policy=policy, group_plan=group_plan, last_nonzero_ent=last_nonzero_ent,
+                               **rlvr_policy.rollout_summary(
+                                   rollout_meta, gens, scored, history_bins, update_metrics, closing_ids))
             with metrics_log_path.open("a", encoding="utf-8") as mf:
                 mf.write(json.dumps(row_log) + "\n")
             print(
                 f"[Step {step:4d}/{args.steps}] R={row_log['mean_reward']:+.3f} pass={pass_rate*100:5.1f}% "
                 f"info={informative_probs}/{total_probs_sampled} unclosed={unclosed_rate*100:4.1f}% "
-                f"active={len(active_trajs):3d}/{len(scored)} "
+                f"active={len(active_trajs):3d}/{len(scored)} waves={wave_sizes} "
+                f"kv_restarts={preemptions} discarded={discarded_tokens} "
                 f"tok={row_log['avg_gen_tok']:6.1f} (gen={row_log['gen_tok_s']:.0f} upd={row_log['upd_tok_s']:.0f} tok/s) "
                 f"ent={ent_val:.3f}(c={eff_ent_coef:.4f}) clip={clip_frac*100:4.1f}% vram={row_log['vram_peak_gb']:.1f}G "
                 f"({row_log['rollouts_s']:.2f} r/s | gen={gen_s:.1f}s ver={ver_s:.1f}s upd={upd_s:.1f}s)",

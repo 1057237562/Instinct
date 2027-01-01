@@ -1,0 +1,67 @@
+{
+  "dataset": "control/native_packed_32k",
+  "lcbv6_reference": "D:\\AI\\Instinct\\eval\\livecodebench\\native_sft_longrope128k_step1568_release_v6\\dataset_direct",
+  "lcbv6_tasks": 1055,
+  "checked_docs": 1521,
+  "exact_hits": 0,
+  "prefix_220char_hits": 0,
+  "multi_16gram_raw_hits_ge4": 2,
+  "multi_16gram_non_degenerate_prose_hits_ge2": 0,
+  "exact_examples": [],
+  "prefix_examples": [],
+  "prose_hit_examples": [],
+  "raw_shingle_examples": [
+    {
+      "file": "part-02.jsonl",
+      "row": 132,
+      "qid": "3591",
+      "cnt": 11,
+      "prose_cnt": 0,
+      "gram": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "head": "problem description alex has recently started collecting coins each coin has a unique serial number between a and z alex wants to collect all types of coins but he is missing some"
+    },
+    {
+      "file": "part-02.jsonl",
+      "row": 146,
+      "qid": "3616",
+      "cnt": 5,
+      "prose_cnt": 0,
+      "gram": "0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0",
+      "head": "problem description you are given a set of n points in a 4 dimensional space the points are labeled from 1 to n no two points coincide a point will be considered"
+    }
+  ],
+  "manifest_sha256": "4a6a9b2dc54dfcdff7eaac692240be2018c899d4a193394d6eb64bfa7b6e5cff",
+  "build_report_sha256": "94096720c801523ac2b3d54ddb3d953eb486e4c6c317402742ef0e2bf7bbfc45",
+  "packing_audit": {
+    "total_blocks": 158,
+    "total_valid_tokens": 4991011,
+    "total_supervised_tokens": 4469779,
+    "supervised_ratio": 0.8955658482820414,
+    "min_block_width": 32768,
+    "max_block_width": 32768,
+    "max_docs_per_block_seen": 48,
+    "supervised_empty_thinking_blocks": 0,
+    "unsupervised_empty_thinking_blocks": 886,
+    "answer_supervised_after_empty_think": 886,
+    "nonempty_thinking_blocks": 734
+  },
+  "packed_sample_decode_audit": {
+    "checked_docs": 317,
+    "think_docs": 89,
+    "nothink_docs": 228,
+    "fn_docs": 107,
+    "stdio_docs": 99,
+    "double_eos_docs": 0,
+    "double_think_docs": 0,
+    "bad_tail_docs": 0
+  },
+  "shard_count": 4,
+  "shard_sha256": {
+    "part-00000.arrow": "9dcdb9deb33f50d7ce95acb88f4e4148cbbfe7f5a815e0262523c5f55c95c27a",
+    "part-00001.arrow": "6f3671e1b6c0744e1f6772d513534d06b1e71c75f7fa4a02c6ddb4ac5823ec49",
+    "part-00002.arrow": "148ae48aebd6382e571db3c42f41a2e1ead90c7bb027cba2dce1e5f441531ba7",
+    "part-00003.arrow": "bc4ace08ea9fef5c991c166e406cdc97445a208243cb64a288ccb2ce93cc7f20"
+  },
+  "elapsed_s": 20.68,
+  "verdict": "PASS_ZERO_LEAKAGE"
+}

@@ -1,0 +1,48 @@
+{
+  "dataset": "pilot/native_packed_32k",
+  "lcbv6_reference": "D:\\AI\\Instinct\\eval\\livecodebench\\native_sft_longrope128k_step1568_release_v6\\dataset_direct",
+  "lcbv6_tasks": 1055,
+  "checked_docs": 2340,
+  "exact_hits": 0,
+  "prefix_220char_hits": 0,
+  "multi_16gram_raw_hits_ge4": 0,
+  "multi_16gram_non_degenerate_prose_hits_ge2": 0,
+  "exact_examples": [],
+  "prefix_examples": [],
+  "prose_hit_examples": [],
+  "raw_shingle_examples": [],
+  "manifest_sha256": "77615fcaad59553652d152b7a91b83031495ce63595823bf49c18d1e1affc0fe",
+  "build_report_sha256": "e3fa26c76c6843b3de9111c3d03816c703397363ee1046ef829e5530b7843671",
+  "packing_audit": {
+    "total_blocks": 159,
+    "total_valid_tokens": 4977448,
+    "total_supervised_tokens": 3942827,
+    "supervised_ratio": 0.7921382604097521,
+    "min_block_width": 32768,
+    "max_block_width": 32768,
+    "max_docs_per_block_seen": 48,
+    "supervised_empty_thinking_blocks": 0,
+    "unsupervised_empty_thinking_blocks": 846,
+    "answer_supervised_after_empty_think": 846,
+    "nonempty_thinking_blocks": 1683
+  },
+  "packed_sample_decode_audit": {
+    "checked_docs": 105,
+    "think_docs": 87,
+    "nothink_docs": 18,
+    "fn_docs": 19,
+    "stdio_docs": 64,
+    "double_eos_docs": 0,
+    "double_think_docs": 0,
+    "bad_tail_docs": 0
+  },
+  "shard_count": 4,
+  "shard_sha256": {
+    "part-00000.arrow": "ad20a4287d9d3cae375b1cc07e56ef8fec4c55d97e2040ff7e761391b37d2f4d",
+    "part-00001.arrow": "b11586ff05d8723f39c0359928b6b743e2cffb3d8daf7a69e805f003bc0a9b5b",
+    "part-00002.arrow": "34523a0d95c0ac295697cccaf7a948722ccf7f38cdea7e455a9153b15a32a050",
+    "part-00003.arrow": "5b37327ef1d8ef76fe13f3bb1103a4fa91c31d2d1abdca4071b5d3bc4cd90180"
+  },
+  "elapsed_s": 20.93,
+  "verdict": "PASS_ZERO_LEAKAGE"
+}

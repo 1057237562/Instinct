@@ -21,7 +21,43 @@ from trainer.train_code_rlvr import (
     compute_packed_old_logps,
     pack_trajectories,
     packed_dapo_block_backward,
+    rollout_wave_size,
 )
+
+
+@pytest.mark.parametrize("sampled,info,target,adaptive,expected", [
+    (0, 0, 0, True, 12),     # Always start with one full wave.
+    (12, 0, 0, True, 0),     # Disabled target.
+    (12, 6, 6, True, 0),
+    (12, 7, 6, False, 0),
+    (12, 5, 6, False, 12),   # Existing recipe.
+    (12, 0, 6, True, 12),    # No usable yield estimate.
+    (12, 2, 6, True, 12),
+    (12, 3, 6, True, 12),
+    (12, 4, 6, True, 8),
+    (12, 5, 6, True, 4),
+    (20, 5, 6, True, 4),     # Recompute with cumulative evidence.
+])
+def test_rollout_wave_size(sampled, info, target, adaptive, expected):
+    assert rollout_wave_size(12, 12, 48, sampled=sampled, informative=info,
+                             target=target, adaptive=adaptive) == expected
+
+
+def test_rollout_wave_size_preserves_group_boundaries():
+    for groups, copies, slots in [(3, 12, 48), (12, 12, 4), (7, 5, 13)]:
+        for info in range(groups):
+            size = rollout_wave_size(groups, copies, slots, sampled=groups, informative=info,
+                                     target=groups, adaptive=True)
+            assert 1 <= size <= groups
+            assert size >= groups - info
+
+
+def test_adaptive_rollout_final_retry():
+    # First wave found five mixed groups. A small follow-up was all-pass or all-fail.
+    assert rollout_wave_size(12, 12, 48, sampled=16, informative=5, target=6,
+                             adaptive=True, final_retry=True) == 12
+    assert rollout_wave_size(12, 12, 48, sampled=16, informative=6, target=6,
+                             adaptive=True, final_retry=True) == 0
 
 
 def _tiny_model(seed: int = 0) -> InstinctForCausalLM:
@@ -40,6 +76,21 @@ def _tiny_model(seed: int = 0) -> InstinctForCausalLM:
         use_grad_checkpoint=0,
     )
     return InstinctForCausalLM(cfg)
+
+
+@pytest.mark.parametrize("device", ["cpu", pytest.param("cuda", marks=pytest.mark.gpu)])
+def test_reference_logps_match_entropy_path(device):
+    from trainer.train_code_rlvr import _chunked_lm_head_logps_and_ent, _reference_logps
+
+    torch.manual_seed(357)
+    hidden = torch.randn(1, 51, 128, device=device)
+    weight = torch.randn(256, 128, device=device, requires_grad=True)
+    targets = torch.randint(0, 256, (1, 51), device=device)
+    with torch.no_grad():
+        expected, _ = _chunked_lm_head_logps_and_ent(hidden, targets, weight, chunk_size=16)
+    got = _reference_logps(hidden, targets, weight, chunk_size=16)
+    assert not got.requires_grad
+    torch.testing.assert_close(got, expected, atol=1e-6, rtol=1e-6)
 
 
 def test_ue8m0_bitcast_matches_exp2_exact():
@@ -585,6 +636,49 @@ def test_dapo_overlong_filtering_and_length_norm_neg():
     )
     neg_masses = {c[0]: abs(w) * len(c) for _, c, w in trajs2 if w < 0}
     assert abs(neg_masses[20] - neg_masses[30]) < 1e-6
+
+
+@pytest.mark.parametrize("other_len", [100, 8000])
+def test_length_bonus_uses_only_eligible_passes(other_len):
+    from trainer.train_code_rlvr import build_rlvr_step_trajectories
+
+    # The third pass is outside the clean [800, 1100] range. Its diversity
+    # earns the ordinary pass reward, but it cannot participate in ranking.
+    gens = [([1], [i] * n, False) for i, n in enumerate([800, 1100, other_len, 250])]
+    scored = [
+        {"passed": True, "rep_ratio": 0.90, "status": "passed"},
+        {"passed": True, "rep_ratio": 0.85, "status": "passed"},
+        {"passed": True, "rep_ratio": 0.63, "status": "passed"},
+        {"passed": False, "rep_ratio": 0.90, "status": "failed"},
+    ]
+    active, _ = build_rlvr_step_trajectories(
+        gens, scored, problems_per_step=1, num_generations=4, max_total_len=16384,
+        advantage_mode="dapo_centered", pass_len_bonus=0.15,
+    )
+    weights = {c[0]: w for _, c, w in active}
+    assert weights[0] > weights[2] > weights[1] > 0
+    assert weights[2] == pytest.approx(1.0 - (3.0 - 0.25) / 4)
+    assert weights[0] - weights[1] == pytest.approx(0.15)
+    assert weights[3] < 0
+
+
+def test_skip_all_pass_after_masking_prevents_length_only_update():
+    from trainer.train_code_rlvr import build_rlvr_step_trajectories
+
+    gens = [([1], [1] * 800, False), ([1], [2] * 3000, False), ([1], [3] * 4000, True)]
+    scored = [
+        {"passed": True, "rep_ratio": 0.90, "status": "passed"},
+        {"passed": True, "rep_ratio": 0.88, "status": "passed"},
+        {"passed": False, "rep_ratio": 0.83, "status": "unclosed_think"},
+    ]
+    kwargs = dict(problems_per_step=1, num_generations=3, max_total_len=4096,
+                  advantage_mode="dapo_centered", pass_len_bonus=0.15,
+                  mask_truncated_nonloop=True)
+    active, rates = build_rlvr_step_trajectories(gens, scored, skip_all_pass=True, **kwargs)
+    assert rates == [2 / 3]
+    assert active == []
+    opt_in, _ = build_rlvr_step_trajectories(gens, scored, skip_all_pass=False, **kwargs)
+    assert [c[0] for _, c, _ in opt_in] == [1]
 
 
 def test_strict_pass_gate_and_correctness_first_pass_len_bonus():

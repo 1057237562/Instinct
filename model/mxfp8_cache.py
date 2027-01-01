@@ -570,7 +570,8 @@ def static_gqa_attention(q, k, v, ks, vs, pad_starts, positions, finished):
     return out
 
 
-def paged_gqa_attention(q, k, v, ks, vs, block_table, pad_starts, positions, finished, capacity: int):
+def paged_gqa_attention(q, k, v, ks, vs, block_table, pad_starts, positions, finished, capacity: int,
+                        *, decode_warps: int | None = None):
     """Paged (PAGE_SIZE=64) GQA decode: Q [B, 1, Hq, D], K/V [num_pages, 64, Hkv, D]."""
     batch, _, heads, dim = q.shape
     _, page_size, kv_heads, _ = k.shape
@@ -589,6 +590,8 @@ def paged_gqa_attention(q, k, v, ks, vs, block_table, pad_starts, positions, fin
     else:
         num_warps, num_stages = 4, 2
     if dim == 96:
+        if decode_warps is not None:
+            num_warps = decode_warps
         _paged_decode_d96[(batch * kv_heads, splits)](
             q, k, v, ks, vs, block_table, pad_starts, positions, finished, out, partial, stats,
             q.stride(0), q.stride(2), *k.stride()[:3], *v.stride()[:3],
@@ -786,7 +789,7 @@ def _store_kv_paged(
 class PagedMXFP8Layer(StaticKVCacheLayer):
     """Paged (PAGE_SIZE=64) MXFP8 E4M3 KV layer backed by a shared physical page pool."""
 
-    __slots__ = ("key_scale", "value_scale", "block_table", "page_size", "max_cache_len")
+    __slots__ = ("key_scale", "value_scale", "block_table", "page_size", "max_cache_len", "decode_warps")
 
     def __init__(self, num_pages: int, capacity: int, heads: int, dim: int, device,
                  rows, start, finished, block_table: torch.Tensor):
@@ -805,6 +808,7 @@ class PagedMXFP8Layer(StaticKVCacheLayer):
         self.block_table = block_table
         self.page_size = PAGED_KV_BLOCK_SIZE
         self.max_cache_len = capacity
+        self.decode_warps = None
 
     def append(self, keys, values, positions):
         batch, tokens, heads, dim = keys.shape
@@ -828,6 +832,7 @@ class PagedMXFP8Layer(StaticKVCacheLayer):
         return paged_gqa_attention(
             q, k, v, self.key_scale, self.value_scale,
             self.block_table, pad_starts, positions, finished, self.max_cache_len,
+            decode_warps=self.decode_warps,
         )
 
     def slice_view(self, start_row: int, end_row: int, rows, start, finished, block_table_slice):
@@ -839,6 +844,7 @@ class PagedMXFP8Layer(StaticKVCacheLayer):
         view.key_scale = self.key_scale
         view.value_scale = self.value_scale
         view.block_table = block_table_slice
+        view.decode_warps = self.decode_warps
         view.page_size = self.page_size
         view.max_cache_len = self.max_cache_len
         return view
@@ -1515,6 +1521,7 @@ class PersistentPagedRolloutEngine:
         kv_budget_gb: float = 0.0,
         free_ratio: float = 0.38,
         verbose: bool = True,
+        decode_warps: int | None = None,
     ):
         self.model = model
         self.tokenizer = tokenizer
@@ -1550,6 +1557,11 @@ class PersistentPagedRolloutEngine:
 
         self.state = PagedMXFP8State(self.num_pages, self.context, specs, self.device, self.batch_size)
         self.cache = self.state.cache
+        if decode_warps is not None:
+            if decode_warps not in (2, 4):
+                raise ValueError("decode_warps must be 2, 4 or None")
+            for layer in self.cache.layers:
+                layer.decode_warps = decode_warps
         self.cache.pad_starts.zero_()
         self.cache.finished.zero_()
         self.cache.block_table.zero_()
@@ -1568,12 +1580,15 @@ class PersistentPagedRolloutEngine:
         self._sampled_key: tuple[float, int] | None = None
         self._greedy_graph = None
         self._rng_step = 0
+        self.last_preemptions = 0
+        self.last_discarded_tokens = 0
 
         if self.verbose:
             kv_gib = (self.num_pages * bytes_per_page) / (2**30)
             print(
                 f"[RLVR Paged Rollout Engine] slots={B}, capacity={self.context}, "
                 f"pages={self.num_pages} ({self.num_pages * PAGED_KV_BLOCK_SIZE:,} live tok cap), "
+                f"d96_warps={decode_warps or 'default'}, "
                 f"kv_bytes={kv_gib:.2f} GiB (free_before={free / 2**30:.2f} GiB)",
                 flush=True,
             )
@@ -1656,6 +1671,8 @@ class PersistentPagedRolloutEngine:
         on_complete=None,
     ) -> list[tuple[list[int], list[int], bool]]:
         """Generate token IDs for all prompts with continuous slot refill & group-broadcast prefill."""
+        self.last_preemptions = 0
+        self.last_discarded_tokens = 0
         if not prompts:
             return []
         if self.state is None or self.cache is None:
@@ -1730,7 +1747,6 @@ class PersistentPagedRolloutEngine:
             free_pages: list[int] = list(range(self.num_pages - 1, -1, -1))
             slot_pages: list[list[int]] = [[] for _ in range(B)]
             block_table_cpu = torch.zeros((B, self.max_pages_per_seq), dtype=torch.int32)
-            preemptions = 0
 
             def free_slot_pages(s: int) -> None:
                 if slot_pages[s]:
@@ -1872,7 +1888,6 @@ class PersistentPagedRolloutEngine:
                 return any_filled, bt_dirty
 
             def ensure_chunk_pages() -> tuple[bool, bool]:
-                nonlocal preemptions
                 bt_dirty = False
                 state_dirty = False
                 for s in range(B):
@@ -1890,8 +1905,9 @@ class PersistentPagedRolloutEngine:
                             queue.appendleft(
                                 (slot_orig_idx[victim], slot_prompt_text[victim], slot_prompt_ids[victim])  # type: ignore[arg-type]
                             )
+                            self.last_discarded_tokens += len(slot_tokens[victim])
+                            self.last_preemptions += 1
                             clear_slot(victim)
-                            preemptions += 1
                             state_dirty = True
                         pid = free_pages.pop()
                         idx = len(slot_pages[s])
@@ -1975,9 +1991,10 @@ class PersistentPagedRolloutEngine:
                 if any_changed:
                     dirty_state = True
 
-            if self.verbose and preemptions:
+            if self.verbose and self.last_preemptions:
                 print(
-                    f"[RLVR Paged Rollout Engine] finished wave with {preemptions} page-pressure preemptions",
+                    f"[RLVR Paged Rollout Engine] finished wave with {self.last_preemptions} "
+                    f"page-pressure preemptions ({self.last_discarded_tokens} discarded tokens)",
                     flush=True,
                 )
         finally:

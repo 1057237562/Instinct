@@ -1,0 +1,600 @@
+{
+  "elapsed_sec": 195.5,
+  "total": {
+    "n": 1500,
+    "passed": 1226,
+    "pass_rate_pct": 81.73,
+    "statuses": {
+      "passed": 1226,
+      "failed": 254,
+      "timeout": 20
+    }
+  },
+  "by_lane": {
+    "compcode_think_crisp_2k": {
+      "n": 300,
+      "passed": 268,
+      "pass_rate_pct": 89.33,
+      "statuses": {
+        "passed": 268,
+        "failed": 32
+      }
+    },
+    "compcode_think_deep_8k": {
+      "n": 300,
+      "passed": 254,
+      "pass_rate_pct": 84.67,
+      "statuses": {
+        "passed": 254,
+        "failed": 45,
+        "timeout": 1
+      }
+    },
+    "compcode_think_extreme_30k": {
+      "n": 300,
+      "passed": 203,
+      "pass_rate_pct": 67.67,
+      "statuses": {
+        "passed": 203,
+        "failed": 82,
+        "timeout": 15
+      }
+    },
+    "compcode_think_hard_14k": {
+      "n": 300,
+      "passed": 247,
+      "pass_rate_pct": 82.33,
+      "statuses": {
+        "passed": 247,
+        "failed": 50,
+        "timeout": 3
+      }
+    },
+    "compcode_think_med_4k": {
+      "n": 300,
+      "passed": 254,
+      "pass_rate_pct": 84.67,
+      "statuses": {
+        "failed": 45,
+        "passed": 254,
+        "timeout": 1
+      }
+    }
+  },
+  "by_source": {
+    "am_thinking:code": {
+      "n": 88,
+      "passed": 78,
+      "pass_rate_pct": 88.64,
+      "statuses": {
+        "passed": 78,
+        "failed": 9,
+        "timeout": 1
+      }
+    },
+    "r1_0528:OpenCodeReasoning": {
+      "n": 832,
+      "passed": 633,
+      "pass_rate_pct": 76.08,
+      "statuses": {
+        "passed": 633,
+        "failed": 184,
+        "timeout": 15
+      }
+    },
+    "r1_0528:TACO": {
+      "n": 425,
+      "passed": 394,
+      "pass_rate_pct": 92.71,
+      "statuses": {
+        "passed": 394,
+        "failed": 31
+      }
+    },
+    "r1_0528:apps": {
+      "n": 4,
+      "passed": 3,
+      "pass_rate_pct": 75.0,
+      "statuses": {
+        "passed": 3,
+        "failed": 1
+      }
+    },
+    "r1_0528:synthetic": {
+      "n": 2,
+      "passed": 1,
+      "pass_rate_pct": 50.0,
+      "statuses": {
+        "passed": 1,
+        "failed": 1
+      }
+    },
+    "rstar:seed_passed": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 1
+      }
+    },
+    "synthetic2:prime_rl_code": {
+      "n": 23,
+      "passed": 23,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 23
+      }
+    },
+    "ud_think:OpenCodeReasoning": {
+      "n": 59,
+      "passed": 43,
+      "pass_rate_pct": 72.88,
+      "statuses": {
+        "passed": 43,
+        "failed": 15,
+        "timeout": 1
+      }
+    },
+    "ud_think:OpenCodeReasoning-2": {
+      "n": 66,
+      "passed": 50,
+      "pass_rate_pct": 75.76,
+      "statuses": {
+        "failed": 13,
+        "passed": 50,
+        "timeout": 3
+      }
+    }
+  },
+  "by_lane_source": {
+    "compcode_think_crisp_2k | am_thinking:code": {
+      "n": 6,
+      "passed": 6,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 6
+      }
+    },
+    "compcode_think_crisp_2k | r1_0528:OpenCodeReasoning": {
+      "n": 140,
+      "passed": 115,
+      "pass_rate_pct": 82.14,
+      "statuses": {
+        "passed": 115,
+        "failed": 25
+      }
+    },
+    "compcode_think_crisp_2k | r1_0528:TACO": {
+      "n": 119,
+      "passed": 118,
+      "pass_rate_pct": 99.16,
+      "statuses": {
+        "passed": 118,
+        "failed": 1
+      }
+    },
+    "compcode_think_crisp_2k | r1_0528:apps": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 1
+      }
+    },
+    "compcode_think_crisp_2k | rstar:seed_passed": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 1
+      }
+    },
+    "compcode_think_crisp_2k | synthetic2:prime_rl_code": {
+      "n": 13,
+      "passed": 13,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 13
+      }
+    },
+    "compcode_think_crisp_2k | ud_think:OpenCodeReasoning": {
+      "n": 10,
+      "passed": 8,
+      "pass_rate_pct": 80.0,
+      "statuses": {
+        "passed": 8,
+        "failed": 2
+      }
+    },
+    "compcode_think_crisp_2k | ud_think:OpenCodeReasoning-2": {
+      "n": 10,
+      "passed": 6,
+      "pass_rate_pct": 60.0,
+      "statuses": {
+        "failed": 4,
+        "passed": 6
+      }
+    },
+    "compcode_think_deep_8k | am_thinking:code": {
+      "n": 25,
+      "passed": 22,
+      "pass_rate_pct": 88.0,
+      "statuses": {
+        "passed": 22,
+        "failed": 3
+      }
+    },
+    "compcode_think_deep_8k | r1_0528:OpenCodeReasoning": {
+      "n": 151,
+      "passed": 119,
+      "pass_rate_pct": 78.81,
+      "statuses": {
+        "passed": 119,
+        "failed": 31,
+        "timeout": 1
+      }
+    },
+    "compcode_think_deep_8k | r1_0528:TACO": {
+      "n": 115,
+      "passed": 104,
+      "pass_rate_pct": 90.43,
+      "statuses": {
+        "passed": 104,
+        "failed": 11
+      }
+    },
+    "compcode_think_deep_8k | r1_0528:apps": {
+      "n": 2,
+      "passed": 2,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 2
+      }
+    },
+    "compcode_think_deep_8k | r1_0528:synthetic": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 1
+      }
+    },
+    "compcode_think_deep_8k | synthetic2:prime_rl_code": {
+      "n": 4,
+      "passed": 4,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 4
+      }
+    },
+    "compcode_think_deep_8k | ud_think:OpenCodeReasoning": {
+      "n": 2,
+      "passed": 2,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 2
+      }
+    },
+    "compcode_think_extreme_30k | am_thinking:code": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 1
+      }
+    },
+    "compcode_think_extreme_30k | r1_0528:OpenCodeReasoning": {
+      "n": 171,
+      "passed": 103,
+      "pass_rate_pct": 60.23,
+      "statuses": {
+        "passed": 103,
+        "failed": 57,
+        "timeout": 11
+      }
+    },
+    "compcode_think_extreme_30k | r1_0528:TACO": {
+      "n": 23,
+      "passed": 21,
+      "pass_rate_pct": 91.3,
+      "statuses": {
+        "passed": 21,
+        "failed": 2
+      }
+    },
+    "compcode_think_extreme_30k | r1_0528:synthetic": {
+      "n": 1,
+      "passed": 0,
+      "pass_rate_pct": 0.0,
+      "statuses": {
+        "failed": 1
+      }
+    },
+    "compcode_think_extreme_30k | synthetic2:prime_rl_code": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 1
+      }
+    },
+    "compcode_think_extreme_30k | ud_think:OpenCodeReasoning": {
+      "n": 47,
+      "passed": 33,
+      "pass_rate_pct": 70.21,
+      "statuses": {
+        "failed": 13,
+        "passed": 33,
+        "timeout": 1
+      }
+    },
+    "compcode_think_extreme_30k | ud_think:OpenCodeReasoning-2": {
+      "n": 56,
+      "passed": 44,
+      "pass_rate_pct": 78.57,
+      "statuses": {
+        "failed": 9,
+        "passed": 44,
+        "timeout": 3
+      }
+    },
+    "compcode_think_hard_14k | am_thinking:code": {
+      "n": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 5
+      }
+    },
+    "compcode_think_hard_14k | r1_0528:OpenCodeReasoning": {
+      "n": 238,
+      "passed": 192,
+      "pass_rate_pct": 80.67,
+      "statuses": {
+        "passed": 192,
+        "failed": 43,
+        "timeout": 3
+      }
+    },
+    "compcode_think_hard_14k | r1_0528:TACO": {
+      "n": 51,
+      "passed": 45,
+      "pass_rate_pct": 88.24,
+      "statuses": {
+        "passed": 45,
+        "failed": 6
+      }
+    },
+    "compcode_think_hard_14k | r1_0528:apps": {
+      "n": 1,
+      "passed": 0,
+      "pass_rate_pct": 0.0,
+      "statuses": {
+        "failed": 1
+      }
+    },
+    "compcode_think_hard_14k | synthetic2:prime_rl_code": {
+      "n": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 5
+      }
+    },
+    "compcode_think_med_4k | am_thinking:code": {
+      "n": 51,
+      "passed": 44,
+      "pass_rate_pct": 86.27,
+      "statuses": {
+        "failed": 6,
+        "passed": 44,
+        "timeout": 1
+      }
+    },
+    "compcode_think_med_4k | r1_0528:OpenCodeReasoning": {
+      "n": 132,
+      "passed": 104,
+      "pass_rate_pct": 78.79,
+      "statuses": {
+        "passed": 104,
+        "failed": 28
+      }
+    },
+    "compcode_think_med_4k | r1_0528:TACO": {
+      "n": 117,
+      "passed": 106,
+      "pass_rate_pct": 90.6,
+      "statuses": {
+        "passed": 106,
+        "failed": 11
+      }
+    }
+  },
+  "by_lane_difficulty": {
+    "compcode_think_crisp_2k | easy": {
+      "n": 127,
+      "passed": 110,
+      "pass_rate_pct": 86.61,
+      "statuses": {
+        "passed": 110,
+        "failed": 17
+      }
+    },
+    "compcode_think_crisp_2k | hard": {
+      "n": 13,
+      "passed": 13,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 13
+      }
+    },
+    "compcode_think_crisp_2k | medium": {
+      "n": 8,
+      "passed": 8,
+      "pass_rate_pct": 100.0,
+      "statuses": {
+        "passed": 8
+      }
+    },
+    "compcode_think_crisp_2k | unmatched": {
+      "n": 152,
+      "passed": 137,
+      "pass_rate_pct": 90.13,
+      "statuses": {
+        "passed": 137,
+        "failed": 15
+      }
+    },
+    "compcode_think_deep_8k | easy": {
+      "n": 126,
+      "passed": 107,
+      "pass_rate_pct": 84.92,
+      "statuses": {
+        "passed": 107,
+        "failed": 19
+      }
+    },
+    "compcode_think_deep_8k | hard": {
+      "n": 27,
+      "passed": 20,
+      "pass_rate_pct": 74.07,
+      "statuses": {
+        "passed": 20,
+        "failed": 6,
+        "timeout": 1
+      }
+    },
+    "compcode_think_deep_8k | medium": {
+      "n": 58,
+      "passed": 49,
+      "pass_rate_pct": 84.48,
+      "statuses": {
+        "passed": 49,
+        "failed": 9
+      }
+    },
+    "compcode_think_deep_8k | unmatched": {
+      "n": 89,
+      "passed": 78,
+      "pass_rate_pct": 87.64,
+      "statuses": {
+        "passed": 78,
+        "failed": 11
+      }
+    },
+    "compcode_think_extreme_30k | easy": {
+      "n": 40,
+      "passed": 35,
+      "pass_rate_pct": 87.5,
+      "statuses": {
+        "passed": 35,
+        "failed": 5
+      }
+    },
+    "compcode_think_extreme_30k | hard": {
+      "n": 105,
+      "passed": 73,
+      "pass_rate_pct": 69.52,
+      "statuses": {
+        "passed": 73,
+        "failed": 28,
+        "timeout": 4
+      }
+    },
+    "compcode_think_extreme_30k | medium": {
+      "n": 54,
+      "passed": 43,
+      "pass_rate_pct": 79.63,
+      "statuses": {
+        "passed": 43,
+        "failed": 10,
+        "timeout": 1
+      }
+    },
+    "compcode_think_extreme_30k | unmatched": {
+      "n": 101,
+      "passed": 52,
+      "pass_rate_pct": 51.49,
+      "statuses": {
+        "passed": 52,
+        "failed": 39,
+        "timeout": 10
+      }
+    },
+    "compcode_think_hard_14k | easy": {
+      "n": 73,
+      "passed": 62,
+      "pass_rate_pct": 84.93,
+      "statuses": {
+        "passed": 62,
+        "failed": 11
+      }
+    },
+    "compcode_think_hard_14k | hard": {
+      "n": 58,
+      "passed": 46,
+      "pass_rate_pct": 79.31,
+      "statuses": {
+        "passed": 46,
+        "failed": 10,
+        "timeout": 2
+      }
+    },
+    "compcode_think_hard_14k | medium": {
+      "n": 77,
+      "passed": 66,
+      "pass_rate_pct": 85.71,
+      "statuses": {
+        "passed": 66,
+        "failed": 10,
+        "timeout": 1
+      }
+    },
+    "compcode_think_hard_14k | unmatched": {
+      "n": 92,
+      "passed": 73,
+      "pass_rate_pct": 79.35,
+      "statuses": {
+        "passed": 73,
+        "failed": 19
+      }
+    },
+    "compcode_think_med_4k | easy": {
+      "n": 118,
+      "passed": 106,
+      "pass_rate_pct": 89.83,
+      "statuses": {
+        "passed": 106,
+        "failed": 12
+      }
+    },
+    "compcode_think_med_4k | hard": {
+      "n": 15,
+      "passed": 9,
+      "pass_rate_pct": 60.0,
+      "statuses": {
+        "failed": 6,
+        "passed": 9
+      }
+    },
+    "compcode_think_med_4k | medium": {
+      "n": 36,
+      "passed": 31,
+      "pass_rate_pct": 86.11,
+      "statuses": {
+        "failed": 5,
+        "passed": 31
+      }
+    },
+    "compcode_think_med_4k | unmatched": {
+      "n": 131,
+      "passed": 108,
+      "pass_rate_pct": 82.44,
+      "statuses": {
+        "passed": 108,
+        "failed": 22,
+        "timeout": 1
+      }
+    }
+  }
+}

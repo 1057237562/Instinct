@@ -1,0 +1,426 @@
+{
+  "total_evaluated": 1500,
+  "excluded_fn_name_mismatch": 91,
+  "excluded_by_lane": {
+    "compcode_think_crisp_2k": 29,
+    "compcode_think_deep_8k": 15,
+    "compcode_think_extreme_30k": 14,
+    "compcode_think_hard_14k": 10,
+    "compcode_think_med_4k": 23
+  },
+  "clean_oracle_matched_n": 1409,
+  "clean_oracle_matched_passed": 1226,
+  "clean_oracle_matched_pass_rate_pct": 87.01,
+  "by_lane": {
+    "compcode_think_crisp_2k": {
+      "n": 271,
+      "passed": 268,
+      "partial_wa": 1,
+      "zero_wa_re": 2,
+      "tle": 0,
+      "stdio_n": 77,
+      "stdio_passed": 76,
+      "fn_n": 194,
+      "fn_passed": 192,
+      "pass_rate_pct": 98.89
+    },
+    "compcode_think_deep_8k": {
+      "n": 285,
+      "passed": 254,
+      "partial_wa": 12,
+      "zero_wa_re": 18,
+      "tle": 1,
+      "stdio_n": 127,
+      "stdio_passed": 113,
+      "fn_n": 158,
+      "fn_passed": 141,
+      "pass_rate_pct": 89.12
+    },
+    "compcode_think_extreme_30k": {
+      "n": 286,
+      "passed": 203,
+      "partial_wa": 37,
+      "zero_wa_re": 31,
+      "tle": 15,
+      "stdio_n": 220,
+      "stdio_passed": 152,
+      "fn_n": 66,
+      "fn_passed": 51,
+      "pass_rate_pct": 70.98
+    },
+    "compcode_think_hard_14k": {
+      "n": 290,
+      "passed": 247,
+      "partial_wa": 25,
+      "zero_wa_re": 15,
+      "tle": 3,
+      "stdio_n": 209,
+      "stdio_passed": 179,
+      "fn_n": 81,
+      "fn_passed": 68,
+      "pass_rate_pct": 85.17
+    },
+    "compcode_think_med_4k": {
+      "n": 277,
+      "passed": 254,
+      "partial_wa": 10,
+      "zero_wa_re": 12,
+      "tle": 1,
+      "stdio_n": 120,
+      "stdio_passed": 110,
+      "fn_n": 157,
+      "fn_passed": 144,
+      "pass_rate_pct": 91.7
+    }
+  },
+  "by_source": {
+    "am_thinking:code": {
+      "n": 87,
+      "passed": 78,
+      "partial_wa": 2,
+      "zero_wa_re": 6,
+      "tle": 1,
+      "pass_rate_pct": 89.66
+    },
+    "r1_0528:OpenCodeReasoning": {
+      "n": 752,
+      "passed": 633,
+      "partial_wa": 55,
+      "zero_wa_re": 49,
+      "tle": 15,
+      "pass_rate_pct": 84.18
+    },
+    "r1_0528:TACO": {
+      "n": 424,
+      "passed": 394,
+      "partial_wa": 16,
+      "zero_wa_re": 14,
+      "tle": 0,
+      "pass_rate_pct": 92.92
+    },
+    "r1_0528:apps": {
+      "n": 4,
+      "passed": 3,
+      "partial_wa": 1,
+      "zero_wa_re": 0,
+      "tle": 0,
+      "pass_rate_pct": 75.0
+    },
+    "r1_0528:synthetic": {
+      "n": 2,
+      "passed": 1,
+      "partial_wa": 1,
+      "zero_wa_re": 0,
+      "tle": 0,
+      "pass_rate_pct": 50.0
+    },
+    "rstar:seed_passed": {
+      "n": 1,
+      "passed": 1,
+      "partial_wa": 0,
+      "zero_wa_re": 0,
+      "tle": 0,
+      "pass_rate_pct": 100.0
+    },
+    "synthetic2:prime_rl_code": {
+      "n": 23,
+      "passed": 23,
+      "partial_wa": 0,
+      "zero_wa_re": 0,
+      "tle": 0,
+      "pass_rate_pct": 100.0
+    },
+    "ud_think:OpenCodeReasoning": {
+      "n": 57,
+      "passed": 43,
+      "partial_wa": 7,
+      "zero_wa_re": 6,
+      "tle": 1,
+      "pass_rate_pct": 75.44
+    },
+    "ud_think:OpenCodeReasoning-2": {
+      "n": 59,
+      "passed": 50,
+      "partial_wa": 3,
+      "zero_wa_re": 3,
+      "tle": 3,
+      "pass_rate_pct": 84.75
+    }
+  },
+  "by_lane_source": {
+    "compcode_think_crisp_2k | am_thinking:code": {
+      "n": 6,
+      "passed": 6,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_crisp_2k | r1_0528:OpenCodeReasoning": {
+      "n": 116,
+      "passed": 115,
+      "pass_rate_pct": 99.14
+    },
+    "compcode_think_crisp_2k | r1_0528:TACO": {
+      "n": 119,
+      "passed": 118,
+      "pass_rate_pct": 99.16
+    },
+    "compcode_think_crisp_2k | r1_0528:apps": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_crisp_2k | rstar:seed_passed": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_crisp_2k | synthetic2:prime_rl_code": {
+      "n": 13,
+      "passed": 13,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_crisp_2k | ud_think:OpenCodeReasoning": {
+      "n": 8,
+      "passed": 8,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_crisp_2k | ud_think:OpenCodeReasoning-2": {
+      "n": 7,
+      "passed": 6,
+      "pass_rate_pct": 85.71
+    },
+    "compcode_think_deep_8k | am_thinking:code": {
+      "n": 25,
+      "passed": 22,
+      "pass_rate_pct": 88.0
+    },
+    "compcode_think_deep_8k | r1_0528:OpenCodeReasoning": {
+      "n": 136,
+      "passed": 119,
+      "pass_rate_pct": 87.5
+    },
+    "compcode_think_deep_8k | r1_0528:TACO": {
+      "n": 115,
+      "passed": 104,
+      "pass_rate_pct": 90.43
+    },
+    "compcode_think_deep_8k | r1_0528:apps": {
+      "n": 2,
+      "passed": 2,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_deep_8k | r1_0528:synthetic": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_deep_8k | synthetic2:prime_rl_code": {
+      "n": 4,
+      "passed": 4,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_deep_8k | ud_think:OpenCodeReasoning": {
+      "n": 2,
+      "passed": 2,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_extreme_30k | am_thinking:code": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_extreme_30k | r1_0528:OpenCodeReasoning": {
+      "n": 161,
+      "passed": 103,
+      "pass_rate_pct": 63.98
+    },
+    "compcode_think_extreme_30k | r1_0528:TACO": {
+      "n": 23,
+      "passed": 21,
+      "pass_rate_pct": 91.3
+    },
+    "compcode_think_extreme_30k | r1_0528:synthetic": {
+      "n": 1,
+      "passed": 0,
+      "pass_rate_pct": 0.0
+    },
+    "compcode_think_extreme_30k | synthetic2:prime_rl_code": {
+      "n": 1,
+      "passed": 1,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_extreme_30k | ud_think:OpenCodeReasoning": {
+      "n": 47,
+      "passed": 33,
+      "pass_rate_pct": 70.21
+    },
+    "compcode_think_extreme_30k | ud_think:OpenCodeReasoning-2": {
+      "n": 52,
+      "passed": 44,
+      "pass_rate_pct": 84.62
+    },
+    "compcode_think_hard_14k | am_thinking:code": {
+      "n": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_hard_14k | r1_0528:OpenCodeReasoning": {
+      "n": 228,
+      "passed": 192,
+      "pass_rate_pct": 84.21
+    },
+    "compcode_think_hard_14k | r1_0528:TACO": {
+      "n": 51,
+      "passed": 45,
+      "pass_rate_pct": 88.24
+    },
+    "compcode_think_hard_14k | r1_0528:apps": {
+      "n": 1,
+      "passed": 0,
+      "pass_rate_pct": 0.0
+    },
+    "compcode_think_hard_14k | synthetic2:prime_rl_code": {
+      "n": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_med_4k | am_thinking:code": {
+      "n": 50,
+      "passed": 44,
+      "pass_rate_pct": 88.0
+    },
+    "compcode_think_med_4k | r1_0528:OpenCodeReasoning": {
+      "n": 111,
+      "passed": 104,
+      "pass_rate_pct": 93.69
+    },
+    "compcode_think_med_4k | r1_0528:TACO": {
+      "n": 116,
+      "passed": 106,
+      "pass_rate_pct": 91.38
+    }
+  },
+  "by_lane_difficulty": {
+    "compcode_think_crisp_2k | easy": {
+      "n": 112,
+      "passed": 110,
+      "pass_rate_pct": 98.21
+    },
+    "compcode_think_crisp_2k | hard": {
+      "n": 13,
+      "passed": 13,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_crisp_2k | medium": {
+      "n": 8,
+      "passed": 8,
+      "pass_rate_pct": 100.0
+    },
+    "compcode_think_crisp_2k | unmatched": {
+      "n": 138,
+      "passed": 137,
+      "pass_rate_pct": 99.28
+    },
+    "compcode_think_deep_8k | easy": {
+      "n": 116,
+      "passed": 107,
+      "pass_rate_pct": 92.24
+    },
+    "compcode_think_deep_8k | hard": {
+      "n": 27,
+      "passed": 20,
+      "pass_rate_pct": 74.07
+    },
+    "compcode_think_deep_8k | medium": {
+      "n": 58,
+      "passed": 49,
+      "pass_rate_pct": 84.48
+    },
+    "compcode_think_deep_8k | unmatched": {
+      "n": 84,
+      "passed": 78,
+      "pass_rate_pct": 92.86
+    },
+    "compcode_think_extreme_30k | easy": {
+      "n": 38,
+      "passed": 35,
+      "pass_rate_pct": 92.11
+    },
+    "compcode_think_extreme_30k | hard": {
+      "n": 105,
+      "passed": 73,
+      "pass_rate_pct": 69.52
+    },
+    "compcode_think_extreme_30k | medium": {
+      "n": 53,
+      "passed": 43,
+      "pass_rate_pct": 81.13
+    },
+    "compcode_think_extreme_30k | unmatched": {
+      "n": 90,
+      "passed": 52,
+      "pass_rate_pct": 57.78
+    },
+    "compcode_think_hard_14k | easy": {
+      "n": 71,
+      "passed": 62,
+      "pass_rate_pct": 87.32
+    },
+    "compcode_think_hard_14k | hard": {
+      "n": 58,
+      "passed": 46,
+      "pass_rate_pct": 79.31
+    },
+    "compcode_think_hard_14k | medium": {
+      "n": 77,
+      "passed": 66,
+      "pass_rate_pct": 85.71
+    },
+    "compcode_think_hard_14k | unmatched": {
+      "n": 84,
+      "passed": 73,
+      "pass_rate_pct": 86.9
+    },
+    "compcode_think_med_4k | easy": {
+      "n": 111,
+      "passed": 106,
+      "pass_rate_pct": 95.5
+    },
+    "compcode_think_med_4k | hard": {
+      "n": 15,
+      "passed": 9,
+      "pass_rate_pct": 60.0
+    },
+    "compcode_think_med_4k | medium": {
+      "n": 34,
+      "passed": 31,
+      "pass_rate_pct": 91.18
+    },
+    "compcode_think_med_4k | unmatched": {
+      "n": 117,
+      "passed": 108,
+      "pass_rate_pct": 92.31
+    }
+  },
+  "by_restarts": {
+    "0-4": {
+      "n": 584,
+      "passed": 539,
+      "pass_rate_pct": 92.29
+    },
+    "5-9": {
+      "n": 400,
+      "passed": 347,
+      "pass_rate_pct": 86.75
+    },
+    "10-14": {
+      "n": 258,
+      "passed": 206,
+      "pass_rate_pct": 79.84
+    },
+    "15+": {
+      "n": 167,
+      "passed": 134,
+      "pass_rate_pct": 80.24
+    }
+  }
+}

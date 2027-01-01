@@ -1,0 +1,3137 @@
+{
+  "checkpoint_sha256": "02279c264f933c12ec54e0338c8cffe8c2b322fe364fe6555978521fbdea209d",
+  "comparisons": {
+    "direct_think": {
+      "gain_old_status": {
+        "failed": 6,
+        "timeout": 1
+      },
+      "gains": 7,
+      "loss_difficulty": {
+        "easy": 5,
+        "medium": 6
+      },
+      "loss_status": {
+        "failed": 2,
+        "no_code": 9
+      },
+      "losses": 11,
+      "lost": [
+        "3709",
+        "3723",
+        "3753",
+        "3785",
+        "abc391_a",
+        "abc394_d",
+        "abc395_c",
+        "abc398_c",
+        "abc399_c",
+        "abc400_b",
+        "arc195_a"
+      ],
+      "p": 0.480682373046875,
+      "shared": 22,
+      "win_difficulty": {
+        "easy": 6,
+        "medium": 1
+      },
+      "wins": [
+        "3736",
+        "3764",
+        "3811",
+        "abc388_b",
+        "abc390_a",
+        "abc393_b",
+        "abc399_b"
+      ]
+    },
+    "s08_direct": {
+      "gain_old_status": {
+        "failed": 5,
+        "no_code": 1
+      },
+      "gains": 6,
+      "loss_difficulty": {
+        "easy": 4,
+        "medium": 2
+      },
+      "loss_status": {
+        "failed": 6
+      },
+      "losses": 6,
+      "lost": [
+        "3736",
+        "3764",
+        "3832",
+        "abc395_b",
+        "abc396_d",
+        "abc399_b"
+      ],
+      "p": 1.0,
+      "shared": 27,
+      "win_difficulty": {
+        "easy": 1,
+        "medium": 5
+      },
+      "wins": [
+        "3785",
+        "abc391_a",
+        "abc395_c",
+        "abc398_c",
+        "abc399_c",
+        "arc195_a"
+      ]
+    },
+    "s08_think": {
+      "gain_old_status": {
+        "failed": 1
+      },
+      "gains": 1,
+      "loss_difficulty": {
+        "easy": 6,
+        "hard": 1,
+        "medium": 6
+      },
+      "loss_status": {
+        "failed": 2,
+        "no_code": 11
+      },
+      "losses": 13,
+      "lost": [
+        "3714",
+        "3753",
+        "3773",
+        "3785",
+        "abc390_b",
+        "abc391_b",
+        "abc393_d",
+        "abc395_b",
+        "abc396_d",
+        "abc398_b",
+        "abc398_c",
+        "abc399_c",
+        "abc400_b"
+      ],
+      "p": 0.0018310546875,
+      "shared": 28,
+      "win_difficulty": {
+        "easy": 1
+      },
+      "wins": [
+        "abc389_b"
+      ]
+    },
+    "s19_direct": {
+      "gain_old_status": {
+        "failed": 4,
+        "no_code": 2
+      },
+      "gains": 6,
+      "loss_difficulty": {
+        "easy": 5,
+        "medium": 1
+      },
+      "loss_status": {
+        "failed": 6
+      },
+      "losses": 6,
+      "lost": [
+        "3736",
+        "3832",
+        "abc390_b",
+        "abc395_b",
+        "abc396_d",
+        "abc399_b"
+      ],
+      "p": 1.0,
+      "shared": 27,
+      "win_difficulty": {
+        "easy": 1,
+        "medium": 5
+      },
+      "wins": [
+        "3785",
+        "abc391_a",
+        "abc395_c",
+        "abc398_c",
+        "abc399_c",
+        "arc195_a"
+      ]
+    },
+    "s19_think": {
+      "gain_old_status": {
+        "failed": 2
+      },
+      "gains": 2,
+      "loss_difficulty": {
+        "easy": 9,
+        "hard": 1,
+        "medium": 6
+      },
+      "loss_status": {
+        "failed": 3,
+        "no_code": 13
+      },
+      "losses": 16,
+      "lost": [
+        "3705",
+        "3709",
+        "3723",
+        "3753",
+        "abc388_c",
+        "abc390_b",
+        "abc391_b",
+        "abc393_a",
+        "abc393_d",
+        "abc395_b",
+        "abc395_c",
+        "abc396_c",
+        "abc396_d",
+        "abc398_b",
+        "abc399_c",
+        "abc400_b"
+      ],
+      "p": 0.001312255859375,
+      "shared": 27,
+      "win_difficulty": {
+        "easy": 1,
+        "medium": 1
+      },
+      "wins": [
+        "3764",
+        "abc393_b"
+      ]
+    },
+    "v5_direct": {
+      "gain_old_status": {
+        "failed": 2
+      },
+      "gains": 2,
+      "loss_difficulty": {
+        "easy": 6,
+        "medium": 1
+      },
+      "loss_status": {
+        "failed": 7
+      },
+      "losses": 7,
+      "lost": [
+        "3708",
+        "3736",
+        "3832",
+        "abc390_a",
+        "abc390_b",
+        "abc393_a",
+        "abc394_c"
+      ],
+      "p": 0.1796875,
+      "shared": 31,
+      "win_difficulty": {
+        "easy": 1,
+        "medium": 1
+      },
+      "wins": [
+        "abc391_a",
+        "arc195_a"
+      ]
+    },
+    "v5_think": {
+      "gain_old_status": {
+        "no_code": 4
+      },
+      "gains": 4,
+      "loss_difficulty": {
+        "easy": 1,
+        "medium": 1
+      },
+      "loss_status": {
+        "failed": 1,
+        "no_code": 1
+      },
+      "losses": 2,
+      "lost": [
+        "3753",
+        "abc398_c"
+      ],
+      "p": 0.6875,
+      "shared": 25,
+      "win_difficulty": {
+        "easy": 2,
+        "medium": 2
+      },
+      "wins": [
+        "3704",
+        "3764",
+        "abc393_b",
+        "abc397_c"
+      ]
+    }
+  },
+  "offline_replay": {
+    "s08": {
+      "est_decode_tokens": 942230,
+      "gains": [
+        "abc394_d"
+      ],
+      "losses": [],
+      "original_tokens": 1622407,
+      "saving": 0.4192,
+      "solved": 42,
+      "triggered_uncapped": 2,
+      "triggers": 72
+    },
+    "s19": {
+      "est_decode_tokens": 969770,
+      "gains": [
+        "abc394_d"
+      ],
+      "losses": [
+        "abc396_c"
+      ],
+      "original_tokens": 1790489,
+      "saving": 0.4584,
+      "solved": 43,
+      "triggered_uncapped": 1,
+      "triggers": 87
+    },
+    "ssp": {
+      "est_decode_tokens": 1372667,
+      "gains": [
+        "3709",
+        "3723",
+        "abc394_d",
+        "abc395_c",
+        "abc399_c",
+        "abc400_b"
+      ],
+      "losses": [],
+      "original_tokens": 2225409,
+      "saving": 0.3832,
+      "solved": 35,
+      "triggered_uncapped": 0,
+      "triggers": 80
+    },
+    "v5": {
+      "est_decode_tokens": 910102,
+      "gains": [
+        "3704",
+        "3708",
+        "3709",
+        "3785",
+        "3832",
+        "abc394_c",
+        "abc394_d",
+        "abc397_c",
+        "abc399_c"
+      ],
+      "losses": [],
+      "original_tokens": 2210155,
+      "saving": 0.5882,
+      "solved": 36,
+      "triggered_uncapped": 0,
+      "triggers": 121
+    }
+  },
+  "probe": {
+    "3674": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 210,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15767,
+        "status": "no_code"
+      }
+    },
+    "3677": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 351,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15640,
+        "status": "no_code"
+      }
+    },
+    "3687": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 450,
+        "status": "wasi_trap"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15772,
+        "status": "no_code"
+      }
+    },
+    "3692": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 356,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15951,
+        "status": "no_code"
+      }
+    },
+    "3696": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 166,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15902,
+        "status": "no_code"
+      }
+    },
+    "3697": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 166,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15967,
+        "status": "no_code"
+      }
+    },
+    "3701": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3459,
+        "status": "no_code"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15749,
+        "status": "no_code"
+      }
+    },
+    "3704": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 149,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 957,
+        "status": "passed"
+      }
+    },
+    "3705": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 166,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 953,
+        "status": "failed"
+      }
+    },
+    "3708": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 192,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 13282,
+        "status": "failed"
+      }
+    },
+    "3709": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 183,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15976,
+        "status": "no_code"
+      }
+    },
+    "3714": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3583,
+        "status": "no_code"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15873,
+        "status": "no_code"
+      }
+    },
+    "3717": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 356,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15751,
+        "status": "no_code"
+      }
+    },
+    "3720": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 909,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15668,
+        "status": "no_code"
+      }
+    },
+    "3721": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 645,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15447,
+        "status": "no_code"
+      }
+    },
+    "3722": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 293,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15960,
+        "status": "no_code"
+      }
+    },
+    "3723": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 183,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 16002,
+        "status": "no_code"
+      }
+    },
+    "3725": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 191,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15926,
+        "status": "no_code"
+      }
+    },
+    "3731": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 111,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 1625,
+        "status": "passed"
+      }
+    },
+    "3733": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 368,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15556,
+        "status": "no_code"
+      }
+    },
+    "3736": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 149,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 3126,
+        "status": "passed"
+      }
+    },
+    "3737": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 454,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15611,
+        "status": "no_code"
+      }
+    },
+    "3739": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 267,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15824,
+        "status": "no_code"
+      }
+    },
+    "3743": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 226,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15756,
+        "status": "no_code"
+      }
+    },
+    "3744": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 137,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15690,
+        "status": "no_code"
+      }
+    },
+    "3747": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 117,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 614,
+        "status": "passed"
+      }
+    },
+    "3748": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 240,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15864,
+        "status": "no_code"
+      }
+    },
+    "3750": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 249,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15830,
+        "status": "no_code"
+      }
+    },
+    "3751": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 196,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15955,
+        "status": "no_code"
+      }
+    },
+    "3753": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 140,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 16013,
+        "status": "no_code"
+      }
+    },
+    "3754": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3463,
+        "status": "no_code"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15753,
+        "status": "no_code"
+      }
+    },
+    "3759": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 255,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15715,
+        "status": "no_code"
+      }
+    },
+    "3760": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 194,
+        "status": "timeout"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15789,
+        "status": "no_code"
+      }
+    },
+    "3762": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 212,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15740,
+        "status": "no_code"
+      }
+    },
+    "3763": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 212,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15823,
+        "status": "no_code"
+      }
+    },
+    "3764": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 183,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 1361,
+        "status": "passed"
+      }
+    },
+    "3765": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 320,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15628,
+        "status": "no_code"
+      }
+    },
+    "3768": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 149,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 1141,
+        "status": "passed"
+      }
+    },
+    "3770": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 204,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15822,
+        "status": "no_code"
+      }
+    },
+    "3771": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3655,
+        "status": "no_code"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15945,
+        "status": "no_code"
+      }
+    },
+    "3773": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 186,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 16008,
+        "status": "no_code"
+      }
+    },
+    "3776": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 175,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15818,
+        "status": "no_code"
+      }
+    },
+    "3777": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 217,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15710,
+        "status": "no_code"
+      }
+    },
+    "3778": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 105,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 874,
+        "status": "passed"
+      }
+    },
+    "3779": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 111,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15749,
+        "status": "no_code"
+      }
+    },
+    "3781": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 297,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15763,
+        "status": "no_code"
+      }
+    },
+    "3783": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 520,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15776,
+        "status": "no_code"
+      }
+    },
+    "3784": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 283,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15725,
+        "status": "no_code"
+      }
+    },
+    "3785": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 208,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15835,
+        "status": "no_code"
+      }
+    },
+    "3786": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 411,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15892,
+        "status": "no_code"
+      }
+    },
+    "3788": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 159,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 5850,
+        "status": "failed"
+      }
+    },
+    "3789": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 617,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15763,
+        "status": "no_code"
+      }
+    },
+    "3791": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 174,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 14837,
+        "status": "failed"
+      }
+    },
+    "3793": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 241,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15946,
+        "status": "no_code"
+      }
+    },
+    "3794": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 163,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15629,
+        "status": "no_code"
+      }
+    },
+    "3795": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 486,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15449,
+        "status": "no_code"
+      }
+    },
+    "3799": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 407,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15916,
+        "status": "no_code"
+      }
+    },
+    "3801": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 178,
+        "status": "timeout"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 16083,
+        "status": "no_code"
+      }
+    },
+    "3805": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 512,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15629,
+        "status": "no_code"
+      }
+    },
+    "3809": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 313,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 2677,
+        "status": "passed"
+      }
+    },
+    "3811": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 110,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 909,
+        "status": "passed"
+      }
+    },
+    "3817": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 77,
+        "status": "passed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 2235,
+        "status": "passed"
+      }
+    },
+    "3832": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 119,
+        "status": "failed"
+      },
+      "platform": "leetcode",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 9456,
+        "status": "failed"
+      }
+    },
+    "abc387_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 107,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 220,
+        "status": "passed"
+      }
+    },
+    "abc387_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 148,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 3693,
+        "status": "passed"
+      }
+    },
+    "abc387_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 247,
+        "status": "timeout"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15944,
+        "status": "no_code"
+      }
+    },
+    "abc387_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3605,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15895,
+        "status": "no_code"
+      }
+    },
+    "abc388_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 71,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 208,
+        "status": "passed"
+      }
+    },
+    "abc388_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 237,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 918,
+        "status": "passed"
+      }
+    },
+    "abc388_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 160,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15642,
+        "status": "no_code"
+      }
+    },
+    "abc388_d": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 182,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15693,
+        "status": "no_code"
+      }
+    },
+    "abc388_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 200,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 10931,
+        "status": "failed"
+      }
+    },
+    "abc388_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 287,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15766,
+        "status": "no_code"
+      }
+    },
+    "abc388_g": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 397,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15152,
+        "status": "no_code"
+      }
+    },
+    "abc389_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 82,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 253,
+        "status": "passed"
+      }
+    },
+    "abc389_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 96,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 1358,
+        "status": "passed"
+      }
+    },
+    "abc389_d": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 97,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15962,
+        "status": "no_code"
+      }
+    },
+    "abc389_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 311,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15923,
+        "status": "no_code"
+      }
+    },
+    "abc389_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 570,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15078,
+        "status": "no_code"
+      }
+    },
+    "abc389_g": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 589,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15513,
+        "status": "no_code"
+      }
+    },
+    "abc390_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 242,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 2665,
+        "status": "passed"
+      }
+    },
+    "abc390_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 224,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15903,
+        "status": "no_code"
+      }
+    },
+    "abc390_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 454,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15599,
+        "status": "no_code"
+      }
+    },
+    "abc390_d": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 409,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15464,
+        "status": "no_code"
+      }
+    },
+    "abc390_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 1103,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15660,
+        "status": "no_code"
+      }
+    },
+    "abc390_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3401,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15691,
+        "status": "no_code"
+      }
+    },
+    "abc390_g": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 201,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15766,
+        "status": "no_code"
+      }
+    },
+    "abc391_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 123,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 419,
+        "status": "failed"
+      }
+    },
+    "abc391_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 241,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 899,
+        "status": "failed"
+      }
+    },
+    "abc391_d": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 301,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15576,
+        "status": "no_code"
+      }
+    },
+    "abc391_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3377,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15667,
+        "status": "no_code"
+      }
+    },
+    "abc391_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 2934,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15224,
+        "status": "no_code"
+      }
+    },
+    "abc391_g": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3430,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15720,
+        "status": "no_code"
+      }
+    },
+    "abc392_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 233,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 1122,
+        "status": "passed"
+      }
+    },
+    "abc392_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 165,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 958,
+        "status": "passed"
+      }
+    },
+    "abc392_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 267,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15832,
+        "status": "no_code"
+      }
+    },
+    "abc392_d": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3421,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15711,
+        "status": "no_code"
+      }
+    },
+    "abc392_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 160,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15833,
+        "status": "no_code"
+      }
+    },
+    "abc392_g": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 182,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15871,
+        "status": "no_code"
+      }
+    },
+    "abc393_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 119,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 390,
+        "status": "failed"
+      }
+    },
+    "abc393_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 246,
+        "status": "timeout"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 913,
+        "status": "passed"
+      }
+    },
+    "abc393_d": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 412,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15790,
+        "status": "no_code"
+      }
+    },
+    "abc393_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 1921,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15634,
+        "status": "no_code"
+      }
+    },
+    "abc393_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 302,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15619,
+        "status": "no_code"
+      }
+    },
+    "abc394_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 78,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 338,
+        "status": "passed"
+      }
+    },
+    "abc394_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 113,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 252,
+        "status": "passed"
+      }
+    },
+    "abc394_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 188,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15691,
+        "status": "no_code"
+      }
+    },
+    "abc394_d": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 199,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15703,
+        "status": "no_code"
+      }
+    },
+    "abc394_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 472,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15499,
+        "status": "no_code"
+      }
+    },
+    "abc394_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 424,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15688,
+        "status": "no_code"
+      }
+    },
+    "abc394_g": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 2315,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 14930,
+        "status": "no_code"
+      }
+    },
+    "abc395_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 144,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 568,
+        "status": "passed"
+      }
+    },
+    "abc395_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 196,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15483,
+        "status": "no_code"
+      }
+    },
+    "abc395_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 217,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15893,
+        "status": "no_code"
+      }
+    },
+    "abc395_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 615,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15359,
+        "status": "no_code"
+      }
+    },
+    "abc395_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3135,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15425,
+        "status": "no_code"
+      }
+    },
+    "abc396_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 161,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 269,
+        "status": "passed"
+      }
+    },
+    "abc396_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 153,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 2253,
+        "status": "failed"
+      }
+    },
+    "abc396_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 637,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15810,
+        "status": "no_code"
+      }
+    },
+    "abc396_d": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 530,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15359,
+        "status": "no_code"
+      }
+    },
+    "abc396_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 449,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15481,
+        "status": "no_code"
+      }
+    },
+    "abc396_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3490,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15780,
+        "status": "no_code"
+      }
+    },
+    "abc396_g": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3365,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15655,
+        "status": "no_code"
+      }
+    },
+    "abc397_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 108,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 230,
+        "status": "passed"
+      }
+    },
+    "abc397_b": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 144,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15886,
+        "status": "no_code"
+      }
+    },
+    "abc397_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 269,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 13140,
+        "status": "passed"
+      }
+    },
+    "abc397_d": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 219,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15928,
+        "status": "no_code"
+      }
+    },
+    "abc397_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 379,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15789,
+        "status": "no_code"
+      }
+    },
+    "abc397_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 278,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15790,
+        "status": "no_code"
+      }
+    },
+    "abc397_g": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 430,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15794,
+        "status": "no_code"
+      }
+    },
+    "abc398_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 161,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 16101,
+        "status": "no_code"
+      }
+    },
+    "abc398_b": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 218,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15897,
+        "status": "no_code"
+      }
+    },
+    "abc398_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 207,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 1340,
+        "status": "failed"
+      }
+    },
+    "abc398_d": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3191,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15481,
+        "status": "no_code"
+      }
+    },
+    "abc398_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 225,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 16045,
+        "status": "no_code"
+      }
+    },
+    "abc398_g": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 431,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15649,
+        "status": "no_code"
+      }
+    },
+    "abc399_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 137,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 667,
+        "status": "passed"
+      }
+    },
+    "abc399_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 285,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 3201,
+        "status": "passed"
+      }
+    },
+    "abc399_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 328,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15874,
+        "status": "no_code"
+      }
+    },
+    "abc399_d": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 772,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15549,
+        "status": "no_code"
+      }
+    },
+    "abc399_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 251,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15799,
+        "status": "no_code"
+      }
+    },
+    "abc399_f": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3570,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15860,
+        "status": "no_code"
+      }
+    },
+    "abc400_a": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 145,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 499,
+        "status": "passed"
+      }
+    },
+    "abc400_b": {
+      "difficulty": "easy",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 178,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15943,
+        "status": "no_code"
+      }
+    },
+    "abc400_c": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 211,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15961,
+        "status": "no_code"
+      }
+    },
+    "abc400_d": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 2608,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 14898,
+        "status": "no_code"
+      }
+    },
+    "abc400_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3497,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15787,
+        "status": "no_code"
+      }
+    },
+    "abc400_g": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 305,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15173,
+        "status": "no_code"
+      }
+    },
+    "arc190_a": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3174,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15464,
+        "status": "no_code"
+      }
+    },
+    "arc190_c": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 2304,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 14594,
+        "status": "no_code"
+      }
+    },
+    "arc190_d": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 679,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15445,
+        "status": "no_code"
+      }
+    },
+    "arc191_a": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 337,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15817,
+        "status": "no_code"
+      }
+    },
+    "arc191_c": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3468,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15758,
+        "status": "no_code"
+      }
+    },
+    "arc191_d": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3356,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15646,
+        "status": "no_code"
+      }
+    },
+    "arc192_a": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3145,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15435,
+        "status": "no_code"
+      }
+    },
+    "arc192_b": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 142,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 15196,
+        "status": "failed"
+      }
+    },
+    "arc192_d": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3318,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15608,
+        "status": "no_code"
+      }
+    },
+    "arc192_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 506,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15721,
+        "status": "no_code"
+      }
+    },
+    "arc193_a": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 2985,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15275,
+        "status": "no_code"
+      }
+    },
+    "arc193_b": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3185,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15475,
+        "status": "no_code"
+      }
+    },
+    "arc193_d": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3055,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15345,
+        "status": "no_code"
+      }
+    },
+    "arc194_a": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 243,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15695,
+        "status": "no_code"
+      }
+    },
+    "arc194_b": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 213,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15832,
+        "status": "no_code"
+      }
+    },
+    "arc194_c": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 236,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15463,
+        "status": "no_code"
+      }
+    },
+    "arc194_d": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3518,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15808,
+        "status": "no_code"
+      }
+    },
+    "arc194_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 349,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15558,
+        "status": "no_code"
+      }
+    },
+    "arc195_a": {
+      "difficulty": "medium",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 534,
+        "status": "passed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15870,
+        "status": "no_code"
+      }
+    },
+    "arc195_b": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 335,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15690,
+        "status": "no_code"
+      }
+    },
+    "arc195_c": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3117,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15407,
+        "status": "no_code"
+      }
+    },
+    "arc195_d": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3420,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15710,
+        "status": "no_code"
+      }
+    },
+    "arc195_e": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3156,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15446,
+        "status": "no_code"
+      }
+    },
+    "arc196_a": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 292,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15904,
+        "status": "no_code"
+      }
+    },
+    "arc196_b": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 2991,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15281,
+        "status": "no_code"
+      }
+    },
+    "arc196_c": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 3330,
+        "status": "no_code"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15620,
+        "status": "no_code"
+      }
+    },
+    "arc196_d": {
+      "difficulty": "hard",
+      "nothink4k": {
+        "cap": false,
+        "code": true,
+        "generation_tokens": 478,
+        "status": "failed"
+      },
+      "platform": "atcoder",
+      "think16k": {
+        "cap": true,
+        "code": false,
+        "generation_tokens": 15301,
+        "status": "no_code"
+      }
+    }
+  }
+}

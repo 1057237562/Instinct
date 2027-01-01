@@ -1,0 +1,1120 @@
+{
+  "sampled": {
+    "SFT": {
+      "hits": 179,
+      "tasks": 50,
+      "median_think": 1238,
+      "median_code": 108,
+      "median_generated": 1383,
+      "long_thought": 32,
+      "long_completion": 33,
+      "empty_thought": 0,
+      "outcomes": {
+        "failed": 112,
+        "no_code": 582,
+        "passed": 179,
+        "timeout": 2
+      },
+      "mh": {
+        "hits": 35,
+        "tasks": 13,
+        "median_think": 6477,
+        "median_code": 203,
+        "median_generated": 6711,
+        "long_thought": 24,
+        "long_completion": 24,
+        "empty_thought": 0
+      },
+      "hard": {
+        "hits": 4,
+        "tasks": 1,
+        "median_think": 13071.5,
+        "median_code": 199.0,
+        "median_generated": 13271.0,
+        "long_thought": 4,
+        "long_completion": 4,
+        "empty_thought": 0
+      },
+      "hash": "ef705417867da50f623ab5be85353b4046e2ac8dcc89e9c72fd1d77b051b5a5e",
+      "over_first_run_budget": 7,
+      "beyond_soft_threshold": 8,
+      "hard_solved": [
+        "abc393_d"
+      ]
+    },
+    "s16": {
+      "hits": 203,
+      "tasks": 54,
+      "median_think": 1217,
+      "median_code": 122,
+      "median_generated": 1374,
+      "long_thought": 25,
+      "long_completion": 26,
+      "empty_thought": 0,
+      "outcomes": {
+        "failed": 184,
+        "timeout": 3,
+        "no_code": 485,
+        "passed": 203
+      },
+      "mh": {
+        "hits": 45,
+        "tasks": 16,
+        "median_think": 3306,
+        "median_code": 208,
+        "median_generated": 3568,
+        "long_thought": 14,
+        "long_completion": 15,
+        "empty_thought": 0
+      },
+      "hard": {
+        "hits": 3,
+        "tasks": 1,
+        "median_think": 4129,
+        "median_code": 193,
+        "median_generated": 4331,
+        "long_thought": 2,
+        "long_completion": 2,
+        "empty_thought": 0
+      },
+      "hash": "a585fe51eb3d901a94b517bda8f3457ab69bb97c5be9eb897880c166ee9a2ee9",
+      "over_first_run_budget": 2,
+      "beyond_soft_threshold": 5,
+      "hard_solved": [
+        "abc393_d"
+      ]
+    },
+    "s32": {
+      "hits": 195,
+      "tasks": 59,
+      "median_think": 469,
+      "median_code": 119,
+      "median_generated": 606,
+      "long_thought": 13,
+      "long_completion": 14,
+      "empty_thought": 0,
+      "outcomes": {
+        "passed": 195,
+        "failed": 310,
+        "no_code": 360,
+        "timeout": 10
+      },
+      "mh": {
+        "hits": 46,
+        "tasks": 19,
+        "median_think": 2199.5,
+        "median_code": 250.5,
+        "median_generated": 2462.5,
+        "long_thought": 11,
+        "long_completion": 12,
+        "empty_thought": 0
+      },
+      "hard": {
+        "hits": 7,
+        "tasks": 6,
+        "median_think": 3947,
+        "median_code": 245,
+        "median_generated": 5246,
+        "long_thought": 3,
+        "long_completion": 4,
+        "empty_thought": 0
+      },
+      "hash": "d263499a00111b4f8325a5c5559caf8eb951335ed524364588257f5e5a7af483",
+      "over_first_run_budget": 1,
+      "beyond_soft_threshold": 3,
+      "hard_solved": [
+        "abc389_f",
+        "abc391_f",
+        "abc393_d",
+        "abc393_e",
+        "abc395_e",
+        "arc194_e"
+      ]
+    },
+    "s48": {
+      "hits": 190,
+      "tasks": 55,
+      "median_think": 295.5,
+      "median_code": 114.5,
+      "median_generated": 452.0,
+      "long_thought": 10,
+      "long_completion": 10,
+      "empty_thought": 0,
+      "outcomes": {
+        "failed": 361,
+        "wasi_trap": 2,
+        "no_code": 302,
+        "passed": 190,
+        "timeout": 20
+      },
+      "mh": {
+        "hits": 44,
+        "tasks": 18,
+        "median_think": 1390.0,
+        "median_code": 267.5,
+        "median_generated": 1549.0,
+        "long_thought": 8,
+        "long_completion": 8,
+        "empty_thought": 0
+      },
+      "hard": {
+        "hits": 6,
+        "tasks": 4,
+        "median_think": 3219.5,
+        "median_code": 272.0,
+        "median_generated": 3509.5,
+        "long_thought": 2,
+        "long_completion": 2,
+        "empty_thought": 0
+      },
+      "hash": "e4b78338847f7214e223d6b762a2fde8f9b8e1986e10db13b73caefa4fe9e044",
+      "over_first_run_budget": 2,
+      "beyond_soft_threshold": 3,
+      "hard_solved": [
+        "abc388_e",
+        "abc393_d",
+        "abc393_e",
+        "abc393_f"
+      ]
+    },
+    "mh16": {
+      "hits": 192,
+      "tasks": 53,
+      "median_think": 356.0,
+      "median_code": 125.0,
+      "median_generated": 503.0,
+      "long_thought": 8,
+      "long_completion": 8,
+      "empty_thought": 0,
+      "outcomes": {
+        "failed": 314,
+        "passed": 192,
+        "no_code": 354,
+        "timeout": 15
+      },
+      "mh": {
+        "hits": 37,
+        "tasks": 14,
+        "median_think": 2043,
+        "median_code": 217,
+        "median_generated": 2229,
+        "long_thought": 5,
+        "long_completion": 5,
+        "empty_thought": 0
+      },
+      "hard": {
+        "hits": 3,
+        "tasks": 2,
+        "median_think": 2472,
+        "median_code": 189,
+        "median_generated": 2638,
+        "long_thought": 1,
+        "long_completion": 1,
+        "empty_thought": 0
+      },
+      "hash": "b96c013f7854d4198a079f4eb7d4686e787d4489f1c8697c4cd9365e3e767d27",
+      "over_first_run_budget": 2,
+      "beyond_soft_threshold": 3,
+      "hard_solved": [
+        "abc388_g",
+        "abc393_d"
+      ]
+    },
+    "p0330": {
+      "hits": 180,
+      "tasks": 49,
+      "median_think": 1434.0,
+      "median_code": 116.5,
+      "median_generated": 1571.0,
+      "long_thought": 43,
+      "long_completion": 44,
+      "empty_thought": 0,
+      "outcomes": {
+        "no_code": 639,
+        "failed": 56,
+        "passed": 180
+      },
+      "mh": {
+        "hits": 38,
+        "tasks": 14,
+        "median_think": 6346.5,
+        "median_code": 191.0,
+        "median_generated": 6636.5,
+        "long_thought": 26,
+        "long_completion": 27,
+        "empty_thought": 0
+      },
+      "hard": {
+        "hits": 1,
+        "tasks": 1,
+        "median_think": 13268,
+        "median_code": 152,
+        "median_generated": 13429,
+        "long_thought": 1,
+        "long_completion": 1,
+        "empty_thought": 0
+      },
+      "hash": "a6eeac8c78130b20be764900bf6db1145c40c4625b0f2c3673dfd735254099f2",
+      "over_first_run_budget": 4,
+      "beyond_soft_threshold": 7,
+      "hard_solved": [
+        "abc393_d"
+      ]
+    }
+  },
+  "paired": {
+    "SFT_s16": {
+      "gained": [
+        "3760",
+        "3799",
+        "abc390_c",
+        "abc395_b",
+        "abc397_b"
+      ],
+      "lost": [
+        "abc396_b"
+      ],
+      "all": {
+        "shared": 49,
+        "shorter": 33,
+        "medA": 2017.0,
+        "medB": 1395,
+        "median_ratio": 0.696
+      },
+      "mh": {
+        "shared": 13,
+        "shorter": 13,
+        "medA": 6292,
+        "medB": 3101,
+        "median_ratio": 0.486
+      },
+      "lost_with_timeout": [],
+      "lost_previously_long_only": []
+    },
+    "SFT_s32": {
+      "gained": [
+        "3760",
+        "3799",
+        "abc389_f",
+        "abc390_c",
+        "abc391_f",
+        "abc393_a",
+        "abc393_e",
+        "abc395_b",
+        "abc395_e",
+        "abc398_a",
+        "arc194_e",
+        "arc195_a"
+      ],
+      "lost": [
+        "3773",
+        "abc396_c",
+        "abc398_b"
+      ],
+      "all": {
+        "shared": 47,
+        "shorter": 44,
+        "medA": 1988,
+        "medB": 530.5,
+        "median_ratio": 0.423
+      },
+      "mh": {
+        "shared": 11,
+        "shorter": 11,
+        "medA": 6292,
+        "medB": 1703.0,
+        "median_ratio": 0.366
+      },
+      "lost_with_timeout": [
+        "3773"
+      ],
+      "lost_previously_long_only": [
+        "3773",
+        "abc396_c"
+      ]
+    },
+    "s16_s32": {
+      "gained": [
+        "abc389_f",
+        "abc391_f",
+        "abc393_a",
+        "abc393_e",
+        "abc395_e",
+        "abc396_b",
+        "abc398_a",
+        "arc194_e",
+        "arc195_a"
+      ],
+      "lost": [
+        "3773",
+        "abc396_c",
+        "abc397_b",
+        "abc398_b"
+      ],
+      "all": {
+        "shared": 50,
+        "shorter": 47,
+        "medA": 1406.75,
+        "medB": 725.0,
+        "median_ratio": 0.596
+      },
+      "mh": {
+        "shared": 13,
+        "shorter": 12,
+        "medA": 3399,
+        "medB": 2473,
+        "median_ratio": 0.64
+      },
+      "lost_with_timeout": [
+        "3773"
+      ],
+      "lost_previously_long_only": [
+        "abc396_c",
+        "abc397_b"
+      ]
+    },
+    "s32_s48": {
+      "gained": [
+        "3759",
+        "abc388_e",
+        "abc393_f",
+        "abc396_c",
+        "abc398_b"
+      ],
+      "lost": [
+        "3705",
+        "3760",
+        "3799",
+        "abc389_f",
+        "abc391_f",
+        "abc395_e",
+        "abc396_b",
+        "arc194_e",
+        "arc195_a"
+      ],
+      "all": {
+        "shared": 50,
+        "shorter": 40,
+        "medA": 725.0,
+        "medB": 387.0,
+        "median_ratio": 0.736
+      },
+      "mh": {
+        "shared": 13,
+        "shorter": 12,
+        "medA": 2473,
+        "medB": 1052,
+        "median_ratio": 0.581
+      },
+      "lost_with_timeout": [
+        "3760",
+        "arc195_a"
+      ],
+      "lost_previously_long_only": [
+        "abc395_e",
+        "arc194_e",
+        "arc195_a"
+      ]
+    },
+    "s32_mh16": {
+      "gained": [
+        "3773",
+        "abc388_g",
+        "abc398_b"
+      ],
+      "lost": [
+        "3760",
+        "3764",
+        "abc389_f",
+        "abc391_f",
+        "abc393_a",
+        "abc393_e",
+        "abc395_e",
+        "abc398_a",
+        "arc194_e"
+      ],
+      "all": {
+        "shared": 50,
+        "shorter": 33,
+        "medA": 671.5,
+        "medB": 453.0,
+        "median_ratio": 0.928
+      },
+      "mh": {
+        "shared": 12,
+        "shorter": 7,
+        "medA": 2557.75,
+        "medB": 2429.5,
+        "median_ratio": 0.845
+      },
+      "lost_with_timeout": [
+        "3764"
+      ],
+      "lost_previously_long_only": [
+        "abc393_e",
+        "abc395_e",
+        "arc194_e"
+      ]
+    }
+  },
+  "training": {
+    "rlvr_ssp_v6_16k16": {
+      "log": {
+        "entropy": 0.3798,
+        "clip_frac": 0.0,
+        "avg_gen_tok": 7102.875,
+        "pass_rate": 0.3459,
+        "unclosed_rate": 0.4468,
+        "temp": 0.9,
+        "informative_probs": 8.375,
+        "sampled_probs": 22.5
+      },
+      "saved": 1460,
+      "thinking": 1239,
+      "difficulty": {
+        "easy": 751,
+        "unknown": 430,
+        "medium": 38,
+        "hard": 20
+      },
+      "codewars": 243,
+      "med_th": 1487,
+      "long_th": 265,
+      "mh_med_th": 3404.5,
+      "mh_long_th": 21,
+      "entropy_floor_steps": 0
+    },
+    "rlvr_ssp_v6_16k32": {
+      "log": {
+        "entropy": 0.2616,
+        "clip_frac": 0.0,
+        "avg_gen_tok": 5847.6687,
+        "pass_rate": 0.3926,
+        "unclosed_rate": 0.3316,
+        "temp": 0.93,
+        "informative_probs": 8.9375,
+        "sampled_probs": 18
+      },
+      "saved": 1306,
+      "thinking": 1140,
+      "difficulty": {
+        "medium": 132,
+        "easy": 539,
+        "unknown": 449,
+        "hard": 20
+      },
+      "codewars": 121,
+      "med_th": 964.5,
+      "long_th": 149,
+      "mh_med_th": 2012.5,
+      "mh_long_th": 37,
+      "entropy_floor_steps": 4
+    },
+    "rlvr_ssp_v6_16k48": {
+      "log": {
+        "entropy": 0.1856,
+        "clip_frac": 0.0,
+        "avg_gen_tok": 3772.8125,
+        "pass_rate": 0.4128,
+        "unclosed_rate": 0.1804,
+        "temp": 0.9975,
+        "informative_probs": 8.3125,
+        "sampled_probs": 18.75
+      },
+      "saved": 1456,
+      "thinking": 1300,
+      "difficulty": {
+        "easy": 711,
+        "medium": 101,
+        "hard": 87,
+        "unknown": 401
+      },
+      "codewars": 216,
+      "med_th": 276.0,
+      "long_th": 42,
+      "mh_med_th": 469.5,
+      "mh_long_th": 11,
+      "entropy_floor_steps": 13
+    },
+    "rlvr_ssp_v6_16k60": {
+      "log": {
+        "entropy": 0.2016,
+        "clip_frac": 0.0,
+        "avg_gen_tok": 3626.7667,
+        "pass_rate": 0.425,
+        "unclosed_rate": 0.1632,
+        "temp": 0.99,
+        "informative_probs": 9.25,
+        "sampled_probs": 19
+      },
+      "saved": 1109,
+      "thinking": 946,
+      "difficulty": {
+        "unknown": 436,
+        "medium": 110,
+        "easy": 340,
+        "hard": 60
+      },
+      "codewars": 110,
+      "med_th": 307.0,
+      "long_th": 32,
+      "mh_med_th": 394.0,
+      "mh_long_th": 9,
+      "entropy_floor_steps": 9
+    },
+    "rlvr_ssp_v6_16k_mh16": {
+      "log": {
+        "entropy": 0.2106,
+        "clip_frac": 0.0,
+        "avg_gen_tok": 6859.9688,
+        "pass_rate": 0.2648,
+        "unclosed_rate": 0.2936,
+        "temp": 0.975,
+        "informative_probs": 8.0625,
+        "sampled_probs": 20.25
+      },
+      "saved": 948,
+      "thinking": 877,
+      "difficulty": {
+        "medium": 525,
+        "unknown": 267,
+        "hard": 85
+      },
+      "codewars": 16,
+      "med_th": 605,
+      "long_th": 53,
+      "mh_med_th": 708.0,
+      "mh_long_th": 41,
+      "entropy_floor_steps": 10
+    },
+    "rlvr_ssp_v6_16k_mh25": {
+      "log": {
+        "entropy": 0.2062,
+        "clip_frac": 0.0,
+        "avg_gen_tok": 6872.1667,
+        "pass_rate": 0.238,
+        "unclosed_rate": 0.2824,
+        "temp": 0.98,
+        "informative_probs": 8.4444,
+        "sampled_probs": 22.6667
+      },
+      "saved": 558,
+      "thinking": 497,
+      "difficulty": {
+        "medium": 238,
+        "hard": 45,
+        "unknown": 214
+      },
+      "codewars": 0,
+      "med_th": 620,
+      "long_th": 31,
+      "mh_med_th": 689,
+      "mh_long_th": 14,
+      "entropy_floor_steps": 6
+    }
+  },
+  "examples": {
+    "orig_pair": [
+      [
+        0,
+        1000,
+        2.368808,
+        2368.8077
+      ],
+      [
+        1,
+        8000,
+        0.725,
+        5800.0
+      ]
+    ],
+    "orig_near_all_pass": [
+      [
+        0,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        1,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        2,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        3,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        4,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        5,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        6,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        7,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        8,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        9,
+        1000,
+        0.122917,
+        122.9167
+      ]
+    ],
+    "orig_masked_only": [
+      [
+        0,
+        1000,
+        0.075,
+        75.0
+      ]
+    ],
+    "orig_extrapolate": [
+      [
+        0,
+        800,
+        1.423453,
+        1138.7623
+      ],
+      [
+        1,
+        1100,
+        1.074527,
+        1181.9794
+      ]
+    ],
+    "orig_lone": [
+      [
+        0,
+        12000,
+        1.053023,
+        12636.2724
+      ]
+    ],
+    "new_pair": [
+      [
+        0,
+        1000,
+        1.041667,
+        1041.6667
+      ],
+      [
+        1,
+        8000,
+        1.041667,
+        8333.3333
+      ]
+    ],
+    "new_near_all_pass": [
+      [
+        0,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        1,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        2,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        3,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        4,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        5,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        6,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        7,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        8,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        9,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        10,
+        8000,
+        0.104167,
+        833.3333
+      ]
+    ],
+    "new_masked_only": [],
+    "new_extrapolate": [
+      [
+        0,
+        800,
+        0.9375,
+        750.0
+      ],
+      [
+        1,
+        1100,
+        0.9375,
+        1031.25
+      ],
+      [
+        2,
+        8000,
+        0.9375,
+        7500.0
+      ]
+    ],
+    "new_lone": [
+      [
+        0,
+        12000,
+        1.145833,
+        13750.0
+      ]
+    ]
+  },
+  "bonus_estimate": {
+    "1-16": {
+      "excluded_12plus": 44,
+      "groups": 120,
+      "saved_passes": 711,
+      "soft_penalty_zone": 29,
+      "bonus_groups": 96,
+      "extrapolations": 22,
+      "below_minus_025": 4,
+      "below_minus_1": 0,
+      "min_bonus": -0.406195219123506,
+      "max_bonus": 0.2579106280193237
+    },
+    "17-32": {
+      "groups": 130,
+      "saved_passes": 768,
+      "soft_penalty_zone": 11,
+      "bonus_groups": 98,
+      "extrapolations": 42,
+      "below_minus_025": 17,
+      "below_minus_1": 3,
+      "excluded_12plus": 31,
+      "min_bonus": -2.6042929292929293,
+      "max_bonus": 0.14744582043343654
+    },
+    "33-48": {
+      "excluded_12plus": 49,
+      "groups": 121,
+      "saved_passes": 712,
+      "soft_penalty_zone": 1,
+      "bonus_groups": 75,
+      "extrapolations": 9,
+      "below_minus_025": 5,
+      "below_minus_1": 0,
+      "min_bonus": -0.35370493991989316,
+      "max_bonus": 0.075
+    },
+    "49-60": {
+      "groups": 101,
+      "saved_passes": 562,
+      "soft_penalty_zone": 3,
+      "bonus_groups": 65,
+      "excluded_12plus": 32,
+      "extrapolations": 16,
+      "below_minus_025": 9,
+      "below_minus_1": 2,
+      "min_bonus": -1.65495,
+      "max_bonus": 0.075
+    },
+    "1-60": {
+      "excluded_12plus": 156,
+      "groups": 472,
+      "saved_passes": 2753,
+      "soft_penalty_zone": 44,
+      "bonus_groups": 334,
+      "extrapolations": 89,
+      "below_minus_025": 35,
+      "below_minus_1": 5,
+      "min_bonus": -2.6042929292929293,
+      "max_bonus": 0.2579106280193237
+    }
+  },
+  "after_fix": {
+    "orig_pair": [
+      [
+        0,
+        1000,
+        2.368808,
+        2368.8077
+      ],
+      [
+        1,
+        8000,
+        0.725,
+        5800.0
+      ]
+    ],
+    "orig_near_all_pass": [
+      [
+        0,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        1,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        2,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        3,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        4,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        5,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        6,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        7,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        8,
+        1000,
+        0.122917,
+        122.9167
+      ],
+      [
+        9,
+        1000,
+        0.122917,
+        122.9167
+      ]
+    ],
+    "orig_masked_only": [],
+    "orig_extrapolate": [
+      [
+        0,
+        800,
+        2.056397,
+        1645.1178
+      ],
+      [
+        1,
+        1100,
+        1.493894,
+        1643.2832
+      ],
+      [
+        2,
+        8000,
+        0.60212,
+        4816.9622
+      ]
+    ],
+    "orig_lone": [
+      [
+        0,
+        12000,
+        1.053023,
+        12636.2724
+      ]
+    ],
+    "new_pair": [
+      [
+        0,
+        1000,
+        1.041667,
+        1041.6667
+      ],
+      [
+        1,
+        8000,
+        1.041667,
+        8333.3333
+      ]
+    ],
+    "new_near_all_pass": [
+      [
+        0,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        1,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        2,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        3,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        4,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        5,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        6,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        7,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        8,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        9,
+        1000,
+        0.104167,
+        104.1667
+      ],
+      [
+        10,
+        8000,
+        0.104167,
+        833.3333
+      ]
+    ],
+    "new_masked_only": [],
+    "new_extrapolate": [
+      [
+        0,
+        800,
+        0.9375,
+        750.0
+      ],
+      [
+        1,
+        1100,
+        0.9375,
+        1031.25
+      ],
+      [
+        2,
+        8000,
+        0.9375,
+        7500.0
+      ]
+    ],
+    "new_lone": [
+      [
+        0,
+        12000,
+        1.145833,
+        13750.0
+      ]
+    ]
+  },
+  "method": {
+    "sampled": "Matched RTX 5070 Ti BF16 MXFP8 batch 32 seed 42, T=0.6 top-p .95, n=5 per task. Token counts retokenized with model_v3 before the first closing tag and separately for extracted code. Median ratio uses per-task medians of successful thoughts only, candidate divided by reference.",
+    "training": "Saved passing traces only. Stage windows end in the key. Re-encoded stored reasoning_content and fenced code separately, ignoring tag overhead. Same step, problem ID, thinking flag as proxy for a group. Excludes 12+ saved passes from bonus estimate. No raw failures available.",
+    "examples": "Synthetic CPU tests call actual centered trajectory builder. [sample index, completion length, advantage per token, length times advantage before minibatch normalization]. Only passing items returned. orig=historical shaping flags, new=bonus off, positive normalization off, overlong penalty zero. examples before fix and after_fix after local changes."
+  }
+}

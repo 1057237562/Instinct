@@ -226,6 +226,33 @@ def test_generate_continuous_sampled_cuda_graph_determinism_and_diversity():
 
 
 @pytest.mark.gpu
+def test_rlvr_two_warp_attention_mixed_lengths(monkeypatch):
+    from model.mxfp8_cache import PagedMXFP8Cache
+
+    monkeypatch.setenv("INSTINCT_DECODE_SPLITS", "4")
+    torch.manual_seed(581)
+    b, cap = 48, 2048
+    pages = b * (cap // 64)
+    cache = PagedMXFP8Cache(pages, cap, [(4, 96)], "cuda", b)
+    cache.block_table.copy_(torch.randperm(pages, device="cuda").reshape(b, -1))
+    layer = cache.layers[0]
+    for t in (layer.key, layer.value):
+        t.copy_(torch.randn(t.shape, dtype=torch.bfloat16, device=t.device))
+    for t in (layer.key_scale, layer.value_scale):
+        t.random_(123, 128)
+    q = torch.randn(b, 1, 16, 96, device="cuda", dtype=torch.bfloat16)
+    pos = torch.linspace(0, cap - 1, b, device="cuda").long().unsqueeze(1)
+    cache.finished[::7] = True
+    args = (q, layer.key, layer.value, cache.pad_starts, pos, cache.finished)
+    baseline = layer.attention(*args)
+    layer.decode_warps = 2
+    fast = layer.attention(*args)
+    assert cache.slot_view(0, 1).layers[0].decode_warps == 2
+    torch.testing.assert_close(fast, baseline, atol=2e-3, rtol=1e-2)
+    assert torch.count_nonzero(fast[::7]) == 0
+
+
+@pytest.mark.gpu
 def test_persistent_paged_rollout_engine_broadcast_temp_and_refresh(monkeypatch):
     from model.inference_runtime import optimize_inference, refresh_fused_decode_projections
     from model.mxfp8_cache import PersistentPagedRolloutEngine
@@ -259,6 +286,10 @@ def test_persistent_paged_rollout_engine_broadcast_temp_and_refresh(monkeypatch)
     )
     assert len(seen) == len(prompts)
     assert all(1 <= len(c) <= 12 for _, c, _ in out1)
+    assert engine.last_preemptions == engine.last_discarded_tokens == 0
+    engine.last_preemptions, engine.last_discarded_tokens = 1, 9
+    assert engine.generate_tokens([], max_new_tokens=12) == []
+    assert engine.last_preemptions == engine.last_discarded_tokens == 0
     # Different temperatures must reuse the EXACT same sampled CUDA graph without recapturing
     g_ref = engine._sampled_graph
     out2 = engine.generate_tokens(prompts, max_new_tokens=10, temperature=1.05, top_p=0.95, seed=8)
