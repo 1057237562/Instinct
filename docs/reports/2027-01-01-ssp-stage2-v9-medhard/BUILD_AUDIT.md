@@ -1,4 +1,4 @@
-# Instinct V3 Clean Medium/Hard Stage 2 (`sft_ssp_v9`) — VM Build 3 Audit
+# Instinct V3 Clean Medium/Hard Stage 2 (`sft_ssp_v9`) — Build & Deployment Audit
 
 **Date:** 2027-01-01  
 **Branch:** `feat/jax-optimized`  
@@ -6,8 +6,8 @@
 **Builder:** [`scripts/data_builder/compcode_builder/examples/sft_ssp_v9.rs`](../../../scripts/data_builder/compcode_builder/examples/sft_ssp_v9.rs) (`sft_ssp_v8.rs` preserved untouched)  
 **Runbook:** [`RUNBOOK.md`](RUNBOOK.md)
 
-> **Executive Verdict: VM Build 3 = `CONDITIONAL PASS` (validation artifact only) · Remote RTX 5090 Replacement = `NOT READY`.**  
-> Build 3 validated every v9 loop/quality/leakage gate (`0` LCBv6/holdout leaks, `0` Q#, `0` `<image`/`<img`, `0` Cyrillic CoT, `0` `rstar:synth`, `0` Wait/restart/sliding-512w/collapsed-digit/`rc/code > 120x` defects, `16/16` Parquet parity), and the 4 small prompt/paragraph escapes discovered by the dual subagent re-audits are now patched and unit-tested in `sft_ssp_v9.rs`. **Do NOT replace or restart the live remote 5090 `v8` Stage 2 run with this VM-built `18.38M`-token slice** (see §5).
+> **Executive Verdict (Updated after Scaled Production Build & Remote 5090 Deployment): `PASS_ZERO_LEAKAGE` · LIVE ON RTX 5090 (`PID 401111`).**  
+> Sections 1–5 preserve the earlier VM Build 3 (`18.38M`-token validation slice) audit trail. Section 6 records the full 10-wave scaled `v9` corpus (`550,680` post-WASI rows / `565.56M` valid packed tokens across `19,762` fixed-`32,768` blocks, **`PASS_ZERO_LEAKAGE`** on `1,055` LCBv6 tasks, `0` core CoT loop violations, `0` supervised empty thinking blocks) deployed to the idle remote RTX 5090 (`sft_ssp_v8_32k` weights untouched) and actively training at `100%` GPU (`close_rate=1.000`, `unclosed=0`).
 
 ---
 
@@ -133,3 +133,40 @@ Do **not** replace or restart the live remote 5090 `v8` Stage 2 run with this VM
 - **`pre_wasi_prune`:** No candidate Python code was executed in this Linux VM; AST/compile/stdlib checks confirm syntax & import safety only, not functional correctness.
 - **TACO difficulty-label inflation:** `99.39%` of Build 3 tokens derive from upstream TACO difficulty labels (`medium`/`med_hard`/`hard`), so some easier tasks remain upstream-labeled `medium`/`med_hard`. The `rc/code <= 120x` and `extreme_medium_bloat` caps remove the worst inflated outliers.
 - **Intentional format diversity:** `465` `(problem_hash % 4 == 0) && !is_fn` rows omit the `system` turn and include a brief summary after the closing code fence by design (inherited from `v6`/`v8`).
+
+---
+
+## 6. Scaled Production Build (`instinctv3_sft_ssp_v9_32k_scaled`) & Remote RTX 5090 Launch
+
+After `sft_ssp_v8_32k` completed cleanly (`30,023 / 30,023` steps; both `p0500` and `final` `.npz` preserved untouched on `/root/autodl-tmp`), the full 10-wave scaled `v9` Stage 2 corpus was built with disk-bounded wave pools (`--emit-pool` / `--load-pools --allow-clean-rest-fill`), independently audited by both subagents, surgically scrubbed, WASI-verified, packed to fixed `32,768`, LCBv6-certified, and launched on the remote RTX 5090.
+
+### 6.1 10-Wave Clean Supply & Merge Summary
+- **External difficulty/test oracles (6):** `taco` (`21,429`), `apps` (`5,000`), `code_contests_rated` (`7,818`), `open_r1_codeforces_rated` (`9,745`), `leetcode_dataset` (`2,641`), `rlvr_v4_preverified` (`16,177`) + `code_val_verified.jsonl` (`103` exact / `20,045` 13-grams).
+- **10 wave pools merged (`881.8M` clean AST-verified supply → `559.07M` selected before scrub):** `w1_local` (`125.4M`), `w2a_ocr2` + `w2b_ocr2` (`12.7M` Tier-1 pass@1 hydrated), `w3a_r1_1to3` + `w3b_r1_4to9` (`377.4M`), `w4a_am_code` (`60.6M`), `w4b_oci` (`271.3M` `OpenCodeInstruct` Tier-1 pass@1 with `average_test_score >= 0.999` & `>=3` all-pass unit tests), `w4c_anchors` (`48.6M` Stage 1 retention anchors: `zh`, `math`, `en_stem_if`, `tool`, `identity`), `w5_cp_v2_00` + `w5_cp_v2_01` (`Nemotron-SFT-Competitive-Programming-v2` Python shards 00 & 01, `~150M` pure competitive programming).
+- **Pre-scrub merge totals:** `553,164` rows (`488,565` unique problems, `65,060` unique coding-thinking problems), `559.07M` tokens (`313.79M` coding-think: `91.92M` oracle-confirmed M/H + `157.91M` unmatched compcode/algorithmic + `63.96M` short Easy `<=4.5K`; `200.00M` Tier-1 `compcode_nothink`; `45.28M` anchors), `avg_think_hesit_per_1kch = 0.48`, `0` `rstar:synth`.
+
+### 6.2 Dual Independent Full-Corpus Audits + Surgical Scrub
+Both auditors scanned 100% of all `553,164` rows across 32 shards:
+- **Core CoT loop & structure gates (`0` violations across `130,566` thinking rows):** `0` `Wait, > 12` or `> 1.5/1K`, `0` `\bwait\b > 18` or `> 2.5/1K`, `0` restarts `> 2.5/1K`, `0` restart bursts `>=5/2500ch`, `0` `u5_tail < 0.80`, `0` sliding-512w `u5 < 0.80`, `0` collapsed-digit `u5 < 0.70`, `0` `rc/code > 120x` in `compcode_think_*`, `0` `dup_para >= 3`, `0` special-token/`<think>` leaks, `0` non-ZH Cyrillic CoT, `0` AST/compile/stdlib errors, `0` LCBv6 leaks, and `20/20` longest `extreme_30k` (`25K–26K` tok) traces clean.
+- **Post-audit surgical scrub (`2,353` rows dropped = `0.43%`, LF-only streaming with 100% per-row SHA-256 verification):** dropped `1,507` `<image`/`[Image]` placeholders (mostly `rlvr_v4_preverified` `nothink`), `316` statement-less prompts, `290` non-assistant-ending `tool_calling` rows, `113` mid-sentence truncated `r1_0528` `reasoning_content` rows, `89` `"as an AI"` CoT leaks, `13` full-Russian prompts, `11` explicit audit-flagged hashes (`2` wrapper-stripped `code_val:taco_2123` overlaps, `1` `CF 290A`, `7` dup-fenced blocks, `1` truncated `H4`), `8` UTF-8 `\ufffd`, `6` April Fools → **`550,811` rows / `553.92M` tokens**.
+
+### 6.3 Remote Isolated WASI Pruning, 32K Packing & LCBv6 Certification
+- **Isolated WASI full-suite verification (`verify_ssp_v9_wasi.py --workers 20 --timeout 3 --skip-preverified`):** `12,797` `rlvr_v4_preverified` rows trusted + **`1,315/1,315`** unverified `rlvr_test_id` matches executed in isolated `wasmtime` (`421.7s`): **`1,183` passed (`90.0%`), `131` failed/timed out and pruned** → **`550,680` rows / `553.16M` pre-pack tokens** (`report_phase: "post_wasi_prune"`).
+- **Fixed-`32,768` Arrow IPC packing (`pack_v3_sft_16k.py`, `161.03s`):**
+  - `total_blocks = 19,762` (`min_block_width = max_block_width = 32,768`, `16` shards)
+  - **`total_valid_tokens = 565,555,214` (`565.56M`)**
+  - **`total_supervised_tokens = 397,641,776` (`397.64M`, `70.31%` supervised)**
+  - `supervised_empty_thinking_blocks = 0` (`431,316` unsupervised empty think / `431,316` supervised answers after empty think / `130,006` nonempty thinking blocks)
+- **LCBv6 `1,055`-task Zero-Leakage Certificate (`audit_sft_ssp_v9_lcbv6.json`, `15.39s`):**
+  - **Verdict:** **`PASS_ZERO_LEAKAGE`**
+  - `checked_docs = 550,680`, `exact_hits = 0`, `prefix_220char_hits = 0`, `multi_16gram_non_degenerate_prose_hits_ge2 = 0`
+  - Packed sample decode audit (`1,031` docs): `double_eos_docs = 0`, `double_think_docs = 0`, `bad_tail_docs = 0`
+  - `manifest_sha256`: `9abf24b277bccb09dfb114bcd71b5f4b00267c4f0c9b881d7a0aebcf1d3847fc`
+  - `build_report_sha256`: `a5dfa275eb3c789050ec74eb5f9bdbb57ab3b326c1d029b19b50886c5c69646f`
+
+### 6.4 Remote RTX 5090 Stage 2 `v9` Launch Telemetry
+- **Launcher:** `/root/instinct-runtime/run_v3_sft_ssp_v9_32k.sh` (`PID 401111`, log `/root/autodl-tmp/sft_ssp_v9_32k_out/train.log`)
+- **Init weights:** Stage 1 final `/root/autodl-tmp/sft_ssp_v6_16k_out/instinctv3_sft_ssp_v6_16k_1536.npz` (`sha256: 51ff8ad44af344d5dd52b0e84f43873caf8ed8b5e1037f56644fd2217b5e1115`)
+- **Dataset:** `/root/autodl-tmp/dataset/instinctv3_sft_ssp_v9_32k_scaled_packed/manifest.json` (superseded `v8` packed dataset & stale `3.1G` HF cache removed → `7.2G` free on `/root/autodl-tmp`, `21G` free on `/dev/shm`; `v8` `p0500` and `final` `.npz` preserved untouched)
+- **Verified live run (`2027-01-02 03:09` CST):** RTX 5090 `100%` GPU util, `26,118 / 32,607 MiB` VRAM, `577.2 W`, `79°C`; step `64/19,762`: `loss = 0.150164`, `28,560.6 tok/s`, ETA `~329.5 min` (`~5.5h`), `ThinkStats: close_rate = 1.000, unclosed = 0` across all logged windows (`16/32/48/64`).
+

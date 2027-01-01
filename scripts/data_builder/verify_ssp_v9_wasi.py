@@ -409,6 +409,7 @@ def verify_and_prune(
     prune_example_fails: bool = False,
     example_limit: int = 0,
     example_min_tokens: int = 0,
+    skip_preverified: bool = False,
     judge_fn: Callable[[dict[str, Any], str, int], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Run Pass 1 (full-suite WASI) + optional Pass 2 (prompt-example WASI) and emit verified shards."""
@@ -500,6 +501,10 @@ def verify_and_prune(
         rlvr_id = prov.get("rlvr_test_id")
         if not (isinstance(rlvr_id, str) and rlvr_id):
             continue
+        if skip_preverified and prov.get("wasi_verified") is True and str(prov.get("source", "")).startswith("rlvr_v4_preverified:"):
+            prov["wasi_suite_status"] = "preverified_trusted"
+            suite_stats["preverified_skipped"] += 1
+            continue
         if rlvr_id not in problems:
             suite_stats["missing_in_test_bank"] += 1
             continue
@@ -580,12 +585,15 @@ def verify_and_prune(
         return rec_idx, full
 
     if suite_tasks:
+        print(f"[verify_ssp_v9_wasi] executing {len(suite_tasks)} full-suite WASI tasks (workers={workers}, preverified_skipped={suite_stats['preverified_skipped']})...", flush=True)
         with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
             for rec_idx, full in ex.map(_run_suite_task, suite_tasks):
                 rec = records[rec_idx]
                 prov = rec["prov"]
                 all_verdicts.append(full)
                 suite_stats["executed"] += 1
+                if suite_stats["executed"] % 250 == 0 or suite_stats["executed"] == len(suite_tasks):
+                    print(f"  [wasi] {suite_stats['executed']}/{len(suite_tasks)} passed={suite_stats['passed']} dropped={len(dropped_suite)} elapsed={time.time()-t0:.1f}s", flush=True)
                 if is_full_suite_pass(full):
                     prov["wasi_verified"] = True
                     prov["wasi_suite_status"] = "passed"
@@ -810,6 +818,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=0,
         help="Only example-screen unmatched stdio rows with tokens >= this threshold (e.g., 8500 for long lanes).",
     )
+    p.add_argument(
+        "--skip-preverified",
+        action="store_true",
+        help="Trust rows already marked wasi_verified=True from rlvr_v4_preverified:* without re-running code_train_preverified.jsonl reference solutions.",
+    )
     return p.parse_args(argv)
 
 
@@ -827,6 +840,7 @@ def main(argv: list[str] | None = None) -> int:
         prune_example_fails=args.prune_example_fails,
         example_limit=args.example_limit,
         example_min_tokens=args.example_min_tokens,
+        skip_preverified=args.skip_preverified,
     )
     print(
         f"[verify_ssp_v9_wasi] DONE rows={report['selected_rows']} "
