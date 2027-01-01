@@ -14,8 +14,8 @@
 //! Also exports a stratified matched set (`wasi_audit_candidates.jsonl`) linked to `rlvr_v4`'s
 //! 16,177 100%-WASI-preverified test suites for executable correctness verification.
 
-mod v3 {
-    #[path = "../../src/v3/decontam.rs"]
+#[path = "../src/v3"]
+pub(crate) mod v3 {
     pub mod decontam;
 }
 
@@ -1458,5 +1458,19 @@ impl ExternalOracle {
         self.exact_by_u64.get(&hash).or_else(|| self.exact_by_hash_str.get(ph))
             .map(|m| (m.tier, m.cf_rating.unwrap_or(0), m.origin))
             .unwrap_or((0, 0, "unknown"))
+    }
+
+    /// Exact full-text or problem-hash match to an executable `rlvr_v4` test suite.
+    pub(crate) fn rlvr_exact_match(&self, body: &str, ph: &str) -> Option<(String, bool, u8)> {
+        if let Some((id, is_fn, tier, _)) = self.rlvr_exact_str.get(ph) {
+            return Some((id.clone(), *is_fn, *tier));
+        }
+        let hash = fingerprints(body).0;
+        if let Some(m) = self.exact_by_u64.get(&hash) {
+            if let Some(ref id) = m.rlvr_id {
+                return Some((id.clone(), m.rlvr_is_fn.unwrap_or(false), m.tier));
+            }
+        }
+        None
     }
 }
