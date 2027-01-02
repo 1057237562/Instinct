@@ -1,6 +1,6 @@
 # Instinct V3 SSP campaign SOP | Stage 2 and controlled RLVR trials
 
-Updated 1 January 2027 · Fixed 1.038B dense model · One-week RTX 5090 budget · Remote RTX 5090 evaluation
+Updated 2 January 2027 · Fixed 1.038B dense model · One-week RTX 5090 budget · Remote RTX 5090 evaluation
 
 **Use the remote RTX 5090 for this campaign. Hold P2, extensions, OPD and promotion.** All four pilot checkpoints have complete 4K and 16K results on that GPU. Keep both steps of both arms, Stage 1 final and 16K RLVR s32. Leave the local RTX 5070 Ti free and retain its partial results separately.
 
@@ -149,6 +149,42 @@ Compare direct alone and greedy thinking alone with two distinct policies. Use a
 - **Early switch only.** At generated token 4,096, if thinking remains open and the [digit-normalized unique five-gram ratio](../../../scripts/eval_lcbv6.py#L100) on the last 1,024 generated tokens is below 0.50, switch once to direct 4K. Otherwise continue thinking to its original limit without a second fallback. Do not cut off every long solution.
 
 Freeze the trigger before evaluating on a fresh, screened development split. Record retries, recovered and lost passes, false triggers on eventually successful answers, Medium/Hard coverage, total decode tokens, retry prefill and end-to-end time. Require a benefit over direct alone at an acceptable measured cost before deployment. On saved p0670 answers the policies replayed at 39 and 34 respectively. They are unvalidated estimates. Neither can replace greedy, pass@5 or full1055 evidence.
+
+### 3.5 Stage 2.5 Consolidation (`sft_ssp_v10` from `v8v9_soup50`)
+
+> **Operator Decision (2027-01-02):** Before advancing to 32K RLVR (§4B), run a **Stage 2.5 (`0.5B–1.0B` upscaled) consolidation SFT** initialized from the verified 50/50 weight soup **`v8v9_soup50`** (`instinctv3_sft_ssp_v8v9_soup50_32k_1536.npz`, SHA-256 `cab4c999b4d7de00aa75e7634db6987352b3590d5d205e3d097f00d29cf788bd`) using the upgraded Rust builder [`scripts/data_builder/compcode_builder/examples/sft_ssp_v10.rs`](../../../scripts/data_builder/compcode_builder/examples/sft_ssp_v10.rs).
+
+#### Evidence driving the `v8v9_soup50` → `v10` Stage 2.5 pivot
+1. **`v8_final` vs `v9_final` failure diagnosis (`latest175`, RTX 5090, `seed=42`):**
+   - `v9_final` cut severe `cap_loop` degeneration by **−19.0 pp on Hard** (`65.8% → 46.8%`) and **−16.1 pp on Medium** (`46.9% → 30.8%`), shortened Medium passing CoT by **40%** (`p50 6,861 → 4,103`), and beat `v8_final` under read-only `def-fn` compatible WASI re-scoring (`think@32K pass@5`: `pass@1 22.51% [197/875]` vs `v8` `22.29% [195/875]`, tying `57/175`, Med `17/52` vs `16/52`).
+   - However, `v9_final` suffered a `class Solution:` format drop on **`41.6%`** of LeetCode `32K pass@5` outputs (`25.0%` Easy, `54.2%` Med, `53.3%` Hard vs `v8` `13.3%`) because `188.3M` (`34.0%`) bare-`def` `OpenCodeInstruct` rows starved `class Solution:` alignment, and both `v8` & `v9` solved `0/9` multi-state/digit/interval DP Mediums and `0/6` segtree/0-1-BFS/sweepline Mediums.
+   - `v8_final` itself is **disqualified as a direct Stage 2.5 base** due to its deep CoT degeneration loop basin (`65.8%` Hard `cap_loop`, `5/5` catastrophic loops on `abc400_c`).
+2. **`v8v9_soup50` beats both parents on `think@16K pass@5` (`latest175`, official LCBv6):**
+   - **`v8v9_soup50`**: `pass@1 = 21.60% (189/875)`, **`pass@5 = 54/175 (30.86%)`**, Easy `39/43`, Medium **`14/52`**, Hard `1/80`, AtCoder **`37/112`**, LeetCode `17/63`, `0/15` missing `class Solution:` on greedy `16K`.
+   - vs `v8_final`: `pass@1 = 21.26% (186/875)`, `pass@5 = 50/175 (28.57%)` (`38E / 11M / 1H`, `AC 31`, `LC 19`).
+   - vs `v9_final`: `pass@1 = 20.34% (178/875)`, `pass@5 = 46/175 (26.29%)` (`35E / 10M / 1H`, `AC 31`, `LC 15`).
+   - **Action:** Copy `v8v9_soup50` `.npz` from `/dev/shm` to durable storage (`/root/autodl-tmp/sft_ssp_v8v9_soup50_out/instinctv3_sft_ssp_v8v9_soup50_32k_1536.npz`) and verify SHA-256 `cab4c999b4d7de00aa75e7634db6987352b3590d5d205e3d097f00d29cf788bd` before launching Stage 2.5.
+
+#### `sft_ssp_v10` Corpus Design (`0.5B–1.0B` scaled, `--allow-clean-rest-fill`)
+- **Prompt-conditioned `50/50` `class Solution:` / bare-`def` adherence:** Verified across all `1,055` LCBv6 tasks (`test.jsonl`–`test6.jsonl`), LCBv6 always signals `class Solution:` via `starter_code` on LeetCode (`444/444`) and empty `starter_code` (`stdio`) on AtCoder/Codeforces (`602/602` AtCoder + `9/9` Codeforces = `611/611`, `0` bare `def`). `sft_ssp_v10` enforces `100%` LCB starter-code contract on native `class Solution:`, wraps `50%` (`problem_hash % 2 != 0`) of clean bare-`def` rows into canonical `class Solution:` **only when the prompt does not already explicitly ask for `def <fname>(`** (protecting HumanEval/MBPP/CodeWars), never wraps `stdio`, and splits `target_fn_share` **`50%` `class Solution:` / `50%` bare `def`**.
+- **5-family rarest-first algorithmic topic balancer + dry-run verification:** Tags 5 core families (`Graph` = 0-1 BFS/Dijkstra/SCC/LCA, `DS` = segtree/Fenwick/DSU/monotonic stack, `Sweep/BSearch/Geom`, `DP` = multi-state/digit/interval/bitmask/tree, `Math/Comb + Constructive/Invariants`) and reserves `20%` per family rarest-first inside `target_algo_share` (`85%` `extreme_30k`/`hard_14k`, `75%` `deep_8k`, `65%` `med_4k`) while prioritizing dry-run self-verification traces (`has_dry_run`) and applying length-scaled Wait abs caps (`18/28` in `>8.5K`, `26/40` in `>14.5K`) with strict density (`<=1.5/1K`, `<=2.5/1K`) and sliding-512w loop guards.
+- **Full Stage 1 Replay (`~15%` non-coding/debug + Stage 1 coding):**
+  - `154M` non-coding & debug Stage 1 replay across all original Stage 1 domains: `math_reasoning_combo` (`45M`, 70% think), `en_stem_and_if` (`40M`, 40% think — `UltraData-SFT-2605` `IF` + `Knowledge` + `AM-Thinking` `if.jsonl`), `zh_bilingual` (`35M`, 40% think — `UltraData Chinese-general` + `r1_zh_110k`), `tool_calling` (`18M`, 50% think — Hermes reasoning + direct), `compcode_debug_and_trace` (`12M` — `CommitPackFT` Python bug-fixes), `identity_instinct` (`4M` — authored `identity_anchors_v3.jsonl`).
+  - Stage 1 crisp coding replay from `40` stratified `UltraData-SFT-2605` `think/Code` shards + `100` `no_think/Code` shards.
+
+#### Mandatory Pre-Launch Audit Gate (ALL must pass before 5090 submission)
+1. **Wait for active `full1055` (`v9_final` vs `v8_final` + `def-fn` compat) to finish cleanly**; confirm GPU idle via `nvidia-smi` (§5.2) and archive/commit the `full1055` comparison report.
+2. **Pre-prune `build.report.json` audit (`dataset/instinctv3_sft_ssp_v10_32k_scaled/`):**
+   - `selected_tokens_m` in `[500, 1100]` (`0.5B–1.0B` target), `rstar_synth_tokens == 0`, `over_restart_rate_rows == 0`, `low_u5_tail_rows == 0`, `over_wait_rows == 0`, `ast_check.failed` excluded (`0` invalid AST in emitted shards).
+   - Balanced 5-family `algo_family_breakdown_tokens` (verify non-trivial supply in all 5 families: `dp`, `ds`, `graph`, `sweep_bsearch_geom`, `math_comb`), `class_solution_token_share` ~`40–60%` of `fn_token_share`, and Stage 1 non-coding replay (`math + en_stem_and_if + zh_bilingual + tool_calling + debug + identity`) `>= 10%` of total tokens.
+3. **Full hygiene & loop audit + surgical scrub** (same dual-check criteria as `v9` `BUILD_AUDIT.md §6.2`: `0` `<image`/`[Image]`/statement-less/April Fools/Cyrillic CoT/truncated `reasoning_content`/duplicate blocks/`\ufffd`/non-assistant-ending tool turns).
+4. **Isolated WASI full-suite verification (`scripts/data_builder/verify_ssp_v9_wasi.py --skip-preverified`)** producing `"report_phase": "post_wasi_prune"`.
+5. **Fixed-`32,768` Arrow IPC packing (`scripts/data_builder/pack_v3_sft_16k.py --max-length 32768`)** with `discarded_long_sample_count == 0` and `supervised_empty_thinking_blocks == 0`, verified remotely via `PackedSFT(..., 32768)`.
+6. **LCBv6 `1,055`-task Zero-Leakage Certificate (`scripts/data_builder/certify_sft_lcbv6.py`)** returning **`PASS_ZERO_LEAKAGE` (`0 / 0 / 0 / 0`)**.
+7. **Remote RTX 5090 Stage 2.5 launch settings & disk audit (`/root/instinct-runtime/run_v3_sft_ssp_v10_s25_32k.sh`):**
+   - **Disk safety audit (`2027-01-02`):** `/root/autodl-tmp` (`50G`) has `2.9G` free (`48G` used). Preserve **all** retained model weights (`v6_16k`, `v6_32k`, `v8_final`, `v8_p0500`, `v9_final`, `v9_p0500`, `v8v9_soup50`, `cpt_v6_m30_init`, `ssp32_rlvr_out`). Free only completed `sft_ssp_v6_32k_1536_resume.npz` (`6.2G`, final `.npz` intact) + superseded `instinctv3_sft_ssp_v9_32k_scaled_packed` (`1.3G`) → `~10.4G` free on `/root/autodl-tmp`, sufficient for durable `v8v9_soup50` (`2.2G`) + `p0500` milestone (`2.2G`) + final (`2.2G`) = `6.6G` with `~3.8G` headroom. Clear completed `v8`/`v9` `_ckpt` (`12.4G`) + post-eval `lcb_full1055_shards` (`4.1G`) + re-convertible `.pth` files (`8.8G`) in `/dev/shm` → `>25G` free in `/dev/shm` to hold packed `v10` shards (`~2.2G`) + active Stage 2.5 resume state (`6.2G`).
+   - Same `train_cublas.py` MXFP8 + Muon + packed-32K profile as `v9`, initialized from durable `/root/autodl-tmp/sft_ssp_v8v9_soup50_out/instinctv3_sft_ssp_v8v9_soup50_32k_1536.npz` (SHA-256 `cab4c999b4d7de00aa75e7634db6987352b3590d5d205e3d097f00d29cf788bd` verified at launch), with consolidation LR **`--learning_rate 5e-06 --lr_schedule cosine --lr_warmup_ratio 0.05 --lr_init_ratio 0.10 --lr_min_ratio 0.05`**, `--seed 20270102`, `--milestone_fracs 0.50`, `--save_weight instinctv3_sft_ssp_v10_s25_32k`, and `INSTINCT_THINK_STATS=1`.
+   - Evaluate `p0500` and `final` under §3.3 rows 1–4 + `eval_base_suite.py` (verifying HumanEval, MBPP+, GSM8K, MMLU/IF retention alongside LCBv6 Medium/Hard lift!) before advancing to §4B 32K RLVR.
 
 ---
 
