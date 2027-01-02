@@ -4944,8 +4944,15 @@ fn scan_s1_anchors(
                 }
                 let rc_trim = rc_txt.trim();
                 let thinking = !rc_trim.is_empty();
-                let tokens = pv.get("tokens").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
-                let reasoning_tokens = pv.get("reasoning_tokens").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
+                let mut tokens = pv.get("tokens").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
+                let mut reasoning_tokens = pv.get("reasoning_tokens").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
+                if tokens == 0 {
+                    let rt = if thinking { count_toks(rc_trim) } else { 0 };
+                    reasoning_tokens = rt;
+                    tokens = count_toks(&u_txt) + count_toks(&a_txt) + rt + 24;
+                } else if thinking && reasoning_tokens == 0 {
+                    reasoning_tokens = count_toks(rc_trim);
+                }
                 if tokens == 0 || tokens > 15_800 { continue; }
                 let mut hx = 0u32;
                 let mut restarts = 0usize;
